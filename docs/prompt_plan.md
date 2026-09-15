@@ -11,7 +11,203 @@
 
 ---
 
+## Progress
+
+**13 of 60 steps done (22%).** Last updated 2026-09-15.
+
+**Next up: Step 2.4 — Game audit tables (game_sessions, game_players, game_results).** Search this file for `NEXT UP` to jump to its prompt.
+
+Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
+finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
+and committed to `main`. Nothing has been pushed.
+
+When a step lands: tick it in the checklist with its commit, change its status line in §4 to DONE, move
+**NEXT UP** to the following step, update the chunk row, and refresh "Current state" below.
+
+### By chunk
+
+| Chunk | Area | Done | Status |
+|---|---|---|---|
+| 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
+| 1 | Domain rules engine | 9/9 | DONE |
+| 2 | Persistence | 3/5 | IN PROGRESS |
+| 3 | Seeder CLI | 0/5 | not started |
+| 4 | Auth API | 0/4 | not started |
+| 5 | Decks & Rooms REST | 0/3 | not started |
+| 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
+| 7 | Round loop completion | 0/4 | not started |
+| 8 | Audio proxy & anti-cheat | 0/3 | not started |
+| 9 | Reconnect & disconnect handling | 0/4 | not started |
+| 10 | Frontend foundations | 0/5 | not started |
+| 11 | Frontend game board | 0/5 | not started |
+| 12 | Deployment & CI hardening | 0/4 | not started |
+| 13 | Stats, history, admin (post-MVP; cut per spec §13 if behind schedule) | 0/4 | not started |
+
+### Step checklist
+
+**Chunk 0 — Repo, CI, and Docker consolidation**
+
+- [x] 0.1 Repo, CI, and Docker consolidation · `d824838`
+
+**Chunk 1 — Domain rules engine**
+
+- [x] 1.1 RoomCode value object · `4aa39fc`
+- [x] 1.2 YearInterval value object · `7c1756d`
+- [x] 1.3 Track and Deck entities · `0bbf91d`
+- [x] 1.4 GamePlayer and Timeline · `2a6d589`
+- [x] 1.5 PlacementValidator (the centrepiece rule) · `5bcb483`
+- [x] 1.6 TurnSequencer · `c4442c9`
+- [x] 1.7 WinCondition · `64f6498`
+- [x] 1.8 Guess-text normaliser and matcher · `00b772e`
+- [x] 1.9 Token rules · `228a9a9`
+
+**Chunk 2 — Persistence**
+
+- [x] 2.1 DbContext skeleton and connectivity proof · `ae505a6`
+- [x] 2.2 Catalogue tables (tracks, decks, deck_tracks) · `184d42a`
+- [x] 2.3 Account tables (users, user_stats, refresh_tokens) · `4f7b9ca`
+- [ ] **2.4 Game audit tables (game_sessions, game_players, game_results) ← next**
+- [ ] 2.5 Repository interfaces and implementations
+
+**Chunk 3 — Seeder CLI**
+
+- [ ] 3.1 CLI scaffolding and `scrape`
+- [ ] 3.2 `match` command and Deezer fuzzy matching
+- [ ] 3.3 Year-correction policy
+- [ ] 3.4 `seed` command
+- [ ] 3.5 `verify` command
+
+**Chunk 4 — Auth API**
+
+- [ ] 4.1 Guest token issuance
+- [ ] 4.2 Registration and login
+- [ ] 4.3 Refresh token rotation
+- [ ] 4.4 JWT bearer middleware wiring
+
+**Chunk 5 — Decks & Rooms REST**
+
+- [ ] 5.1 Deck listing
+- [ ] 5.2 Room creation
+- [ ] 5.3 Room join and lobby state
+
+**Chunk 6 — SignalR hub skeleton + live-truth registry**
+
+- [ ] 6.1 GameSessionRegistry with real concurrency control
+- [ ] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame
+- [ ] 6.3 Round state machine skeleton
+- [ ] 6.4 Deadline scanner background service
+
+**Chunk 7 — Round loop completion**
+
+- [ ] 7.1 SubmitGuess and token award
+- [ ] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant
+- [ ] 7.3 UseSkipToken
+- [ ] 7.4 Win condition and audit persistence
+
+**Chunk 8 — Audio proxy & anti-cheat**
+
+- [ ] 8.1 Deezer preview URL resolution and caching
+- [ ] 8.2 Audio token issuance and AudioReady
+- [ ] 8.3 Streaming proxy endpoint
+
+**Chunk 9 — Reconnect & disconnect handling**
+
+- [ ] 9.1 Disconnect marking and turn auto-skip
+- [ ] 9.2 Grace window and removal
+- [ ] 9.3 Idempotent reconnect and GameState snapshot
+- [ ] 9.4 Host transfer on disconnect
+
+**Chunk 10 — Frontend foundations**
+
+- [ ] 10.1 Auth service, token storage, HTTP interceptor
+- [ ] 10.2 SignalR service
+- [ ] 10.3 game.store
+- [ ] 10.4 Home feature
+- [ ] 10.5 Lobby feature
+
+**Chunk 11 — Frontend game board**
+
+- [ ] 11.1 Timeline component (CDK drag-drop)
+- [ ] 11.2 Audio player component
+- [ ] 11.3 Guess panel
+- [ ] 11.4 Reveal component
+- [ ] 11.5 Game board orchestrator (the integration step)
+
+**Chunk 12 — Deployment & CI hardening**
+
+- [ ] 12.1 CI correctness re-check
+- [ ] 12.2 Production image builds
+- [ ] 12.3 Nginx Proxy Manager / WebSocket configuration notes
+- [ ] 12.4 Environment and CORS wiring
+
+**Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule)**
+
+- [ ] 13.1 Stats and history endpoints
+- [ ] 13.2 Admin track verification endpoints
+- [ ] 13.3 Profile screen (frontend)
+- [ ] 13.4 Admin screen (frontend)
+
+### Current state (verified at the last commit)
+
+| Check | Result |
+|---|---|
+| Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
+| Domain unit tests (`Hitster.Domain.Tests`) | 135 passing |
+| Database integration tests (`Hitster.Api.Tests`) | 15 passing, against real Postgres |
+| EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
+| Dev database (`db` service) | migrations `AddCatalogue` and `AddAccounts` applied |
+| Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
+| `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
+
+Environment facts the remaining steps rely on:
+
+- The dev container has **no Docker** by design. Integration tests create and drop their own
+  `hitster_test_<guid>` databases on the server in `ConnectionStrings__Default`; CI runs a Postgres
+  service container for the same tests. See `docs/adr/0003-integration-tests-on-throwaway-databases.md`.
+- `dotnet-ef` 10.0.12 is installed globally. Because the dev database is already migrated, **schema
+  changes must be new migrations**, never edits to existing ones.
+
+### Decisions made during implementation
+
+Where a ticket turned out to be wrong or underspecified, the fix was applied and the affected prompts in
+§4 were amended (look for "As built" notes and extra bullets). The notable ones:
+
+| Step | Decision | Why |
+|---|---|---|
+| 0.1 | Added a root `.gitignore` and untracked 405 `bin/`/`obj/` files | Build output was staged with nothing excluding it |
+| 1.4 | `Timeline.PlacementIntervals()` returns one `YearInterval` per gap, instead of index accessors | A placement is never a positional index (CONTEXT.md); validation becomes an equality check; the list is exactly the frontend's drop zones (§10.4) |
+| 1.5 | `PlacementValidator` returns `Illegal` / `Incorrect` / `Correct` | "Illegal but correct" can't be represented; bogus claims such as "anywhere" are rejected, never scored |
+| 1.6 | Disconnected players are **not** skipped; their turn resolves by the 45 s timeout | The ticket contradicted spec §7.6 and step 9.1 |
+| 1.7 | `DetermineWinner` dropped; the round loop checks `HasWon(activePlayer)` after each round | "First to reach 10" means first in time; a seat-order tie-break could name the wrong winner |
+| 1.8 | `TextNormaliser` built here (not in step 3.1) and applied to guesses: suffixes, a leading "the", "&", spacing, small typos; guesses over 200 characters rejected | Guesses are compared with raw Spotify titles; review measured a crafted guess taking seconds to normalise |
+| 1.9 | Token rules live on `GamePlayer`; `AwardToken()` reports whether a token was added; the skip flag is scoped to the **turn** | The private setter guards the 0–3 range; a skip draws a new track within the same turn |
+| 2.1 | No Testcontainers: throwaway databases on real Postgres, plus a CI Postgres service | The dev container forbids Docker (ADR-0003; spec §5 updated) |
+| 2.2 | Enums stored as text; `match_confidence` 0–1 check; timestamps are shadow properties stamped in `SaveChanges`; EF Core pinned to 10.0.12 | New enum members can't renumber rows; bulk or raw-SQL updates must set `updated_at` themselves |
+| 2.3 | Identity tables renamed (`users`, `roles`, …); account entities live in Infrastructure | Spec §4.2 names the table `users`; Domain stays framework-free |
+
+### Open questions for you
+
+The spec doesn't settle these. A default is written into the relevant prompt so work can continue, but
+each is your call:
+
+- [ ] **Deck exhaustion** (step 7.4): default is to end the game; most cards wins; a tie means no winner.
+- [ ] **Ranking non-winners** (step 7.4): default is by cards held, with ties sharing a rank (1, 2, 2, 4).
+- [ ] **`targetCards` range** (step 5.2): suggested 2–20, default 10.
+- [ ] **Token at the cap** (step 7.1): recommended that `RoundResolved.tokenAwarded` is `false` when the
+  player already holds 3 tokens.
+- [ ] Still open from spec §14: check the printed rulebook against §2, check the San Valero TFG rubric,
+  and measure the manual year-correction rate once the first deck is seeded.
+
+### Prompts amended with notes for later steps
+
+These later prompts gained bullets during implementation, so read them as written:
+3.1, 3.4, 4.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1.
+
+---
+
 ## 0. Grounding: repo state vs. spec, as of this plan
+
+> Historical: everything in this section was resolved by Chunk 0 (commit `d824838`).
 
 Before anything else, know what's actually in the repo, because it diverges from `spec.md` §5 in ways
 that will break the first `dotnet restore` and the first CI run if untouched:
@@ -137,7 +333,9 @@ Each prompt is self-contained: it names the files it touches, the tests to write
 — the line that wires the new code into something that already runs. None of them end with code that
 nothing calls.
 
-### Chunk 0 — Repo, CI, and Docker consolidation
+### Chunk 0 — Repo, CI, and Docker consolidation · DONE
+
+**Step 0.1 · DONE** · commit `d824838`
 
 ```text
 This repo has scaffold drift: backend/ and frontend/client/ are the real, working projects (the dev
@@ -178,7 +376,9 @@ There is no new application code in this step, so there's nothing to unit test �
 criteria are the two builds in point 6 passing.
 ```
 
-### Chunk 1 — Domain rules engine (`backend/src/Hitster.Domain`)
+### Chunk 1 — Domain rules engine (`backend/src/Hitster.Domain`) · DONE
+
+**Step 1.1 · DONE** · commit `4aa39fc`
 
 ```text
 Context: Hitster.Domain currently contains only a placeholder Class1.cs — delete it. This project must
@@ -198,6 +398,8 @@ Nothing consumes this yet — that's expected, it's a leaf value object. Confirm
 backend/tests/Hitster.Domain.Tests before moving on.
 ```
 
+**Step 1.2 · DONE** · commit `7c1756d`
+
 ```text
 Step 1.2 — YearInterval value object.
 Read spec.md §4.4 (the modelling decision this whole project pivots on: placements are year intervals,
@@ -212,6 +414,8 @@ Implement Hitster.Domain/ValueObjects/YearInterval.cs (record, immutable). This 
 wires into it yet. Confirm green tests before moving on.
 ```
 
+**Step 1.3 · DONE** · commit `0bbf91d`
+
 ```text
 Step 1.3 — Track and Deck entities.
 Read spec.md §4.1 for the fields (Track: id, spotifyId, deezerId, title, artist, releaseYear, yearSource,
@@ -225,6 +429,8 @@ Implement Hitster.Domain/Entities/Track.cs and Deck.cs as plain POCOs — public
 init-only properties as appropriate, no EF attributes, no annotations that imply a specific ORM. These
 are leaf entities for now (Infrastructure will map them in chunk 2). Confirm green tests.
 ```
+
+**Step 1.4 · DONE** · commit `2a6d589`
 
 ```text
 Step 1.4 — GamePlayer and Timeline.
@@ -241,6 +447,8 @@ Write Hitster.Domain.Tests/Entities/TimelineTests.cs and GamePlayerTests.cs FIRS
 Implement Hitster.Domain/Entities/Timeline.cs and GamePlayer.cs (GamePlayer owns a Timeline and a token
 count). Confirm green tests. Nothing external consumes these yet.
 ```
+
+**Step 1.5 · DONE** · commit `5bcb483`
 
 ```text
 Step 1.5 — PlacementValidator (the centrepiece rule).
@@ -266,6 +474,8 @@ Confirm green tests. This function has no caller yet outside its tests — that'
 into the round loop.
 ```
 
+**Step 1.6 · DONE** · commit `c4442c9`
+
 ```text
 Step 1.6 — TurnSequencer.
 Read spec.md §7.6 (host transfer to lowest turn_order connected player) and §2.1 (turn passes clockwise).
@@ -285,6 +495,8 @@ host_player_id both reference players by id). Leave display_name/joined_at for t
 steps that need them.
 ```
 
+**Step 1.7 · DONE** · commit `64f6498`
+
 ```text
 Step 1.7 — WinCondition.
 Read spec.md §2.1 ("first player to reach 10 cards... wins") and §4.3 (target_cards, default 10,
@@ -298,6 +510,8 @@ the active player can gain a card, so the round loop checks HasWon(activePlayer)
 A seat-order tie-break could never fire when checked every round, and would name the wrong winner if a
 check ever ran late.)
 ```
+
+**Step 1.8 · DONE** · commit `00b772e`
 
 ```text
 Step 1.8 — Guess-text normaliser and matcher.
@@ -319,6 +533,8 @@ wires it into SubmitGuess handling.
 guesses are compared against the raw stored Spotify title and need the same suffix stripping. Step 3.1
 reuses it.)
 ```
+
+**Step 1.9 · DONE** · commit `228a9a9`
 
 ```text
 Step 1.9 — Token rules.
@@ -342,7 +558,9 @@ This closes chunk 1. Run the full Hitster.Domain.Tests suite once more and confi
 before starting chunk 2 — this is the code a tribunal/reviewer will read first, so leave it clean.
 ```
 
-### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`)
+### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`) · IN PROGRESS (3/5)
+
+**Step 2.1 · DONE** · commit `ae505a6`
 
 ```text
 Step 2.1 — DbContext skeleton and connectivity proof.
@@ -366,6 +584,8 @@ IConfiguration) that registers it with Npgsql using ConnectionStrings:Default (m
 already set in .devcontainer/docker-compose.yml and docker-compose.prod.yml — don't invent a new config
 key). Confirm the test passes against the dev container's `db` service.
 ```
+
+**Step 2.2 · DONE** · commit `184d42a`
 
 ```text
 Step 2.2 — Catalogue tables (tracks, decks, deck_tracks).
@@ -391,6 +611,8 @@ Implement:
 Run the migration against the dev container's db and confirm the integration test passes.
 ```
 
+**Step 2.3 · DONE** · commit `4f7b9ca`
+
 ```text
 Step 2.3 — Account tables (users, user_stats, refresh_tokens).
 Read spec.md §3.2 and §4.2. This step introduces ASP.NET Core Identity, which does reference
@@ -406,6 +628,8 @@ Implement:
   - UserStats and RefreshToken entities/configurations per §4.2's columns
   - migration `AddAccounts`, applied and tested green
 ```
+
+**Step 2.4 · NEXT UP** · start here
 
 ```text
 Step 2.4 — Game audit tables (game_sessions, game_players, game_results).
@@ -424,6 +648,8 @@ Infrastructure-level GamePlayerRecord POCO mapped 1:1 to the table, kept deliber
 constraint for exactly-one-of via .HasCheckConstraint() in the configuration. Migration `AddGameAudit`,
 applied and tested green.
 ```
+
+**Step 2.5 · to do**
 
 ```text
 Step 2.5 — Repository interfaces and implementations.
@@ -451,7 +677,9 @@ IDeckRepository from this step — nothing further to wire yet, but confirm `dot
 backend/HitsterOnline.slnx solution succeeds now that Application has real content.
 ```
 
-### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`)
+### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · not started (0/5)
+
+**Step 3.1 · to do**
 
 ```text
 Step 3.1 — CLI scaffolding and `scrape`.
@@ -470,6 +698,8 @@ Implement the scrape command, reading Spotify credentials via dotnet user-secret
 the test is green. Nothing downstream consumes tracks.csv yet — that's step 3.2.
 ```
 
+**Step 3.2 · to do**
+
 ```text
 Step 3.2 — `match` command and Deezer fuzzy matching.
 Read spec.md §8.2 in full (Jaro-Winkler × artist similarity × duration proximity, accept >= 0.85 AND
@@ -486,6 +716,8 @@ Implement DeezerMatchScorer (reusing TextNormaliser from 3.1) and the match comm
 matched.csv with match_confidence per spec's format. Confirm green tests.
 ```
 
+**Step 3.3 · to do**
+
 ```text
 Step 3.3 — Year-correction policy.
 Read spec.md §8.3 fully — this is the one piece of real business logic in the seeder and deserves its own
@@ -500,6 +732,8 @@ logic, so Domain is a defensible home; pick one and note why) FIRST:
 Implement YearCorrectionPolicy as a pure function/class. Confirm green tests. This has no caller wired in
 yet.
 ```
+
+**Step 3.4 · to do**
 
 ```text
 Step 3.4 — `seed` command.
@@ -523,6 +757,8 @@ this step, `dotnet run -- seed matched.csv --deck "..." --region ES` against the
 should produce rows you can inspect with psql.
 ```
 
+**Step 3.5 · to do**
+
 ```text
 Step 3.5 — `verify` command.
 Read spec.md §8.1's verify command (report unverified years, disagreements, missing Deezer IDs).
@@ -537,7 +773,9 @@ moving on — this is also the moment to start the real "measure the manual-corr
 spec.md §14.
 ```
 
-### Chunk 4 — Auth API (`backend/src/Hitster.Api`)
+### Chunk 4 — Auth API (`backend/src/Hitster.Api`) · not started (0/4)
+
+**Step 4.1 · to do**
 
 ```text
 Step 4.1 — Guest token issuance.
@@ -561,6 +799,8 @@ Implement:
 Confirm the integration test is green.
 ```
 
+**Step 4.2 · to do**
+
 ```text
 Step 4.2 — Registration and login.
 Read spec.md §3.2 and §6.
@@ -571,6 +811,8 @@ just assert it exists); wrong credentials return 401.
 Implement using ASP.NET Core Identity's UserManager/SignInManager (ApplicationUser from chunk 2 step
 2.3) inside AuthController. Confirm green tests.
 ```
+
+**Step 4.3 · to do**
 
 ```text
 Step 4.3 — Refresh token rotation.
@@ -583,6 +825,8 @@ Implement the refresh/logout actions against IRefreshTokenRepository or similar 
 Hitster.Application/Abstractions per the pattern from chunk 2 step 2.5). Store only the hash, never the
 raw token, per spec. Confirm green tests.
 ```
+
+**Step 4.4 · to do**
 
 ```text
 Step 4.4 — JWT bearer middleware wiring.
@@ -600,7 +844,9 @@ This closes chunk 4. Every endpoint from here on can assume a working [Authorize
 caller's identity (guest GUID or user id) out of the JWT claims.
 ```
 
-### Chunk 5 — Decks & Rooms REST
+### Chunk 5 — Decks & Rooms REST · not started (0/3)
+
+**Step 5.1 · to do**
 
 ```text
 Step 5.1 — Deck listing.
@@ -611,6 +857,8 @@ list or any track-identifying field; GET /api/decks/{id} returns one deck or 404
 Implement Hitster.Api/Controllers/DecksController.cs using IDeckRepository (chunk 2 step 2.5). Confirm
 green tests.
 ```
+
+**Step 5.2 · to do**
 
 ```text
 Step 5.2 — Room creation.
@@ -628,6 +876,8 @@ build the registry now as a thin in-memory dictionary keyed by room code, and ch
 rather than replace it). Confirm green tests.
 ```
 
+**Step 5.3 · to do**
+
 ```text
 Step 5.3 — Room join and lobby state.
 Read spec.md §6's join/get endpoints and §7.6's idempotent-on-identity note (same-seat reconnect uses
@@ -644,7 +894,9 @@ This closes chunk 5. There is now a full REST path from "nothing" to "in a room'
 test it with the Hitster.Api.http file (already scaffolded) before moving to the hub.
 ```
 
-### Chunk 6 — SignalR hub skeleton + live-truth registry
+### Chunk 6 — SignalR hub skeleton + live-truth registry · not started (0/4)
+
+**Step 6.1 · to do**
 
 ```text
 Step 6.1 — GameSessionRegistry with real concurrency control.
@@ -665,6 +917,8 @@ If step 5.2 already created a thin version of this, replace it here rather than 
 registries.
 ```
 
+**Step 6.2 · to do**
+
 ```text
 Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.
 Read spec.md §7.1 (client→server methods) and §7.2 (PlayerJoined/PlayerLeft/GameStarted events) and the
@@ -683,6 +937,8 @@ Implement Hitster.Api/Hubs/GameHub.cs wired to GameSessionRegistry from 6.1. Con
 JwtBearerEvents.OnMessageReceived to read the token from the query string (spec §7 intro — SignalR's
 WebSocket transport can't set headers). Confirm green tests.
 ```
+
+**Step 6.3 · to do**
 
 ```text
 Step 6.3 — Round state machine skeleton.
@@ -705,6 +961,8 @@ Then write a hub-level integration test: after StartGame, all clients receive Tu
 within a tolerance, not exact). Implement, wiring RoundStateMachine into GameHub. Confirm green tests.
 ```
 
+**Step 6.4 · to do**
+
 ```text
 Step 6.4 — Deadline scanner background service.
 Read spec.md §7.5: "Use a hosted background service scanning for expired deadlines every 500ms, not a
@@ -725,7 +983,9 @@ This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) s
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
 ```
 
-### Chunk 7 — Round loop completion
+### Chunk 7 — Round loop completion · not started (0/4)
+
+**Step 7.1 · to do**
 
 ```text
 Step 7.1 — SubmitGuess and token award.
@@ -750,6 +1010,8 @@ Write hub integration tests FIRST:
 Implement the SubmitGuess hub method using GuessMatcher.IsCorrect and GamePlayer.AwardToken (chunk 1 steps
 1.8/1.9) against the active GameSession. Confirm green tests.
 ```
+
+**Step 7.2 · to do**
 
 ```text
 Step 7.2 — SubmitPlacement, resolution, and the anti-cheat invariant.
@@ -782,6 +1044,8 @@ RoundResolved broadcast → 5s pause → next TurnStarted via RoundStateMachine 
 Confirm green tests, especially the adversarial one.
 ```
 
+**Step 7.3 · to do**
+
 ```text
 Step 7.3 — UseSkipToken.
 Read spec.md §2.3 (skip returns the track to the BOTTOM of the deck, not discarded; at most one skip per
@@ -801,6 +1065,8 @@ Write hub integration tests FIRST:
 Implement using GamePlayer.TrySpendTokenToSkip (chunk 1 step 1.9) and a deck-order structure on GameSession
 that supports "move current to bottom, draw next." Confirm green tests.
 ```
+
+**Step 7.4 · to do**
 
 ```text
 Step 7.4 — Win condition and audit persistence.
@@ -831,7 +1097,9 @@ on; this is the natural point to also re-run chunk 1's full Domain test suite as
 every rule from chunk 1 is now exercised for real.
 ```
 
-### Chunk 8 — Audio proxy & anti-cheat
+### Chunk 8 — Audio proxy & anti-cheat · not started (0/3)
+
+**Step 8.1 · to do**
 
 ```text
 Step 8.1 — Deezer preview URL resolution and caching.
@@ -846,6 +1114,8 @@ Write tests FIRST (mock the Deezer HTTP client):
 Implement Hitster.Infrastructure/ExternalServices/DeezerPreviewResolver.cs using IMemoryCache. Confirm
 green tests. Not wired into the round loop yet — that's 8.2.
 ```
+
+**Step 8.2 · to do**
 
 ```text
 Step 8.2 — Audio token issuance and AudioReady.
@@ -862,6 +1132,8 @@ Implement an in-memory audioToken cache (GUID → { previewUrl, roundId, session
 and wire its issuance into the round-start path from chunk 7 step 7.2's TurnStarted flow. Confirm green
 tests.
 ```
+
+**Step 8.3 · to do**
 
 ```text
 Step 8.3 — Streaming proxy endpoint.
@@ -884,7 +1156,9 @@ manually) — check the Network tab shows no cdns-preview-*.dzcdn.net URL anywhe
 model, as a final manual confirmation alongside the automated adversarial tests from 7.2/8.2.
 ```
 
-### Chunk 9 — Reconnect & disconnect handling
+### Chunk 9 — Reconnect & disconnect handling · not started (0/4)
+
+**Step 9.1 · to do**
 
 ```text
 Step 9.1 — Disconnect marking and turn auto-skip.
@@ -898,6 +1172,8 @@ Write hub integration tests FIRST:
     auto-skips exactly as it would for a connected player who simply ran out of time
 Implement OnDisconnectedAsync in GameHub updating GameSession/game_players state. Confirm green tests.
 ```
+
+**Step 9.2 · to do**
 
 ```text
 Step 9.2 — Grace window and removal.
@@ -918,6 +1194,8 @@ inventing a second timing mechanism, if that fits naturally — otherwise justif
 green tests.
 ```
 
+**Step 9.3 · to do**
+
 ```text
 Step 9.3 — Idempotent reconnect and GameState snapshot.
 Read spec.md §7.6's "Same-seat reconnect" bullet and §7.2's GameState row (sent to the reconnecting caller
@@ -934,6 +1212,8 @@ Write hub integration tests FIRST:
 Implement the reconnect branch of JoinRoom (extending chunk 6 step 6.2's implementation) and the
 GameState snapshot builder. Confirm green tests.
 ```
+
+**Step 9.4 · to do**
 
 ```text
 Step 9.4 — Host transfer on disconnect.
@@ -953,7 +1233,9 @@ to must-have" lists. Run the entire backend test suite (Domain, Infrastructure/A
 a full regression pass before starting the frontend chunks.
 ```
 
-### Chunk 10 — Frontend foundations (`frontend/client`)
+### Chunk 10 — Frontend foundations (`frontend/client`) · not started (0/5)
+
+**Step 10.1 · to do**
 
 ```text
 Step 10.1 — Auth service, token storage, HTTP interceptor.
@@ -972,6 +1254,8 @@ core/auth/auth.interceptor.ts. Confirm green tests. Nothing calls bootstrapGuest
 that's step 10.4.
 ```
 
+**Step 10.2 · to do**
+
 ```text
 Step 10.2 — SignalR service.
 Read spec.md §10.1: "SignalR events arrive as observables; a store adapts them into signals; components
@@ -989,6 +1273,8 @@ Implement the service. Confirm green tests. No component uses it yet — that's 
 below.
 ```
 
+**Step 10.3 · to do**
+
 ```text
 Step 10.3 — game.store.
 Read spec.md §10.2's state/game.store.ts note (signals: roundState, myTimeline, players, tokens,
@@ -1004,6 +1290,8 @@ Write Vitest tests FIRST for state/game.store.ts:
 Implement the store using computed()/signals per CLAUDE.md's state-management rules. Confirm green tests.
 ```
 
+**Step 10.4 · to do**
+
 ```text
 Step 10.4 — Home feature.
 Read spec.md §10.2's home entry and §10.3's routing table (/ → home).
@@ -1017,6 +1305,8 @@ Implement the standalone home component + route. Confirm green tests. This is th
 to a live route — run `npm start` (already fixed to bind 0.0.0.0 with the allowedHosts fix from earlier
 in this session) and manually click through create/join against the real backend from chunks 4–5.
 ```
+
+**Step 10.5 · to do**
 
 ```text
 Step 10.5 — Lobby feature.
@@ -1038,7 +1328,9 @@ frontend side.
 This closes chunk 10.
 ```
 
-### Chunk 11 — Frontend game board
+### Chunk 11 — Frontend game board · not started (0/5)
+
+**Step 11.1 · to do**
 
 ```text
 Step 11.1 — Timeline component (CDK drag-drop).
@@ -1057,6 +1349,8 @@ v22 default — don't set it explicitly). Confirm green tests. Nothing calls Sub
 output yet — that's 11.5.
 ```
 
+**Step 11.2 · to do**
+
 ```text
 Step 11.2 — Audio player component.
 Read spec.md §10.5 verbatim — it specifies the exact implementation pattern (imperative src/load()/play(),
@@ -1071,6 +1365,8 @@ Implement following spec §10.5's code sketch almost verbatim — it's already b
 improvise a different pattern. Confirm green tests.
 ```
 
+**Step 11.3 · to do**
+
 ```text
 Step 11.3 — Guess panel.
 Read spec.md §7.1's SubmitGuess payload and §2.3's guess-matching context (the matching itself is
@@ -1082,6 +1378,8 @@ Write component tests FIRST for features/game/guess-panel/:
     drift from the server
 Implement. Confirm green tests.
 ```
+
+**Step 11.4 · to do**
 
 ```text
 Step 11.4 — Reveal component.
@@ -1095,6 +1393,8 @@ Write component tests FIRST for features/game/reveal/:
     own explicit test)
 Implement. Confirm green tests.
 ```
+
+**Step 11.5 · to do**
 
 ```text
 Step 11.5 — Game board orchestrator (the integration step).
@@ -1120,7 +1420,9 @@ This closes chunk 11. The MVP — everything in spec §13's "never cut" and "pro
 is now feature-complete on both ends.
 ```
 
-### Chunk 12 — Deployment & CI hardening
+### Chunk 12 — Deployment & CI hardening · not started (0/4)
+
+**Step 12.1 · to do**
 
 ```text
 Step 12.1 — CI correctness re-check.
@@ -1135,6 +1437,8 @@ the frontend job's ChromeHeadless flag, which may not apply to Vitest's default 
 frontend/client/package.json if the flags are stale from an older Karma-based scaffold).
 ```
 
+**Step 12.2 · to do**
+
 ```text
 Step 12.2 — Production image builds.
 Verify (don't just trust chunk 0) that `docker build -f backend/src/Hitster.Api/Dockerfile backend`
@@ -1146,6 +1450,8 @@ what frontend/client's nginx.conf's try_files rule is for — confirm it's actua
 step 0's file-move landed it where the Dockerfile's COPY expects it).
 ```
 
+**Step 12.3 · to do**
+
 ```text
 Step 12.3 — Nginx Proxy Manager / WebSocket configuration notes.
 Read spec.md §11.2 in full — this is flagged as "the gotcha that will cost you an evening." Since this
@@ -1156,6 +1462,8 @@ Network-tab check (connection type shows "websocket", not "xhr") to verify it's 
 note on what it looks like when it's silently falling back to long-polling, so future-you recognizes the
 failure mode fast.
 ```
+
+**Step 12.4 · to do**
 
 ```text
 Step 12.4 — Environment and CORS wiring.
@@ -1171,7 +1479,9 @@ every required variable name (no real values) so deployment doesn't rely on trib
 This closes chunk 12 — spec §12's Week 11 milestone, "live at a public URL."
 ```
 
-### Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule)
+### Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule) · not started (0/4)
+
+**Step 13.1 · to do**
 
 ```text
 Step 13.1 — Stats and history endpoints.
@@ -1184,6 +1494,8 @@ Implement Hitster.Api/Controllers/MeController.cs against the repositories from 
 tests.
 ```
 
+**Step 13.2 · to do**
+
 ```text
 Step 13.2 — Admin track verification endpoints.
 Read spec.md §6's Admin section and §3's Admin actor definition (registered user with Admin role).
@@ -1195,6 +1507,8 @@ is_active flag.
 Implement Hitster.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
 ```
 
+**Step 13.3 · to do**
+
 ```text
 Step 13.3 — Profile screen (frontend).
 Read spec.md §10.2's profile entry and §10.3's isRegistered guard.
@@ -1202,6 +1516,8 @@ Write component tests FIRST for features/profile/: renders stats and paged histo
 13.1 (mock HttpClient), and the route is unreachable (guard redirects) for a guest identity.
 Implement. Confirm green tests.
 ```
+
+**Step 13.4 · to do**
 
 ```text
 Step 13.4 — Admin screen (frontend).
