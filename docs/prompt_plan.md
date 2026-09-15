@@ -291,9 +291,12 @@ Read spec.md §2.1 ("first player to reach 10 cards... wins") and §4.3 (target_
 configurable per session).
 Write Hitster.Domain.Tests/Rules/WinConditionTests.cs FIRST:
   - HasWon(player, targetCards) is true only when the player's Timeline card count >= targetCards
-  - given a list of players, DetermineWinner returns the first (by turn order) player who has won, or
-    null if none have
 Implement Hitster.Domain/Rules/WinCondition.cs. Confirm green tests.
+(An earlier draft also asked for DetermineWinner(players) returning the lowest-turn-order winner. It was
+dropped in review: §2.1's "first player to reach" is first in time, and with challenges deferred only
+the active player can gain a card, so the round loop checks HasWon(activePlayer) after each resolution.
+A seat-order tie-break could never fire when checked every round, and would name the wrong winner if a
+check ever ran late.)
 ```
 
 ```text
@@ -596,7 +599,9 @@ Read spec.md §4.3 (room_code generation, excluded ambiguous characters — reus
 chunk 1 step 1.1, don't reimplement) and §6's Rooms section.
 Write integration tests FIRST: POST /api/rooms { deckId, targetCards } returns { roomCode, sessionId }
 with a valid, unique 6-character RoomCode; creating a room with a non-existent or inactive deckId returns
-a client error, not a 500.
+a client error, not a 500. Also reject an out-of-range targetCards with a client error: a target of 1 or
+less means every player has already won with their starting card (§2.1). The spec sets no range; pick
+one (e.g. 2–20, default 10 per §4.3) and document it.
 Implement RoomsController's POST action. This needs somewhere to hold the created session before a game
 starts — introduce a minimal Application-level IGameSessionStore or reuse the GameSessionRegistry you're
 about to build properly in chunk 6 step 6.1 (if you get there first here, that's fine and expected —
@@ -666,7 +671,9 @@ Read spec.md §7.3's state diagram and §2.1's core loop. This step builds the S
 (Lobby → TurnStarted → AwaitingPlacement → Resolving → RoundResolved → next TurnStarted or GameEnded)
 without full guess/placement logic yet — that's chunk 7. The goal here is a TurnStarted broadcast that
 actually fires after GameStarted, using TurnSequencer (chunk 1 step 1.6) and WinCondition (step 1.7) to
-decide what happens next, with the transition logic unit-testable independent of SignalR.
+decide what happens next, with the transition logic unit-testable independent of SignalR. Check the win
+with WinCondition.HasWon(activePlayer, targetCards) immediately after each round resolves (only the
+active player can gain a card), not by scanning all players.
 Write unit tests FIRST for a RoundStateMachine class (framework-free, lives in Hitster.Application or
 even Domain if it stays free of infra concerns) driving GameSession's round/turn fields:
   - starting a game transitions Lobby → the first TurnStarted, with the correct first active player
@@ -768,7 +775,11 @@ Read spec.md §2.1 (10 cards wins) and §4.3 (game_results written once per play
 only persisted game-outcome record").
 Write hub integration tests FIRST:
   - a player reaching targetCards triggers GameEnded { winnerId, finalStandings[] } instead of another
-    TurnStarted (uses WinCondition from chunk 1 step 1.7 and RoundStateMachine from chunk 6 step 6.3)
+    TurnStarted (uses WinCondition.HasWon on the active player and RoundStateMachine from chunk 6 step
+    6.3); winnerId is that active player
+  - finalStandings / final_rank for the non-winners: the spec defines no ranking rule. Rank by cards held
+    (descending), with equal counts sharing a rank (standard competition ranking: 1, 2, 2, 4); the winner
+    is always rank 1. Record this choice in the commit message and a test
   - GameEnded causes exactly one game_results row per player to be written via IGameResultRepository
     (chunk 2 step 2.5) — assert row count and correct final_rank/cards_at_end/won values against a real
     Testcontainers-backed repository, not a fake, since this is the durability guarantee the whole
