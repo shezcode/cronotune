@@ -360,6 +360,9 @@ Implement:
   - the deck_tracks join, either as an explicit entity or a skip-navigation, your call
   - register both DbSets on HitsterDbContext
   - the two indexes from §4.1, via .HasIndex() in the configurations
+  - map the Region and YearSource enums as strings (.HasConversion<string>()), not ints. Adding a
+    member later (e.g. Region.US, which §4.1 lists as unused for now) must not renumber stored rows,
+    and YearSource's zero value is Spotify, so an int default would silently misattribute provenance
   - an EF Core migration: `dotnet ef migrations add AddCatalogue` from backend/src/Hitster.Infrastructure
     (you'll need the EF Core tools installed and a design-time DbContext factory if Hitster.Infrastructure
     has no direct entry point — add one if `dotnet ef` can't find the context)
@@ -482,6 +485,9 @@ Postgres path):
   - seeding computes and applies YearCorrectionPolicy (from 3.3) per row before upsert
   - after seeding, Deck.is_active reflects the >= 95% threshold correctly (test both a deck that clears
     it and one that doesn't)
+  - the threshold's totalCount counts only PLAYABLE tracks (Track.IsPlayable(), i.e. deezer_id not
+    null): §4.1 excludes unplayable tracks from decks, and nothing upstream enforces that. Test a deck
+    whose unplayable tracks would otherwise drag it below (or falsely lift it above) 95%
 Implement the seed command wiring CSV → YearCorrectionPolicy → ITrackRepository/IDeckRepository. Confirm
 green tests. This is the first point the seeder actually writes to the real schema from chunk 2 — after
 this step, `dotnet run -- seed matched.csv --deck "..." --region ES` against the dev container's db
