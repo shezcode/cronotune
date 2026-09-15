@@ -315,6 +315,9 @@ Write Hitster.Domain.Tests/Rules/GuessMatcherTests.cs FIRST:
     artist")
 Implement Hitster.Domain/Rules/GuessMatcher.cs. Confirm green tests. No caller yet — chunk 7 step 7.1
 wires it into SubmitGuess handling.
+(As built: this step also created Hitster.Domain/Rules/TextNormaliser.cs with all of §8.2's rules, since
+guesses are compared against the raw stored Spotify title and need the same suffix stripping. Step 3.1
+reuses it.)
 ```
 
 ```text
@@ -440,11 +443,10 @@ backend/HitsterOnline.slnx solution succeeds now that Application has real conte
 
 ```text
 Step 3.1 — CLI scaffolding and `scrape`.
-Read spec.md §8.1's scrape command and §8.2 point 1 (normalisation) — normalisation is shared logic
-you'll reuse in 3.2, so put it in Hitster.Domain (it's pure string logic, framework-free) rather than
-duplicating it in Tools; add Hitster.Domain/Rules/TextNormaliser.cs with its own
-TextNormaliserTests.cs FIRST (lowercase, strip accents, remove "(feat. X)", "- Remastered YYYY", "(Live)",
-bracketed suffixes, punctuation) before touching Hitster.Tools at all.
+Read spec.md §8.1's scrape command and §8.2 point 1 (normalisation). Hitster.Domain/Rules/TextNormaliser.cs
+and TextNormaliserTests.cs already exist from step 1.8 and cover §8.2's rules; reuse them in 3.2, don't
+duplicate them in Tools. If Deezer data needs a new rule, add a TextNormaliserTests case first AND a
+GuessMatcherTests case, because every normaliser rule also changes guess matching (§2.3).
 Then, in Hitster.Tools: add System.CommandLine (or your preferred CLI arg parser — Program.cs is
 currently a bare stub, replace it). Write a test project if one doesn't exist yet for Tools
 (Hitster.Tools.Tests) with an HTTP-mocked test FIRST for the scrape command:
@@ -714,6 +716,9 @@ Read spec.md §2.3 and §7.1's SubmitGuess row (optional, active player only, be
 Write hub integration tests FIRST:
   - the active player submitting a correct title+artist (per GuessMatcher from chunk 1 step 1.8) earns a
     token, broadcast via TokensChanged { playerId, tokens }
+  - an oversized guess is rejected at the hub boundary with GameError. GuessMatcher already refuses
+    fields over GuessMatcher.MaxGuessLength (200 chars) before normalising, but also cap the SignalR
+    maximum receive message size so a huge payload isn't deserialised at all (the default allows ~32KB)
   - a non-active player calling SubmitGuess gets a GameError, not silent failure
   - submitting after placement has already locked is rejected
   - the token is awarded even when the SUBSEQUENT placement turns out wrong (spec §2.3: rewards music
