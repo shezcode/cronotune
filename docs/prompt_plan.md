@@ -247,7 +247,10 @@ Step 1.5 — PlacementValidator (the centrepiece rule).
 Read spec.md §2.2 and §4.4 again — this step turns YearInterval + Timeline into the single pure function
 the entire anti-cheat design (§9) and round loop (§7) depend on.
 Write Hitster.Domain.Tests/Rules/PlacementValidatorTests.cs FIRST, covering:
-  - placing into an empty timeline is always correct (any bounds accepted)
+  - placing into an empty timeline is always correct. The only legal claim there is (null, null), the
+    single interval Timeline.PlacementIntervals() offers (step 1.4); (null, null).Contains(year) is
+    always true. Do not special-case "any bounds accepted": an empty timeline can't occur in real play
+    (spec §2.1 deals every player a starting card), so an exception to the honesty check buys nothing
   - placing before the earliest card: correct iff track year <= earliest card's year
   - placing after the latest card: correct iff track year >= latest card's year
   - placing between two cards: correct iff lowerCard.year <= track.year <= upperCard.year
@@ -272,6 +275,10 @@ Write Hitster.Domain.Tests/Rules/TurnSequencerTests.cs FIRST:
   - NextHost(players) returns the lowest turn_order among connected players
 Implement Hitster.Domain/Rules/TurnSequencer.cs as pure functions over a list of GamePlayer (from step
 1.4). Confirm green tests.
+GamePlayer from step 1.4 only has UserId, GuestId, Timeline, and Tokens. This step must add what it
+needs: TurnOrder and IsConnected, plus an Id (step 7.2's PlacementLocked { playerId } and §4.3's
+host_player_id both reference players by id). Leave display_name/joined_at for the lobby and persistence
+steps that need them.
 ```
 
 ```text
