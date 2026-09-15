@@ -351,14 +351,15 @@ ADR-0001 in docs/adr/ (Postgres is an audit trail, never read back to resume a g
 so you don't accidentally model rounds/placements as tables here).
 Add NuGet packages to Hitster.Infrastructure.csproj: Microsoft.EntityFrameworkCore,
 Npgsql.EntityFrameworkCore.PostgreSQL, EFCore.NamingConventions, Microsoft.EntityFrameworkCore.Design.
-Add Testcontainers.PostgreSql to Hitster.Api.Tests (or a new Hitster.Infrastructure.Tests project if you
-prefer separating infra tests from API tests — either is fine, pick one and be consistent for the rest of
-this plan).
-Write an integration test FIRST that spins up a Postgres Testcontainer, applies migrations (there are
-none yet — this test will fail to compile/run until you add the DbContext below, which is expected TDD
-order here: write the test, watch it fail because HitsterDbContext doesn't exist, then implement):
-  - the DbContext can open a connection and `Database.CanConnectAsync()` returns true against the
-    container
+(As built: no Testcontainers. The dev container has no Docker by design, so integration tests live in
+Hitster.Api.Tests and use tests/Hitster.Api.Tests/TestInfrastructure/TestDatabase.cs, an xUnit fixture that
+creates and drops a hitster_test_<guid> database on the server from ConnectionStrings__Default; CI's backend
+job runs a Postgres service container. See docs/adr/0003-integration-tests-on-throwaway-databases.md.
+EF Core arrives transitively via the Npgsql provider; Microsoft.EntityFrameworkCore.Design is added in 2.2.)
+Write an integration test FIRST against a throwaway database (there are no migrations yet — this test will
+fail to compile/run until you add the DbContext below, which is expected TDD order here: write the test,
+watch it fail because HitsterDbContext doesn't exist, then implement):
+  - the DbContext can open a connection and `Database.CanConnectAsync()` returns true
 Implement Hitster.Infrastructure/Persistence/HitsterDbContext.cs (empty DbSet-wise for now, wired to
 UseSnakeCaseNamingConvention()) and a DI extension method AddHitsterInfrastructure(this IServiceCollection,
 IConfiguration) that registers it with Npgsql using ConnectionStrings:Default (matches the env var name
@@ -370,7 +371,8 @@ key). Confirm the test passes against the dev container's `db` service.
 Step 2.2 — Catalogue tables (tracks, decks, deck_tracks).
 Read spec.md §4.1 in full for exact columns, types, and the two indexes (deezer_id, partial index on
 year_verified = false).
-Write an integration test FIRST (same Testcontainers pattern as 2.1) that: inserts a Track and a Deck via
+Write an integration test FIRST (same TestDatabase fixture as 2.1; give it a hook that applies migrations
+with Database.MigrateAsync() once 2.2's first migration exists) that: inserts a Track and a Deck via
 the DbContext, links them through deck_tracks, saves, and reads them back with the expected values —
 including that yearSource round-trips as the right enum member.
 Implement:
@@ -426,7 +428,7 @@ applied and tested green.
 ```text
 Step 2.5 — Repository interfaces and implementations.
 Now that chunk 1 (domain) and 2.1–2.4 (schema) exist, bridge them for the layers above.
-Write unit/integration tests FIRST (Testcontainers where the implementation touches the DB) for:
+Write unit/integration tests FIRST (the TestDatabase fixture where the implementation touches the DB) for:
   - ITrackRepository: GetByDeezerId, UpsertAsync (idempotent on spotify_id, per spec §8.1 "seed" command
     requirement), GetUnverifiedAsync (paged, for the future admin queue)
   - IDeckRepository: GetActiveDecksAsync (only decks meeting the activation threshold from step 1.3),
@@ -497,7 +499,7 @@ Step 3.4 — `seed` command.
 Read spec.md §8.1's seed command (idempotent upsert on spotify_id, creates/refreshes a deck) and §4.1's
 Deck.is_active activation rule (>= 95% year_verified, from chunk 1 step 1.3's MeetsActivationThreshold).
 Write a test FIRST using the ITrackRepository/IDeckRepository abstractions from chunk 2 step 2.5 (fake or
-in-memory implementations for a fast unit test, plus one Testcontainers-backed test for the real
+in-memory implementations for a fast unit test, plus one TestDatabase-backed test for the real
 Postgres path):
   - seeding the same matched.csv twice does not create duplicate track rows (idempotent on spotify_id —
     the second run only updates)
@@ -532,8 +534,12 @@ spec.md §14.
 ```text
 Step 4.1 — Guest token issuance.
 Read spec.md §3.1 in full and §6's Auth section for the exact endpoint shape.
-Write an integration test FIRST using WebApplicationFactory (Hitster.Api.Tests, replace the placeholder
-UnitTest1.cs): POST /api/auth/guest returns 200 with { token, playerId, displayName }, the token is a
+Write an integration test FIRST using WebApplicationFactory (Hitster.Api.Tests; the UnitTest1.cs placeholder
+is already gone). Note: AddHitsterInfrastructure (step 2.1) reads ConnectionStrings:Default eagerly while
+Program.cs registers services, so a factory override via ConfigureAppConfiguration may not be seen and a
+host without the variable throws at startup. Either give the factory a TestDatabase connection string via
+environment/`UseSetting` before the host builds, or make the registration read configuration lazily
+(AddDbContext<T>((sp, options) => ...)). Then: POST /api/auth/guest returns 200 with { token, playerId, displayName }, the token is a
 valid JWT with typ = "guest" and sub = a generated GUID, and displayName is drawn from a curated
 adjective+noun word list (assert it matches a "Word Word" shape at minimum; if you commit the actual word
 list, assert membership).
@@ -801,7 +807,7 @@ Write hub integration tests FIRST:
     is always rank 1. Record this choice in the commit message and a test
   - GameEnded causes exactly one game_results row per player to be written via IGameResultRepository
     (chunk 2 step 2.5) — assert row count and correct final_rank/cards_at_end/won values against a real
-    Testcontainers-backed repository, not a fake, since this is the durability guarantee the whole
+    TestDatabase-backed repository, not a fake, since this is the durability guarantee the whole
     "audit trail" design promises
   - for registered players, user_stats is updated (games_played, games_won, cards_placed, cards_correct,
     tokens_earned); for guests, no user_stats row exists to update and nothing errors
@@ -1114,8 +1120,8 @@ Chunk 0 step 1 already fixed the paths in .github/workflows/ci.yml. This step ve
 load: push a branch with all of chunks 1–11's changes and confirm the backend job (restore/build/test
 against backend/HitsterOnline.slnx) and frontend job (npm ci/lint/test/build in frontend/client) both go
 green in GitHub Actions, not just locally. Fix anything that only breaks in CI (common culprits: the
-Testcontainers-based tests from chunk 2/7 needing Docker-in-Docker support on the runner — GitHub-hosted
-Ubuntu runners have Docker available by default, so this should work, but confirm rather than assume; and
+integration tests from chunk 2/7 needing the backend job's Postgres service container and
+ConnectionStrings__Default env, added in step 2.1 — confirm they actually run there; and
 the frontend job's ChromeHeadless flag, which may not apply to Vitest's default test runner — check
 `npm run test -- --if-present` actually maps to a real Vitest CLI invocation and fix the script in
 frontend/client/package.json if the flags are stale from an older Karma-based scaffold).
