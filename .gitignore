@@ -1,0 +1,14 @@
+# .NET build output (backend/)
+bin/
+obj/
+
+# .NET user-specific files
+*.user
+*.suo
+
+# Docker
+*.pid
+
+# OS
+.DS_Store
+Thumbs.db

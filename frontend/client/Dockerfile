@@ -1,7 +1,7 @@
 # Production image for the Angular client: build the bundle, serve it with nginx.
 #
-# Build context is the client/ folder:
-#   docker build -f client/Dockerfile client/
+# Build context is the frontend/client/ folder:
+#   docker build -f frontend/client/Dockerfile frontend/client
 
 # ---------- build ----------
 # VERIFY: pin this to the same Node major your dev container uses.

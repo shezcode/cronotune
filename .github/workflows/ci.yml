@@ -14,6 +14,9 @@ jobs:
   backend:
     name: Backend build and test
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
 
@@ -22,16 +25,16 @@ jobs:
           # VERIFY this matches the SDK your Dockerfile uses.
           dotnet-version: '10.0.x'
 
-      - run: dotnet restore
-      - run: dotnet build --no-restore -c Release
-      - run: dotnet test --no-build -c Release --verbosity normal
+      - run: dotnet restore HitsterOnline.slnx
+      - run: dotnet build HitsterOnline.slnx --no-restore -c Release
+      - run: dotnet test HitsterOnline.slnx --no-build -c Release --verbosity normal
 
   frontend:
     name: Frontend build and test
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: client
+        working-directory: frontend/client
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +42,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: frontend/client/package-lock.json
 
       - run: npm ci
       - run: npm run lint --if-present
@@ -66,8 +69,8 @@ jobs:
       - name: Build and push API
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: src/Hitster.Api/Dockerfile
+          context: backend
+          file: backend/src/Hitster.Api/Dockerfile
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-api:${{ github.ref_name }}
@@ -76,8 +79,8 @@ jobs:
       - name: Build and push client
         uses: docker/build-push-action@v6
         with:
-          context: client
-          file: client/Dockerfile
+          context: frontend/client
+          file: frontend/client/Dockerfile
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-client:${{ github.ref_name }}

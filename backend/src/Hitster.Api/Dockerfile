@@ -2,8 +2,8 @@
 # NOT used during development — you run `dotnet run` inside the dev container.
 # This is built by CI and pulled by the VPS.
 #
-# Build context is the REPOSITORY ROOT, not this folder:
-#   docker build -f src/Hitster.Api/Dockerfile .
+# Build context is the backend/ folder, not the repository root:
+#   docker build -f backend/src/Hitster.Api/Dockerfile backend
 #
 # VERIFY the tags below against https://mcr.microsoft.com/en-us/product/dotnet/sdk/tags
 # Fall back to 9.0 if 10.0 is not published.
@@ -14,7 +14,7 @@ WORKDIR /src
 
 # Copy only project files first so NuGet restore is cached and does not re-run
 # on every source change.
-COPY HitsterOnline.sln ./
+COPY HitsterOnline.slnx ./
 COPY src/Hitster.Domain/*.csproj          src/Hitster.Domain/
 COPY src/Hitster.Application/*.csproj     src/Hitster.Application/
 COPY src/Hitster.Infrastructure/*.csproj  src/Hitster.Infrastructure/
