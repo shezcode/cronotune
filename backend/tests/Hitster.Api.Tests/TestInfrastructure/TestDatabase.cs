@@ -1,3 +1,8 @@
+using Hitster.Infrastructure;
+using Hitster.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Hitster.Api.Tests.TestInfrastructure;
@@ -27,6 +32,25 @@ public sealed class TestDatabase : IAsyncLifetime
 
         builder.Database = _name;
         ConnectionString = builder.ConnectionString;
+
+        await using var context = CreateDbContext();
+        await context.Database.MigrateAsync();
+    }
+
+    // Built through AddHitsterInfrastructure so tests exercise the real registration (Npgsql, snake_case).
+    public ServiceProvider CreateServices() =>
+        new ServiceCollection()
+            .AddHitsterInfrastructure(new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Default"] = ConnectionString })
+                .Build())
+            .BuildServiceProvider();
+
+    // A fresh, untracked context per call, so reads in tests hit the database rather than the change tracker.
+    public HitsterDbContext CreateDbContext()
+    {
+        var options = new DbContextOptionsBuilder<HitsterDbContext>();
+        options.UseHitsterDatabase(ConnectionString);
+        return new HitsterDbContext(options.Options);
     }
 
     public async Task DisposeAsync()
