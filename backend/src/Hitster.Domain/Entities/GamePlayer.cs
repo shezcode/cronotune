@@ -14,9 +14,17 @@ public class GamePlayer
         GuestId = guestId;
     }
 
+    // The seat's own id, distinct from the durable user/guest identity: the same guest can hold seats in
+    // different rooms, and events such as PlacementLocked refer to the seat (spec.md §7.2).
+    public Guid Id { get; } = Guid.NewGuid();
+
     public Guid? UserId { get; }
 
     public Guid? GuestId { get; }
+
+    public required int TurnOrder { get; init; }
+
+    public bool IsConnected { get; set; } = true;
 
     public Timeline Timeline { get; } = new();
 
