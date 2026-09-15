@@ -334,6 +334,9 @@ Write Hitster.Domain.Tests/Rules/TokenRulesTests.cs FIRST:
     global mutable state
 Implement Hitster.Domain/Rules/TokenRules.cs (or extend GamePlayer directly if that reads more naturally
 — justify the choice in a one-line comment). Confirm green tests.
+(As built: the rules went on GamePlayer, tested in Entities/GamePlayerTokenTests.cs. bool AwardToken()
+returns whether a token was actually added (false at MaxTokens = 3); bool TrySpendTokenToSkip(bool
+alreadySkippedThisTurn) refuses with false. There is no TokenRules type.)
 
 This closes chunk 1. Run the full Hitster.Domain.Tests suite once more and confirm everything is green
 before starting chunk 2 — this is the code a tribunal/reviewer will read first, so leave it clean.
@@ -721,11 +724,17 @@ Write hub integration tests FIRST:
     maximum receive message size so a huge payload isn't deserialised at all (the default allows ~32KB)
   - a non-active player calling SubmitGuess gets a GameError, not silent failure
   - submitting after placement has already locked is rejected
+  - a second SubmitGuess for the same track is rejected (or ignored) and can never award a second token:
+    §2.3 grants "one token" per correct naming. Track "already guessed" per drawn track, so a skip (step
+    7.3) that draws a fresh track allows one new guess
+  - a correct guess while already holding GamePlayer.MaxTokens earns nothing: AwardToken() returns false,
+    so no TokensChanged fires and tokens_earned (step 7.4) is not incremented; decide and test whether
+    RoundResolved.tokenAwarded reports false in that case (recommended: yes, it reflects what happened)
   - the token is awarded even when the SUBSEQUENT placement turns out wrong (spec §2.3: rewards music
     knowledge regardless of placement outcome) — this needs a test that submits a correct guess then a
     wrong placement and still asserts TokensChanged fired
-Implement the SubmitGuess hub method using GuessMatcher and TokenRules (chunk 1 steps 1.8/1.9) against the
-active GameSession. Confirm green tests.
+Implement the SubmitGuess hub method using GuessMatcher.IsCorrect and GamePlayer.AwardToken (chunk 1 steps
+1.8/1.9) against the active GameSession. Confirm green tests.
 ```
 
 ```text
@@ -767,11 +776,16 @@ Write hub integration tests FIRST:
   - UseSkipToken by the active player with >= 1 token spends it (TokensChanged fires), the current track
     goes to the bottom of the session's deck order, and a new track begins (assert a fresh AudioReady-
     equivalent signal fires — full audio wiring is chunk 8, so if AudioReady doesn't exist yet, assert
-    whatever "new track drawn" signal you have at this point, e.g. a new TurnStarted-scoped round id)
-  - a second UseSkipToken in the same turn is rejected even if the player still has tokens
+    whatever "new track drawn" signal you have at this point)
+  - a second UseSkipToken in the same TURN is rejected even if the player still has tokens. The "already
+    skipped" flag passed to GamePlayer.TrySpendTokenToSkip must be scoped to the turn, not to the drawn
+    track or a round id: a skip draws a new track within the same turn, so a flag that resets per track
+    would let a player holding 3 tokens skip 3 times
   - UseSkipToken with 0 tokens is rejected
-Implement using TokenRules (chunk 1 step 1.9) and a deck-order structure on GameSession that supports
-"move current to bottom, draw next." Confirm green tests.
+  - UseSkipToken by a non-active player is rejected with GameError (§7.1: "Active player")
+  - UseSkipToken after the active player's placement has locked is rejected (§7.1: "before placement")
+Implement using GamePlayer.TrySpendTokenToSkip (chunk 1 step 1.9) and a deck-order structure on GameSession
+that supports "move current to bottom, draw next." Confirm green tests.
 ```
 
 ```text
@@ -791,6 +805,10 @@ Write hub integration tests FIRST:
     "audit trail" design promises
   - for registered players, user_stats is updated (games_played, games_won, cards_placed, cards_correct,
     tokens_earned); for guests, no user_stats row exists to update and nothing errors
+  - deck exhaustion: spec §2.1 draws "a random unplayed track" but never says what happens when none
+    remain (wrong cards are discarded, so a long game can drain a deck). Default chosen here, pending
+    confirmation: end the game with GameEnded; winnerId is the player with the most cards if unique,
+    otherwise null; standings use the same ranking rule as above. Test it
 Implement the GameEnded path. Confirm green tests.
 
 This closes chunk 7 — spec §12's Week 6/7 milestone ("first playable round end-to-end" / "full game
