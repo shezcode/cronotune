@@ -1,0 +1,56 @@
+# Production stack. Lives on the VPS, pulls images built by CI.
+# Bring up with:  docker compose -f docker-compose.prod.yml up -d
+#
+# This file never runs on your development machine by default.
+
+services:
+  api:
+    image: ghcr.io/shezcode/hitster-api:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=hitster;Username=hitster;Password=${POSTGRES_PASSWORD}"
+      Jwt__Key: "${JWT_KEY}"
+      Jwt__Issuer: "${JWT_ISSUER}"
+      Cors__AllowedOrigins: "${CORS_ORIGINS}"
+      ASPNETCORE_ENVIRONMENT: "Production"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+      - proxy          # so Nginx Proxy Manager can reach it
+
+  client:
+    image: ghcr.io/shezcode/hitster-client:${TAG:-latest}
+    restart: unless-stopped
+    networks:
+      - proxy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hitster
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: hitster
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hitster -d hitster"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal      # deliberately NOT on the proxy network
+
+networks:
+  internal:
+    driver: bridge
+  proxy:
+    external: true
+    # VERIFY the real name of the network your Nginx Proxy Manager container
+    # uses:  docker network ls
+    name: npm_default
+
+volumes:
+  pgdata:

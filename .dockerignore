@@ -1,0 +1,14 @@
+# Keep build contexts small and prevent secrets leaking into images.
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.angular
+.git
+.github
+.devcontainer
+.vscode
+**/*.user
+**/.env
+**/appsettings.Development.json
+deploy

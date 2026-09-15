@@ -1,0 +1,721 @@
+# Hitster Online — Developer Specification
+
+**Project type:** TFG, CFGS Desarrollo de Aplicaciones Web (DAW)
+**Status:** Pre-implementation. This document is the build guide.
+**Stack:** Angular (frontend) · ASP.NET Core + SignalR (backend) · PostgreSQL · .NET console seeder · Docker on VPS
+
+---
+
+## 0. How to use this document
+
+Sections 1–4 are frozen decisions. Change them only deliberately, and update this file when you do.
+Sections 5–10 are contracts — build against them, don't improvise.
+Section 11 is the schedule. Section 12 is what to cut when you fall behind.
+
+Anything marked **[VERIFY]** is something I'm not certain about and you need to confirm before relying on it.
+Anything marked **[VERIFIED <date>]** was a `[VERIFY]` item that has since been confirmed against sources.
+Anything marked **[DECIDED]** is a choice made to remove ambiguity, not because it's the only valid option.
+Anything marked **[DEFERRED]** is out of MVP scope by decision, tracked as future work in §13.
+
+Domain vocabulary is fixed in `CONTEXT.md` at the repo root; architectural decisions are recorded in
+`docs/adr/`. This spec should agree with both.
+
+---
+
+## 1. Scope
+
+### In scope
+
+- Real-time online multiplayer via room codes, 2–6 players per room
+- Official Hitster ruleset (see §2), server-authoritative
+- Hybrid identity: fully anonymous guest lobbies, plus optional registered accounts with persisted stats
+- Audio playback of 30-second previews, proxied through the backend so the client never learns the answer early
+- A pre-seeded track catalogue built offline from Spotify metadata matched to Deezer track IDs
+- Deployment to your own VPS behind Docker + Nginx Proxy Manager
+
+### Out of scope (state this explicitly in the memoria as "future work")
+
+- Custom user-created decks
+- Spotify/Deezer OAuth on behalf of the player
+- Mobile native apps
+- Spectator mode
+- The **challenge** mechanic — deferred to future work; the core loop stands alone (see §2.3, §13)
+- Reconnection *after* the grace window expires, or across a server restart (same-seat reconnect *within*
+  the grace window is in scope — see §7.6)
+- Any UI internationalisation — the UI and code are **English-only**; only the memoria is in Spanish
+
+### Non-goals worth naming in the defense
+
+The system deliberately **does not** host, cache to disk, or redistribute audio files. It streams a
+third-party preview through a short-lived proxy. This is a design constraint driven by copyright, and
+it's one of the more defensible decisions in the project. Section 9 covers it.
+
+---
+
+## 2. Ruleset (frozen)
+
+**[VERIFY]** I have reconstructed these from memory of the published Hitster rules and have not checked
+them against the printed rulebook. Before you build the rules engine, read the actual rulebook once and
+correct this section. The schema depends on it.
+
+### 2.1 Core loop
+
+1. Each player starts with **one** random card already placed on their personal timeline, face up, year visible.
+2. On a player's turn, a random unplayed track from the deck begins playing (30s preview).
+3. The active player places the track on **their own** timeline: before the earliest card, between two
+   adjacent cards, or after the latest card.
+4. The placement is locked. (A challenge window would open here once the deferred challenge feature is
+   added — §2.3.)
+5. The track's real year is revealed to everyone.
+6. If the placement was correct, the active player keeps the card — it stays on their timeline. If wrong,
+   the card is discarded and their timeline is unchanged.
+7. Turn passes clockwise. First player to reach **10 cards** on their timeline wins.
+
+### 2.2 Correctness
+
+A placement is correct if the track's release year falls within the interval the player chose, inclusive
+of ties.
+
+**[DECIDED] Tie handling:** if the new track's year equals the year of an adjacent card, placing it on
+either side of that card counts as correct. This avoids unwinnable coin-flips and is trivial to state in
+the rules engine as `lowerBound <= year && year <= upperBound` with bounds taken from the neighbouring
+cards' years.
+
+### 2.3 Tokens
+
+- A player earns **one token** by correctly naming the title *and* artist of the playing track on their own turn. **[DECIDED]** This is entered as free text before placement is submitted, and matched with normalisation (case, accents, punctuation, "feat." segments stripped). A near-match within an edit-distance threshold counts. **[DECIDED]** The token is awarded on a correct name **regardless of whether the placement turns out right** — it rewards music knowledge, which is the game's soul.
+- Tokens may be spent to **Skip** the current track (1 token): the skipped track returns to the **bottom of the deck** (not discarded — this protects a small deck from depletion) and a fresh track is drawn. **[DECIDED]** At most **one skip per turn**, even if the player holds more tokens.
+- Maximum tokens held: **[DECIDED]** 3.
+
+**[DEFERRED] Challenges.** Spending a token to challenge another player's placement is deferred to future
+work (§13). The core loop stands alone without it, and the blind, 8-second, cross-timeline placement it
+requires is a UX and state-machine cost not worth taking before the MVP is solid. When re-added: the
+challenger submits year bounds against **their own** timeline, one challenge per round, first submission
+wins.
+
+### 2.4 Timing
+
+**[DECIDED]** These are server-enforced, with the deadline broadcast as an absolute UTC timestamp so
+clients render their own countdown without needing clock sync beyond a few hundred ms.
+
+| Phase | Limit | On expiry |
+|---|---|---|
+| Title/artist guess + placement | 45 s | Placement auto-submitted as "after latest card"; counts as a normal attempt |
+| Between rounds | 5 s | Next turn starts |
+
+(The challenge window is deferred with the challenge feature — §2.3.)
+
+---
+
+## 3. Identity model
+
+Three actor types. This is the hybrid you asked for.
+
+| Actor | Token | Persisted? | Can do |
+|---|---|---|---|
+| Anonymous guest | Guest JWT, 12h | No user row | Create or join rooms, play |
+| Registered user | Access JWT 15min + refresh token | `users` row | Everything a guest can, plus persisted stats and match history |
+| Admin | Registered user with `Admin` role | Yes | Track catalogue CRUD, year verification |
+
+### 3.1 Guest flow
+
+- `POST /api/auth/guest` issues a JWT with `sub = <generated GUID>`, `typ = "guest"`, and a
+  server-generated display name.
+- **[DECIDED]** Display names come from a curated **English** adjective+noun word list
+  (`Shy Bassist`, `Wandering Drummer`). The UI is English-only and the app targets an international
+  audience. Do not let guests type their own name — it's a moderation surface you don't want in a graded
+  project, and generated names are a nicer party-game touch anyway.
+- The guest GUID is stored in `game_players.guest_id`, never in `users`.
+- **[DECIDED]** The client persists the guest JWT in `localStorage`, so a page refresh or screen-lock
+  re-presents the same identity and reclaims the same seat (§7.6).
+- A room can be entirely guests. There is no "host must be registered" requirement.
+
+### 3.2 Registered flow
+
+- ASP.NET Core Identity with EF Core, Npgsql provider.
+- Access token 15 min, refresh token 7 days, rotated on use, stored hashed.
+- Registered players get rows in `user_stats` updated at game end.
+
+### 3.3 Mixing
+
+Guests and registered players sit in the same room with no functional difference during play. The only
+divergence is at `GameEnded`: registered players' stats are written, guests' are discarded.
+
+**[DECIDED] No guest→account claiming.** "Play as guest then sign up and keep your history" is a nice
+feature and a genuine scope trap (identity merging, race conditions, abuse). Note it as future work.
+
+---
+
+## 4. Domain model
+
+PostgreSQL, EF Core code-first with migrations. Snake_case naming via `UseSnakeCaseNamingConvention`.
+
+### 4.1 Catalogue (written by the seeder, read by the game)
+
+**`tracks`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `spotify_id` | text, unique | source of truth for identity |
+| `deezer_id` | bigint, nullable | null = unplayable, excluded from decks |
+| `title` | text | |
+| `artist` | text | primary artist only |
+| `release_year` | int | **the game's core data** |
+| `year_source` | enum | `Spotify`, `Deezer`, `Manual` |
+| `year_verified` | bool | false until a human confirms |
+| `duration_ms` | int | used by the matcher |
+| `match_confidence` | real | 0–1, from the seeder's fuzzy match |
+| `created_at` / `updated_at` | timestamptz | |
+
+Index on `deezer_id`, partial index on `year_verified = false` for the admin queue.
+
+**`decks`** — `id`, `name`, `region` (`EN`, `ES` — `US` unused for now), `source_playlist_id`,
+`is_active`. **[DECIDED]** `is_active` is set true only when ≥95% of the deck's tracks are `year_verified`
+(the deck activation threshold). Two decks ship: an English/International deck (default) and a Spanish deck.
+**`deck_tracks`** — `deck_id`, `track_id`, composite PK
+
+### 4.2 Accounts
+
+**`users`** — ASP.NET Identity schema, plus `display_name`
+**`user_stats`** — `user_id` PK, `games_played`, `games_won`, `cards_placed`, `cards_correct`, `tokens_earned`
+**`refresh_tokens`** — `id`, `user_id`, `token_hash`, `expires_at`, `revoked_at`
+
+### 4.3 Game state
+
+**`game_sessions`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid PK | |
+| `room_code` | char(6), unique | uppercase alphanumeric, ambiguous chars excluded (no `O`/`0`/`I`/`1`) |
+| `deck_id` | uuid FK | |
+| `host_player_id` | uuid FK, nullable | |
+| `status` | enum | `Lobby`, `InProgress`, `Finished`, `Abandoned` |
+| `target_cards` | int, default 10 | |
+| `created_at`, `started_at`, `finished_at` | timestamptz | |
+
+**`game_players`** — `id`, `session_id`, `user_id` (nullable), `guest_id` (nullable), `display_name`,
+`turn_order`, `tokens`, `is_connected`, `joined_at`.
+Constraint: exactly one of `user_id` / `guest_id` is non-null.
+
+**`game_results`** — `id`, `session_id` FK, `player_id` FK, `final_rank` int, `cards_at_end` int,
+`won` bool. Written once per player at `GameEnded`. This is the **only** persisted game-outcome record
+(see §7.4 and ADR-0001 on audit-only persistence).
+
+> **Rounds, placements, and timelines are in-memory only** — they exist as domain types in the live game
+> state (`Hitster.Domain`), never as tables. Per §7.4 the database is an audit trail, not a recovery
+> store, so there is nothing to persist round-by-round. A player's timeline is the ordered set of cards
+> they hold in memory (sorted by `tracks.release_year`); a placement is a year interval evaluated against
+> it. Nothing about them is written until the game ends, and then only as aggregate `game_results`.
+
+### 4.4 The one modelling decision that matters
+
+Placements are **year intervals**, not positions. A player who places "between the 1985 card and the 1992
+card" submits `{ lowerBound: 1985, upperBound: 1992 }`. Bounds make the correctness check a pure
+comparison with no lookups, and they stay valid even though another player's timeline can change under
+them — which keeps the door open for the deferred challenge feature (§2.3), where a challenger places
+against a *different* timeline entirely.
+
+`lowerBound = null` means "before everything", `upperBound = null` means "after everything".
+
+This lives entirely in the in-memory domain model (§4.3); intervals are never persisted.
+
+---
+
+## 5. Solution structure
+
+```
+HitsterOnline.sln
+├── src/
+│   ├── Hitster.Domain/          ← pure C#, no dependencies
+│   │   ├── Entities/
+│   │   ├── Rules/               ← PlacementValidator, TurnSequencer, WinCondition
+│   │   └── ValueObjects/        ← RoomCode, YearInterval
+│   ├── Hitster.Application/     ← use cases, DTOs, interfaces
+│   ├── Hitster.Infrastructure/  ← EF Core, Npgsql, Deezer client, caching
+│   ├── Hitster.Api/             ← controllers, SignalR hub, DI, auth
+│   └── Hitster.Tools/           ← the seeder CLI (evolved HitsterTools)
+├── tests/
+│   ├── Hitster.Domain.Tests/    ← xUnit, the highest-value tests
+│   └── Hitster.Api.Tests/       ← integration, Testcontainers for Postgres
+└── client/                      ← Angular workspace
+```
+
+**`Hitster.Domain` must not reference EF Core, ASP.NET, or anything else.** This is the single structural
+decision that makes the rules testable, and it's the thing a tribunal can most easily be shown. Every
+rule in §2 is a pure function here with a unit test.
+
+---
+
+## 6. REST API contract
+
+Base path `/api`. JSON, camelCase. All non-auth endpoints require a bearer token (guest or user).
+
+### Auth
+
+```
+POST   /api/auth/guest              → { token, playerId, displayName }
+POST   /api/auth/register           { email, password, displayName } → 201
+POST   /api/auth/login              { email, password } → { accessToken, refreshToken, user }
+POST   /api/auth/refresh            { refreshToken } → { accessToken, refreshToken }
+POST   /api/auth/logout             { refreshToken } → 204
+```
+
+### Decks
+
+```
+GET    /api/decks                   → [{ id, name, region, trackCount }]
+GET    /api/decks/{id}              → { id, name, region, trackCount }
+```
+
+Never expose deck track listings to clients. That's the answer key.
+
+### Rooms
+
+```
+POST   /api/rooms                   { deckId, targetCards } → { roomCode, sessionId }
+POST   /api/rooms/{code}/join       → { sessionId, playerId, players[] }
+GET    /api/rooms/{code}            → lobby state (players, deck, status)
+```
+
+All in-game actions go over SignalR, not REST. These three endpoints exist only to get a player into the
+hub with a valid session.
+
+### Audio
+
+```
+GET    /api/audio/{audioToken}      → audio/mpeg stream
+```
+
+See §9. No auth header required on this one — the token *is* the credential — because `<audio src>`
+can't carry headers. **[DECIDED]** Accept that trade-off; the token is room-scoped (shared by every player
+in the room for one round, not single-use) and expires in 90s.
+
+### Me
+
+```
+GET    /api/me/stats                → stats (registered only; 403 for guests)
+GET    /api/me/history?page=        → recent games (final standings only; see §4.3)
+```
+
+### Admin (role: Admin)
+
+```
+GET    /api/admin/tracks?unverified=true&page=
+PUT    /api/admin/tracks/{id}       { releaseYear, yearVerified }
+POST   /api/admin/decks/{id}/rebuild
+```
+
+---
+
+## 7. SignalR contract
+
+Hub at `/hubs/game`. Auth via `access_token` query parameter (SignalR's WebSocket transport can't set
+headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
+
+### 7.1 Client → server
+
+| Method | Payload | Notes |
+|---|---|---|
+| `JoinRoom` | `{ roomCode }` | Adds to SignalR group, broadcasts `PlayerJoined` |
+| `LeaveRoom` | — | |
+| `SetReady` | `{ ready }` | Lobby only |
+| `StartGame` | — | Host only, ≥2 players ready |
+| `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
+| `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
+| `UseSkipToken` | — | Active player, before placement, once per turn |
+
+### 7.2 Server → client
+
+| Event | Payload | Sent to |
+|---|---|---|
+| `PlayerJoined` | `{ playerId, displayName, turnOrder }` | room |
+| `PlayerLeft` | `{ playerId }` | room |
+| `PlayerConnectionChanged` | `{ playerId, isConnected }` | room |
+| `GameStarted` | `{ players[], turnOrder[], startingCards[] }` | room |
+| `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
+| `AudioReady` | `{ audioToken }` | room |
+| `PlacementLocked` | `{ playerId, lowerBoundYear, upperBoundYear }` | room |
+| `RoundResolved` | `{ roundId, track: { title, artist, releaseYear }, outcome, awardedToPlayerId, tokenAwarded }` | room |
+| `TokensChanged` | `{ playerId, tokens }` | room |
+| `TimelineChanged` | `{ playerId, cards[] }` | room |
+| `GameEnded` | `{ winnerId, finalStandings[] }` | room |
+| `GameState` | `{ players[], turnOrder[], tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken? }` | reconnecting caller only |
+| `GameError` | `{ code, message }` | caller |
+
+**`RoundResolved` is the first and only moment the year, title and artist reach the client.** Nothing
+before it may carry identifying information about the track. This is the invariant the whole anti-cheat
+design rests on — if you add a field to an earlier event, check it against this rule. The `GameState`
+snapshot sent on reconnect is bound by the same rule: it may carry the in-flight `audioToken` but never
+the current track's identity.
+
+### 7.3 Round state machine
+
+```
+Lobby
+  └─ StartGame ──▶ TurnStarted
+                      │
+                      ▼
+                  AwaitingPlacement ──(45s timeout)──▶ auto-place
+                      │  SubmitPlacement
+                      ▼
+                  Resolving
+                      │
+                      ▼
+                  RoundResolved ──▶ win condition met? ─ yes ─▶ GameEnded
+                      │                                 no
+                      └───────────(5s)──────────────▶ TurnStarted
+
+(The ChallengeWindow state is deferred with the challenge feature — §2.3.)
+```
+
+### 7.4 Server authority
+
+The server holds all game state in memory per room — this in-memory state is the **live truth**. The
+database is an **audit trail, not a recovery store**: nothing is written round-by-round, and only final
+standings (`game_results`) plus registered-user stats are persisted, at `GameEnded` (ADR-0001). A server
+restart therefore ends any in-progress game — an accepted, documented limitation. The client holds a
+*projection* and never computes correctness; if a client and the server disagree, the server wins and the
+client re-syncs from a `TimelineChanged` (or a full `GameState` on reconnect).
+
+**[DECIDED]** State lives in a singleton `GameSessionRegistry` (a `ConcurrentDictionary<string, GameSession>`),
+with a per-session `SemaphoreSlim` so concurrent hub calls for one room serialise. This is single-instance-only
+by design. Horizontal scaling would need a Redis backplane and distributed locks — mention this as a known
+limitation in the memoria rather than building it.
+
+### 7.5 Timers
+
+Use a hosted background service scanning for expired deadlines every 500ms, not a `Timer` per round.
+Per-round timers leak on disconnect and are a classic source of ghost rounds.
+
+### 7.6 Disconnects and reconnection
+
+- Disconnect during lobby: player removed.
+- Disconnect during game: player marked `is_connected = false`, keeps their seat, timeline, tokens, and
+  turn order. Their turns auto-skip after the placement timeout. **[DECIDED]** A **2-minute reconnect
+  grace window** runs; if it expires the player is removed **and their timeline is dropped** (no card
+  redistribution) and the game continues. If fewer than 2 connected players remain, the session is
+  `Abandoned`.
+- **[DECIDED] Same-seat reconnect (in scope).** Reconnection reuses `JoinRoom`, which is **idempotent on
+  identity**: if the caller's `user_id`/`guest_id` already matches a `game_players` row in the session,
+  the server re-attaches the connection to that existing seat, sets `is_connected = true`, and cancels the
+  removal timer — rather than creating a new player. The client persists its token (guest JWT in
+  `localStorage`, §3.1) so a refresh or screen-lock reclaims the seat.
+- On reconnect the server sends the returning caller a **`GameState`** snapshot (§7.2) so their board
+  resyncs immediately — including the in-flight `audioToken` if a round is mid-flight, but never the
+  current track's identity.
+- After the grace window expires the seat is gone; there is no spectator mode, so the removed player can
+  only join a *different* room. Reconnection also does not survive a server restart — state is in-memory
+  (§7.4, ADR-0001).
+- Host disconnect: host role transfers to the lowest `turn_order` connected player.
+
+---
+
+## 8. Catalogue pipeline (the seeder)
+
+`Hitster.Tools` — evolution of the existing `HitsterTools` CLI. Runs **offline**, never at request time.
+
+### 8.1 Commands
+
+```
+dotnet run -- scrape <playlist-id> --out tracks.csv
+    Pull Spotify playlist metadata (id, title, artist, release_date, duration_ms).
+    Paginates at 100/page. Client-credentials flow, secrets via dotnet user-secrets.
+
+dotnet run -- match tracks.csv --out matched.csv
+    For each track, find the Deezer track ID. Writes match_confidence and flags
+    ambiguous rows for review.
+
+dotnet run -- seed matched.csv --deck "HITSTER Español" --region ES
+    Upsert tracks, create/refresh the deck. Idempotent on spotify_id.
+
+dotnet run -- verify --deck <id>
+    Report tracks with unverified years, year disagreements, or missing Deezer IDs.
+```
+
+### 8.2 Matching strategy
+
+Spotify → Deezer has no shared identifier, so this is fuzzy matching. Be systematic:
+
+1. Normalise both sides: lowercase, strip accents, remove `(feat. X)`, `- Remastered YYYY`, `(Live)`,
+   bracketed suffixes, and punctuation.
+2. Query Deezer search with `artist:"X" track:"Y"`.
+3. Score each candidate: title similarity (Jaro-Winkler) × artist similarity × duration proximity.
+4. Accept if score ≥ 0.85 **and** duration within ±3s. Otherwise write `match_confidence` and leave it
+   for manual review.
+5. Rate-limit to ~5 req/s and retry on 429 with backoff. A 308-track playlist takes about a minute.
+
+**[VERIFIED 2026-09]** Deezer's public API rate limit is **50 requests per 5 seconds** (~10/s), and the
+public catalogue needs no API key. Staying at ~5/s leaves comfortable headroom.
+
+### 8.3 Year correction
+
+This is the quality problem that silently ruins the game, and it's also free TFG content.
+
+- **[DECIDED]** Deezer's `release_date` year is the **primary** source; Spotify's `album.release_date` is
+  a cross-check vote only, and a `Manual` override wins over both. Compare the two.
+- If they disagree by more than 1 year, set `year_verified = false` and flag it.
+- **[DECIDED]** When they disagree, prefer the **earlier** year. Remasters and reissues always report
+  later, never earlier, so the earlier value is nearly always the original release.
+- Compilations are the worst offender: a 1975 song on a 2004 greatest-hits album reports 2004 from both
+  APIs. There is no automated fix. The admin verification queue exists for exactly this.
+
+Budget real time for this. On a 308-track deck, expect **30–60 tracks needing manual correction**
+(that's a guess, not a measurement — measure it and put the real number in the memoria).
+
+### 8.4 What is never stored
+
+Deezer preview MP3 URLs. They rotate. Store `deezer_id` only and resolve the preview URL at round start.
+
+---
+
+## 9. Audio and anti-cheat
+
+### 9.1 The threat
+
+A player opens devtools. If any network response before `RoundResolved` contains the title, the artist,
+the year, or a `cdns-preview-*.dzcdn.net` URL, they read the answer and place perfectly every time. In a
+party game that's not a theoretical attack — it's the first thing someone will try.
+
+### 9.2 The design
+
+```
+Round starts
+  → server resolves Deezer preview URL from deezer_id (API call, ~100ms)
+  → server generates audioToken = GUID
+  → server caches: audioToken → { previewUrl, roundId, sessionId, expiresAt = now+90s }
+  → broadcasts AudioReady { audioToken }        ← the ONLY thing the client gets
+
+Client
+  → <audio src="/api/audio/{audioToken}">
+
+Server GET /api/audio/{token}
+  → look up cache, 404 if missing/expired
+  → stream Deezer response body to the caller, content-type audio/mpeg
+  → never redirect (a 302 leaks the CDN URL in the Network tab)
+```
+
+**`Results.Redirect` is the mistake to avoid.** It's the obvious implementation and it defeats the entire
+design. Stream the bytes.
+
+### 9.3 Caching
+
+`IMemoryCache` with absolute 90s expiry. Also cache `deezer_id → previewUrl` for ~10 minutes to avoid
+re-hitting Deezer when several rooms draw the same track.
+
+### 9.4 Cost
+
+~480 KB per round, ~40 rounds per game, so roughly **20 MB per game** of egress through your VPS.
+Negligible at TFG scale. Write the number down; being able to state it is worth more in a defense than
+having optimised it away.
+
+### 9.5 Legal framing for the memoria
+
+Write a short section covering: no audio is stored or redistributed; previews are fetched on demand from
+Deezer's public API; the proxy exists for game integrity, not to circumvent access controls; Spotify is
+used only for metadata under its documented Web API. Cite the relevant terms. This is the kind of
+consideration that reads as professional maturity.
+
+---
+
+## 10. Frontend (Angular)
+
+**[VERIFIED 2026-09]** The current major is **Angular 22** (shipped 3 Jun 2026). Zoneless change detection
+and `OnPush` are the defaults for new projects, and **Vitest** is the default test runner (Karma/Jasmine
+removed). The signals-for-state architecture below sidesteps the known Vitest + `zone.js` import issue by
+not depending on zone.js at all.
+
+### 10.1 Ground rules
+
+- Standalone components throughout. No `NgModule`.
+- `inject()` over constructor injection.
+- **Signals for state, RxJS for the wire.** SignalR events arrive as observables; a store adapts them
+  into signals; components read only signals. Never let a component subscribe to SignalR directly.
+- `ChangeDetectionStrategy.OnPush` everywhere.
+- Zoneless is the default in v22, so SignalR callbacks from outside Angular will not trigger change
+  detection unless state lands in signals. The architecture above makes this a non-issue — but it's why
+  you must not shortcut with plain properties.
+
+### 10.2 Structure
+
+```
+client/src/app/
+├── core/
+│   ├── auth/              auth.service.ts, auth.interceptor.ts, guest/user token handling
+│   ├── realtime/          signalr.service.ts  ← connection lifecycle, reconnect, typed event streams
+│   └── api/               generated or hand-written typed HTTP clients
+├── state/
+│   └── game.store.ts      ← signals: roundState, myTimeline, players, tokens, audioToken
+├── features/
+│   ├── home/              create room / join by code / login
+│   ├── lobby/             player list, ready toggle, deck picker, start
+│   ├── game/
+│   │   ├── game-board/    orchestrator
+│   │   ├── timeline/      CDK drag-drop, the centrepiece
+│   │   ├── audio-player/  opaque-token player
+│   │   ├── guess-panel/   title/artist input
+│   │   ├── challenge-bar/ countdown + challenge action  (DEFERRED — future work, §2.3)
+│   │   └── reveal/        RoundResolved animation
+│   ├── profile/           stats, history (registered only)
+│   └── admin/             track verification queue
+└── shared/                ui primitives, pipes, countdown directive
+```
+
+### 10.3 Routing
+
+```
+/                           home
+/lobby/:roomCode            guard: hasSession
+/game/:roomCode             guard: hasSession + gameInProgress
+/profile                    guard: isRegistered
+/admin                      guard: isAdmin
+```
+
+### 10.4 Timeline component
+
+Use `@angular/cdk/drag-drop`. The timeline renders owned cards sorted by year, with **drop zones between
+them**, not on them. Each drop zone carries `{ lowerBoundYear, upperBoundYear }` — dropping emits exactly
+the payload `SubmitPlacement` needs, so there's no index-to-bounds translation anywhere in the client.
+
+Mobile matters here — this is a party game played on phones. Test drag-drop on a real device early, and
+provide a tap-to-select fallback for the drop zones. Drag on touch is fiddly and you don't want to
+discover that in week 10.
+
+### 10.5 Audio player component
+
+```ts
+private audio = viewChild.required<ElementRef<HTMLAudioElement>>('player');
+token = input.required<string>();
+
+constructor() {
+  effect(() => {
+    const el = this.audio().nativeElement;
+    el.src = `${environment.apiBase}/api/audio/${this.token()}`;
+    el.load();
+    el.play().catch(() => this.needsUserGesture.set(true));
+  });
+}
+```
+
+Do not bind `[src]` in the template — you'll fight the media element's loading state. Set it
+imperatively and call `load()`.
+
+**Autoplay will be blocked** until the user has interacted with the page. Put a "tap to start" gate in
+the lobby so the first gesture happens before the first round, and keep `needsUserGesture` as a fallback.
+
+### 10.6 Testing
+
+Priority order, given the timeline: domain rules (xUnit) first, a handful of Angular store tests second,
+component tests last. **[VERIFIED 2026-09]** the CLI scaffolds **Vitest** by default in v22.
+
+---
+
+## 11. Deployment
+
+Target: your existing VPS, Docker Compose behind Nginx Proxy Manager.
+
+### 11.1 Compose services
+
+```
+api        ASP.NET Core, ports internal only
+db         postgres:16, named volume, not exposed publicly
+client     nginx serving the built Angular bundle
+```
+
+Both `api` and `client` sit on the NPM proxy network. Postgres stays on an internal network only.
+
+### 11.2 The gotcha that will cost you an evening
+
+**Nginx Proxy Manager blocks WebSockets by default.** Enable "Websockets Support" on the API proxy host
+or SignalR silently falls back to long-polling — or fails outright. Verify in the browser's Network tab
+that the connection shows as `websocket`, not `xhr`.
+
+Also raise the proxy read timeout; the default will kill idle hub connections between rounds.
+
+### 11.3 Config
+
+| Setting | Where |
+|---|---|
+| `ConnectionStrings__Default` | compose env / `.env`, not committed |
+| `Spotify__ClientId` / `Secret` | seeder only, user-secrets locally, env on server |
+| `Jwt__Key`, `Jwt__Issuer` | env |
+| `Cors__AllowedOrigins` | env, exact origin — never `*` in production, it breaks credentialed SignalR |
+
+### 11.4 CI
+
+GitHub Actions: build + test on push, build and push images on tag. Deploy by SSH + `docker compose pull && up -d`.
+Keep it simple — a complex pipeline is not what earns marks here.
+
+---
+
+## 12. Schedule (12 weeks)
+
+Assumes you're learning Angular in parallel. The first week is deliberately not project work.
+
+| Week | Backend | Frontend | Milestone |
+|---|---|---|---|
+| 1 | Solution skeleton, EF model, migrations | Angular tutorial, build a throwaway CRUD app | Repo scaffolded, `docker compose up` runs |
+| 2 | Seeder: scrape + match | Auth pages, guest flow, HTTP interceptor | 308 tracks matched to Deezer with a review CSV |
+| 3 | Seeder: seed + verify; deck endpoints | Home + lobby UI against real API | One deck in the DB, verified enough to play |
+| 4 | Domain rules + unit tests (highest value week) | Timeline component with CDK, mock data | `PlacementValidator` fully tested |
+| 5 | SignalR hub, join/leave/start, in-memory registry | SignalR service + game store wiring | Two browsers see each other in a lobby |
+| 6 | Round loop, timers, audio token + proxy | Audio player, guess panel | **First playable round end-to-end** |
+| 7 | Tokens (earn/skip), win condition, final-standings persistence | Reveal, timeline updates | Full game completable |
+| 8 | Same-seat reconnect + disconnect handling, edge cases | Mobile layout pass, real-device drag-drop testing | Playable on phones |
+| 9 | Stats, history, admin track CRUD | Profile + admin screens | Feature complete |
+| 10 | Integration tests, hardening, logging | Polish, loading/error states, a11y pass | Release candidate |
+| 11 | Deploy to VPS, CI, WebSocket config | — | **Live at a public URL** |
+| 12 | — | — | Memoria written, defense rehearsed, playtested with real people |
+
+**Week 6 is the checkpoint.** If a round isn't playing end-to-end by the end of week 6, start cutting
+from §13 immediately rather than hoping to catch up.
+
+---
+
+## 13. Cut list (in order)
+
+When you're behind, cut from the top of this list. Each item moves to "future work" in the memoria,
+which is a legitimate and expected section — an honest one reads better than a half-finished feature.
+
+1. Admin verification UI → verify years directly in the DB, keep the endpoints
+2. Profile stats and match history screens → keep the `game_results` / `user_stats` writes, drop the screens
+3. Guess panel + skip tokens → the core place-and-score loop stands without them
+4. Registered accounts → guests only
+
+**Already deferred (not MVP):** the **challenge** mechanic (§2.3) — future work from the outset.
+**Promoted to must-have (do not cut):** **same-seat reconnect** (§7.6) — without it the game is
+unplayable on phones, where screens lock mid-game.
+
+**Never cut:** the rules engine with its tests, the audio proxy, the seeder, server authority. Those four
+are the project's technical argument.
+
+---
+
+## 14. Open items
+
+- [ ] Read the actual Hitster rulebook and correct §2
+- [x] Confirm the Angular major version and test runner — **Angular 22, Vitest, zoneless default** (§10)
+- [x] Confirm Deezer's rate limits — **50 req/5s, no API key** (§8.2)
+- [x] Decide the documentation/UI language — **Spanish memoria, English-only UI/code** (§1, §3.1)
+- [ ] Check whether San Valero's TFG rubric mandates anything not covered here (UML deliverables,
+      specific testing coverage, particular documentation format)
+- [ ] Measure the real manual-correction rate on the first deck and record it
+
+---
+
+## 15. Glossary for the memoria
+
+> The canonical glossary lives in `CONTEXT.md` at the repo root; ADRs are in `docs/adr/`. This table is
+> the memoria-facing summary.
+
+| Term | Meaning here |
+|---|---|
+| Deck | A curated set of tracks mirroring one regional Hitster edition; playable only past the ≥95% year-verified activation threshold |
+| Round | One track played, placed, and resolved (challenges are deferred) |
+| Timeline | A player's ordered, owned cards — the win condition is its length; in-memory only |
+| Seat | A player's place in a game, keyed by identity, reclaimable on same-seat reconnect |
+| Audio token | Opaque, room-scoped, ~90s credential exchanged for an audio stream; carries no answer |
+| Live truth | The authoritative in-memory game state; the database never holds live game state |
+| Audit trail | The final-standings record persisted at game end; never read back to resume a game |
+| Server authority | All correctness decisions happen server-side; clients never hold answers |

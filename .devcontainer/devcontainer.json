@@ -1,0 +1,71 @@
+// Dev Container definition for Hitster Online.
+//
+// Docs: https://containers.dev/implementors/json_reference/
+//
+// SECURITY NOTES — read before editing:
+//   * Only the repository is mounted. Do NOT add mounts for ~/.ssh, ~/.aws,
+//     ~/.config or your home directory. The whole point is that an agent
+//     running in here cannot reach credentials that live on your host.
+//   * Do NOT add the "docker-in-docker" or "docker-outside-of-docker" features.
+//     Access to the Docker socket is equivalent to root on the host.
+//   * Do NOT enable SSH agent forwarding.
+{
+  "name": "Hitster Online",
+
+  // We use Compose (not a plain Dockerfile) because we need Postgres alongside
+  // the dev container. "service" says which of the compose services VS Code
+  // should attach to.
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/hitster",
+
+  // Features are prebuilt install scripts layered onto the base image.
+  // https://containers.dev/features
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      // "lts" tracks the current Node LTS. Pin an explicit major (e.g. "24")
+      // once you know which version your Angular major requires.
+      "version": "lts"
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+
+  "customizations": {
+    "vscode": {
+      // These install INSIDE the container, not on your host.
+      "extensions": [
+        "ms-dotnettools.csharp",
+        "angular.ng-template",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "ckolkman.vscode-postgres"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "[csharp]": {
+          "editor.defaultFormatter": "ms-dotnettools.csharp"
+        },
+        "dotnet.defaultSolution": "HitsterOnline.sln",
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  },
+
+  // Ports opened in the container appear on localhost on your machine.
+  // "db:5432" reaches the Postgres service through the compose network, so a
+  // GUI client on your host can connect to localhost:5432.
+  "forwardPorts": [4200, 5080, "db:5432"],
+  "portsAttributes": {
+    "4200": { "label": "Angular dev server", "onAutoForward": "notify" },
+    "5080": { "label": "ASP.NET Core API", "onAutoForward": "silent" },
+    "5432": { "label": "PostgreSQL", "onAutoForward": "silent" }
+  },
+
+  // Runs once after the container is created (and after every rebuild).
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+  // Never run as root. The base image ships a non-root "vscode" user.
+  "remoteUser": "vscode"
+}

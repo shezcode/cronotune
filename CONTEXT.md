@@ -1,0 +1,93 @@
+# Hitster Online
+
+A real-time online multiplayer adaptation of the Hitster music-timeline party game. This glossary fixes
+the language of the domain so the spec, the code, and the memoria all use words the same way.
+
+## Catalogue
+
+**Track**:
+A single recorded song in the catalogue, identified by its Spotify id and (when playable) matched to a
+Deezer id. Its most important attribute is its release year.
+_Avoid_: Song, tune.
+
+**Deck**:
+A curated, region-scoped set of Tracks mirroring one physical Hitster edition. Only decks past the
+activation threshold are playable. Two decks ship: an English/International deck (the default) and a
+Spanish deck.
+
+**Deck activation threshold**:
+The quality bar a Deck must clear before it can be played: at least 95% of its Tracks year-verified.
+A Deck below the bar is not offered to players.
+
+**Year provenance**:
+Where a Track's release year came from — Deezer (primary), Spotify (cross-check vote only), or Manual
+(a human override, which wins over everything). On disagreement, prefer the earlier year.
+
+**Spotify**:
+A build-time-only, single-user curation source. Used offline by the seeder to obtain playlist track
+lists and metadata — never called at request time, never the source of truth for the year.
+_Avoid_: treating Spotify as a runtime dependency or an audio source.
+
+**Deezer**:
+The runtime audio and year source. Supplies the 30-second preview stream (proxied) and the primary
+release year.
+
+## Play
+
+**Round**:
+One Track played, placed by the active player, and resolved. `RoundResolved` is the only moment the
+Track's identity (title, artist, year) becomes known to any client.
+
+**Timeline**:
+A player's ordered, owned Cards. Its length is the win condition.
+
+**Card**:
+A Track a player owns on their Timeline. A player earns a Card by placing a Track correctly.
+
+**Placement**:
+An active player's attempt to slot the current Track into their own Timeline, expressed as a year
+interval (lower/upper bound), never as a positional index.
+
+**Token (game token)**:
+An in-play currency a player earns by correctly naming a Track's title and artist on their turn, spent
+to skip the current Track. (Spending tokens to challenge another player is deferred; see decisions.)
+_Avoid_: confusing with an auth token or the Audio token.
+
+**Audio token**:
+An opaque, room-scoped, ~90s credential exchanged for the proxied audio stream. Carries no identifying
+information about the Track.
+_Avoid_: calling it single-use — it is shared by every player in the room for one Round.
+
+## State & identity
+
+**Live truth**:
+The authoritative in-memory game state held per room by the server. If a client disagrees, the server
+wins. Live truth does not survive a server restart — this is deliberate.
+_Avoid_: treating the database as the live source of game state.
+
+**Audit trail**:
+The record persisted to Postgres at game end only: final standings plus registered-user stats. It is
+never read back to resume a game. Per-round detail (placements, timelines) lives only in `Live truth` and
+is not persisted.
+_Avoid_: "persistence" as a synonym for recovery or liveness.
+
+**Final standings**:
+The end-of-game ranking (winner and ordered players) recorded to the `Audit trail`. The only game-outcome
+data that outlives a session.
+
+**Seat**:
+A player's place in a game, keyed by their durable identity (`user_id` or `guest_id`). A returning
+player reclaims their Seat — same timeline, tokens, and turn order — by re-presenting the same identity;
+`JoinRoom` is idempotent on it. A Seat survives a disconnect only within the live server process and only
+until the reconnect grace window expires.
+
+**Guest**:
+An anonymous player identified by a short-lived guest token and a server-generated English display name
+(music-themed adjective + noun). No user row; stats are discarded at game end. The client persists the
+guest token so a page refresh reclaims the same Seat.
+
+**Registered user**:
+A player with a persisted account whose stats and match history survive games.
+
+**Admin**:
+A Registered user who can manage the Track catalogue and verify years.

@@ -1,0 +1,72 @@
+# Compose stack for local development only. This is NOT the production
+# compose file — that one lives elsewhere and deploys to the VPS.
+#
+# Two services on a private network:
+#   app  — where you and Claude Code work
+#   db   — throwaway Postgres; if it gets destroyed you re-run migrations
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    volumes:
+      # The repository. ".." is the folder containing .devcontainer, i.e. your
+      # project root. This is the ONLY host path that gets mounted.
+      - ..:/workspaces/hitster:cached
+
+      # Named volumes survive container rebuilds. Without the first one you
+      # would have to re-authenticate Claude Code on every rebuild.
+      - claude-config:/home/vscode/.claude
+      - nuget-cache:/home/vscode/.nuget/packages
+      - npm-cache:/home/vscode/.npm
+
+    environment:
+      # Dev-only credentials. They never leave this machine. Do not reuse this
+      # password anywhere, and never point this variable at the VPS database.
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=hitster;Username=hitster;Password=devonly_changeme"
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ASPNETCORE_URLS: "http://0.0.0.0:5080"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+    # Keeps the container alive; VS Code attaches to it rather than running
+    # an application as PID 1.
+    command: sleep infinity
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - hitster-dev
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hitster
+      POSTGRES_PASSWORD: devonly_changeme
+      POSTGRES_DB: hitster
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hitster -d hitster"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No "ports:" entry on purpose. Postgres is reachable from the app
+    # container and, via VS Code's forwarding, from your host — but it is not
+    # published to your LAN.
+    networks:
+      - hitster-dev
+
+networks:
+  hitster-dev:
+    driver: bridge
+
+volumes:
+  pgdata:
+  claude-config:
+  nuget-cache:
+  npm-cache:

@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  backend:
+    name: Backend build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          # VERIFY this matches the SDK your Dockerfile uses.
+          dotnet-version: '10.0.x'
+
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release --verbosity normal
+
+  frontend:
+    name: Frontend build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run test -- --watch=false --browsers=ChromeHeadless --if-present
+      - run: npm run build -- --configuration production
+
+  images:
+    name: Build and push images
+    needs: [backend, frontend]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/Hitster.Api/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-api:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-api:latest
+
+      - name: Build and push client
+        uses: docker/build-push-action@v6
+        with:
+          context: client
+          file: client/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-client:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-client:latest
+
+# NOTE: there is no deploy job here on purpose.
+# SSH to the VPS is restricted to your tailnet, and GitHub's runners are not on
+# it. Either deploy manually (see deploy/deploy.sh) or add the
+# tailscale/github-action step with an ephemeral auth key before an SSH deploy.

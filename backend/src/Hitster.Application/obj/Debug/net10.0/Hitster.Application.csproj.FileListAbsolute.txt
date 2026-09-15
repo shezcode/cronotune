@@ -1,0 +1,15 @@
+/workspaces/hitster/backend/src/Hitster.Application/bin/Debug/net10.0/Hitster.Application.deps.json
+/workspaces/hitster/backend/src/Hitster.Application/bin/Debug/net10.0/Hitster.Application.dll
+/workspaces/hitster/backend/src/Hitster.Application/bin/Debug/net10.0/Hitster.Application.pdb
+/workspaces/hitster/backend/src/Hitster.Application/bin/Debug/net10.0/Hitster.Domain.dll
+/workspaces/hitster/backend/src/Hitster.Application/bin/Debug/net10.0/Hitster.Domain.pdb
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster.Application.csproj.AssemblyReference.cache
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster.Application.GeneratedMSBuildEditorConfig.editorconfig
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster.Application.AssemblyInfoInputs.cache
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster.Application.AssemblyInfo.cs
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster.Application.csproj.CoreCompileInputs.cache
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster..2194E8E6.Up2Date
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster.Application.dll
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/refint/Hitster.Application.dll
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/Hitster.Application.pdb
+/workspaces/hitster/backend/src/Hitster.Application/obj/Debug/net10.0/ref/Hitster.Application.dll

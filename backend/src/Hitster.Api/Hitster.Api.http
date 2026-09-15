@@ -1,0 +1,6 @@
+@Hitster.Api_HostAddress = http://localhost:5287
+
+GET {{Hitster.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
