@@ -1,0 +1,1141 @@
+# Hitster Online — Implementation Blueprint & Prompt Plan
+
+> Companion to `spec.md` (the frozen contract) and `CONTEXT.md` (the glossary). This document turns
+> those into an ordered, test-driven build sequence. It does not restate rules, schemas, or contracts —
+> every prompt below points back at the relevant `spec.md` section instead of duplicating it, so if the
+> spec changes, re-read the section before running the prompt.
+>
+> Feed the prompts in **§4** to a code-generation LLM (Claude Code, in this repo) one at a time, in order.
+> Each one assumes every previous prompt has been completed, committed, and is green (build passes, tests
+> pass). Do not skip ahead — later prompts wire into artifacts earlier ones create.
+
+---
+
+## 0. Grounding: repo state vs. spec, as of this plan
+
+Before anything else, know what's actually in the repo, because it diverges from `spec.md` §5 in ways
+that will break the first `dotnet restore` and the first CI run if untouched:
+
+- The **real** backend scaffold is `backend/` (`backend/HitsterOnline.slnx`, `backend/src/Hitster.*`,
+  `backend/tests/Hitster.*.Tests`), created with `dotnet new` but otherwise empty (`Class1.cs` stubs,
+  a default `WeatherForecast` minimal API).
+- The **real** frontend scaffold is `frontend/client/` (Angular 22, zoneless, Vitest), already running.
+- There are **stray, stale duplicates at repo root**: `src/Hitster.Domain/Class1.cs`,
+  `src/Hitster.Api/Dockerfile`, and `client/Dockerfile` + `client/nginx.conf`. These match the path
+  layout `spec.md` §5 and `docker-compose.prod.yml`/CI assume, but they point at a solution and an
+  Angular app that don't exist at those paths anymore. Right now, `.github/workflows/ci.yml` will fail
+  (`dotnet restore` finds no solution at repo root; `client/` has no `package.json`), and neither
+  production Dockerfile builds.
+- `Hitster.Api.csproj` currently references only `Hitster.Infrastructure` — not `Hitster.Application`,
+  which every controller and the hub will need.
+
+Chunk 0 fixes this before any feature work starts. Everything after it assumes `backend/` and
+`frontend/client/` are the only scaffolds and CI/Docker point at them correctly.
+
+---
+
+## 1. Blueprint (the architecture-first pass)
+
+Read bottom-to-top dependency order, top-to-bottom build order:
+
+1. **`Hitster.Domain`** (pure C#, zero framework deps) — value objects and rules: `RoomCode`,
+   `YearInterval`, `Track`, `Deck`, `Timeline`, `PlacementValidator`, `TurnSequencer`, `WinCondition`,
+   token rules, guess-text normalisation/matching. This is the highest-value, most-tested code in the
+   project (spec §5, "never cut" list §13) and has no reason to wait on anything else.
+2. **`Hitster.Infrastructure`** — EF Core + Npgsql, mapping plain Domain POCOs via
+   `IEntityTypeConfiguration<T>` (Domain stays framework-free per §5), snake_case convention, migrations
+   for the catalogue (§4.1), accounts (§4.2), and audit tables (§4.3). Also houses the Deezer/Spotify
+   HTTP clients.
+3. **`Hitster.Application`** — use-case services and interfaces sitting between Domain/Infrastructure and
+   the two consumers (`Hitster.Api`, `Hitster.Tools`): repository interfaces, the in-memory
+   `GameSessionRegistry` (live truth, §7.4), round orchestration, auth token issuance.
+4. **`Hitster.Tools`** (the seeder) — consumes Application/Infrastructure directly; no dependency on
+   `Hitster.Api`. Can be built in parallel with the API once the catalogue schema (step 2.2) exists.
+5. **`Hitster.Api`** — composition root: controllers (auth, decks, rooms, audio, admin, me), the SignalR
+   hub, DI wiring, JWT auth. Depends on everything above it.
+6. **`frontend/client`** — Angular. Mirrors the backend phases: auth/HTTP plumbing → SignalR service →
+   game store (signals) → lobby → game board (timeline, audio, guess, reveal) → profile/admin.
+
+Two invariants apply throughout and are worth stating once instead of in every prompt:
+
+- **§7.4 server authority**: nothing about a track's identity crosses the wire before `RoundResolved`.
+  Any step that touches an event payload should have a test asserting this.
+- **§5**: `Hitster.Domain` must never gain a reference to EF Core, ASP.NET, or SignalR. If a prompt seems
+  to need one, the logic belongs in `Application` or `Infrastructure` instead.
+
+---
+
+## 2. Chunking — first pass (macro chunks)
+
+| # | Chunk | Depends on | Spec refs |
+|---|---|---|---|
+| 0 | Repo/CI/Docker consolidation | — | §5, §11 |
+| 1 | Domain rules engine | 0 | §2, §4.4 |
+| 2 | Persistence (EF Core, migrations) | 0, 1 | §4 |
+| 3 | Seeder CLI | 2 | §8 |
+| 4 | Auth API | 2 | §3, §6 |
+| 5 | Decks & Rooms REST | 2, 4 | §6 |
+| 6 | SignalR hub skeleton + live-truth registry | 1, 4, 5 | §7.1–§7.4 |
+| 7 | Round loop (guess, placement, resolve, tokens, win) | 1, 6 | §2, §7.2, §7.3 |
+| 8 | Audio proxy & anti-cheat | 6, 7 | §9 |
+| 9 | Reconnect & disconnect handling | 6, 7 | §7.6 |
+| 10 | Frontend foundations (auth, SignalR, store, home, lobby) | 4, 5, 6 | §10.1–§10.3 |
+| 11 | Frontend game board (timeline, audio, guess, reveal) | 7, 8, 10 | §10.4–§10.6 |
+| 12 | Deployment & CI hardening | 0, 3, 8, 9, 11 | §11 |
+| 13 | Stats, history, admin (post-MVP, cut-list order per §13) | 2, 4, 7, 12 | §13, §6 Admin/Me |
+
+Chunk 3 (seeder) can run in parallel with 4–9 once chunk 2 is done — it shares no code with the API. The
+prompts below still present it in this position because a solo build order benefits from finishing one
+vertical slice before starting the next.
+
+---
+
+## 3. Chunking — second pass (right-sized steps) and the sizing review
+
+Each macro chunk above splits into steps sized so that **one step is one red-green-refactor cycle that
+ends green and wired in** — never a step that leaves code uncompiled, untested, or unreferenced by
+anything else. The test for "too big": if a single step needs more than one new public type *and*
+touches more than one project, split it. The test for "too small": if a step has no meaningful behaviour
+to assert (e.g., "create an empty folder"), fold it into the next one.
+
+Applying that to the chunks above gives the step list the prompts in §4 follow exactly:
+
+- **Chunk 0** → 1 step (it's infrastructure surgery, not incremental code — see the note in the prompt).
+- **Chunk 1** → 9 steps: `RoomCode`, `YearInterval`, `Track`/`Deck`, `Timeline`/`GamePlayer`,
+  `PlacementValidator`, `TurnSequencer`, `WinCondition`, guess-text normaliser, token rules.
+- **Chunk 2** → 5 steps: DbContext skeleton, catalogue tables, account tables, audit tables, repository
+  interfaces + implementations.
+- **Chunk 3** → 5 steps: one per CLI command (`scrape`, `match`, `seed`, `verify`) plus the year-correction
+  policy as its own tested unit (it's the one piece of business logic hiding inside an I/O-heavy tool).
+- **Chunk 4** → 4 steps: guest issuance, register/login, refresh rotation, JWT middleware wiring.
+- **Chunk 5** → 3 steps: deck listing, room creation, room join/lobby-state.
+- **Chunk 6** → 4 steps: registry + concurrency, hub join/leave/ready/start, round state machine, deadline
+  scanner.
+- **Chunk 7** → 4 steps: guess+token award, placement+resolve (the anti-cheat-critical step), skip token,
+  win condition + audit write.
+- **Chunk 8** → 3 steps: Deezer preview resolver+cache, audio-token cache+`AudioReady`, streaming proxy
+  endpoint.
+- **Chunk 9** → 4 steps: disconnect marking, grace-window timer, idempotent reconnect re-attach, host
+  transfer.
+- **Chunk 10** → 5 steps: auth service+interceptor, SignalR service, game store, home feature, lobby
+  feature.
+- **Chunk 11** → 5 steps: timeline (CDK drag-drop), audio player, guess panel, reveal, board orchestrator
+  wiring (the integration step, with a scripted-event test standing in for a live server).
+- **Chunk 12** → 4 steps: CI paths, Dockerfile paths, compose/NPM websocket notes, env/CORS wiring.
+- **Chunk 13** → 4 steps: stats persistence+endpoints, admin endpoints, profile screen, admin screen.
+
+That's 60 steps. It matches the 12-week schedule in spec §12 at roughly 5 steps/week if chunks 3 and
+10–11 run in parallel with the backend track, which is exactly how the schedule in §12 assumes the work
+splits. If you fall behind, cut from chunk 13 first, then thin chunk 12 to "step 1 only" (CI/Docker must
+work; polish can wait) — this mirrors spec §13's cut list.
+
+---
+
+## 4. Prompt series
+
+Each prompt is self-contained: it names the files it touches, the tests to write first, and — critically
+— the line that wires the new code into something that already runs. None of them end with code that
+nothing calls.
+
+### Chunk 0 — Repo, CI, and Docker consolidation
+
+```text
+This repo has scaffold drift: backend/ and frontend/client/ are the real, working projects (the dev
+container runs Angular out of frontend/client/, and backend/HitsterOnline.slnx is the real .NET
+solution), but repo-root src/ (a stub Hitster.Domain), repo-root client/ (Dockerfile + nginx.conf), and
+.github/workflows/ci.yml all still assume a different, older layout (a root-level .sln, src/Hitster.*,
+tests/Hitster.*, and an Angular app directly under client/). Fix this before any feature work:
+
+1. Move client/Dockerfile and client/nginx.conf into frontend/client/. Update the Dockerfile's COPY
+   paths only if needed (build context becomes frontend/client/, which is already what the file assumes
+   internally — package*.json, npm ci, npm run build, dist/hitster-client/browser).
+2. Move src/Hitster.Api/Dockerfile into backend/src/Hitster.Api/Dockerfile. Update its COPY lines to the
+   real paths: backend/HitsterOnline.slnx, backend/src/Hitster.*/*.csproj,
+   backend/tests/Hitster.*.Tests/*.csproj, and the final dotnet publish target
+   backend/src/Hitster.Api/Hitster.Api.csproj. Build context for this Dockerfile will be backend/.
+3. Delete the now-empty repo-root src/ and client/ directories.
+4. Fix .github/workflows/ci.yml: the backend job needs `dotnet restore backend/HitsterOnline.slnx` (and
+   build/test against it, or set `working-directory: backend`); the frontend job's working-directory and
+   cache-dependency-path must point at frontend/client, not client. The images job's API build context
+   becomes backend with file backend/src/Hitster.Api/Dockerfile; the client build context becomes
+   frontend/client with file frontend/client/Dockerfile.
+5. Fix the project reference graph so it matches the dependency order Domain → Application →
+   Infrastructure → (Api, Tools): add a ProjectReference from Hitster.Api.csproj to
+   Hitster.Application.csproj (it currently only references Hitster.Infrastructure). Confirm
+   Hitster.Application references Hitster.Domain, and Hitster.Infrastructure references
+   Hitster.Application. Add whichever references are missing.
+6. Verify the fix: `cd backend && dotnet build` succeeds from a clean checkout, and
+   `cd frontend/client && npm run build` succeeds. Do NOT try to build the Docker images themselves in
+   this step (no registry access needed yet) — just confirm the dotnet/npm builds that the Dockerfiles
+   depend on are green, and that `docker build -f backend/src/Hitster.Api/Dockerfile backend` and
+   `docker build -f frontend/client/Dockerfile frontend/client` at least get past the COPY/restore
+   stages (they will still fail at publish/build if step 1's contents aren't there yet — that's fine,
+   this step is about paths, not full image builds).
+7. Commit with a message explaining the drift and the fix — this is infrastructure history worth keeping
+   legible.
+
+There is no new application code in this step, so there's nothing to unit test — the acceptance
+criteria are the two builds in point 6 passing.
+```
+
+### Chunk 1 — Domain rules engine (`backend/src/Hitster.Domain`)
+
+```text
+Context: Hitster.Domain currently contains only a placeholder Class1.cs — delete it. This project must
+never reference EF Core, ASP.NET Core, or SignalR (spec.md §5); it is pure C#, and its tests
+(Hitster.Domain.Tests, xUnit) are the highest-value tests in the project.
+
+Step 1.1 — RoomCode value object.
+Read spec.md §4.3 (room_code: char(6), uppercase alphanumeric, excludes O/0/I/1).
+Write Hitster.Domain.Tests/ValueObjects/RoomCodeTests.cs FIRST:
+  - generating a code produces exactly 6 characters
+  - generated codes never contain O, 0, I, or 1
+  - RoomCode.TryParse rejects wrong length, lowercase, and excluded characters
+  - two RoomCode instances with the same string value are equal (value semantics)
+Then implement Hitster.Domain/ValueObjects/RoomCode.cs as a readonly struct/record with a static
+Generate() and a static TryParse(string). Run the tests, make them pass, refactor for clarity.
+Nothing consumes this yet — that's expected, it's a leaf value object. Confirm `dotnet test` is green in
+backend/tests/Hitster.Domain.Tests before moving on.
+```
+
+```text
+Step 1.2 — YearInterval value object.
+Read spec.md §4.4 (the modelling decision this whole project pivots on: placements are year intervals,
+not positions; lowerBound = null means "before everything", upperBound = null means "after everything").
+Write Hitster.Domain.Tests/ValueObjects/YearIntervalTests.cs FIRST:
+  - Contains(year) is true when lowerBound <= year <= upperBound
+  - Contains(year) with null lowerBound treats it as unbounded below
+  - Contains(year) with null upperBound treats it as unbounded above
+  - Contains(year) is true on exact boundary matches (ties count, spec §2.2)
+  - constructing with lowerBound > upperBound throws
+Implement Hitster.Domain/ValueObjects/YearInterval.cs (record, immutable). This is a leaf type; nothing
+wires into it yet. Confirm green tests before moving on.
+```
+
+```text
+Step 1.3 — Track and Deck entities.
+Read spec.md §4.1 for the fields (Track: id, spotifyId, deezerId, title, artist, releaseYear, yearSource,
+yearVerified, durationMs, matchConfidence; Deck: id, name, region, sourcePlaylistId, isActive) and
+CONTEXT.md for "Year provenance" and "Deck activation threshold".
+Write Hitster.Domain.Tests/Entities/TrackTests.cs and DeckTests.cs FIRST:
+  - a Track without a deezerId reports IsPlayable() == false (spec §4.1: "null = unplayable, excluded
+    from decks")
+  - Deck.MeetsActivationThreshold(verifiedCount, totalCount) is true only at >= 95% (CONTEXT.md)
+Implement Hitster.Domain/Entities/Track.cs and Deck.cs as plain POCOs — public settable or
+init-only properties as appropriate, no EF attributes, no annotations that imply a specific ORM. These
+are leaf entities for now (Infrastructure will map them in chunk 2). Confirm green tests.
+```
+
+```text
+Step 1.4 — GamePlayer and Timeline.
+Read CONTEXT.md's "Timeline", "Card", and "Seat" definitions, and spec.md §4.3's game_players
+constraint (exactly one of user_id/guest_id is non-null).
+Write Hitster.Domain.Tests/Entities/TimelineTests.cs and GamePlayerTests.cs FIRST:
+  - a new Timeline is empty
+  - AddCard(track) keeps cards sorted by releaseYear
+  - Timeline exposes the bounds needed for placement: LowerBoundFor(index)/UpperBoundFor(index)-style
+    accessors (design this so PlacementValidator in step 1.5 can consume it directly — look ahead at
+    spec §4.4's YearInterval shape before finalising the API)
+  - GamePlayer construction throws if both or neither of userId/guestId are supplied (mirrors the DB
+    constraint in the domain layer, where it's actually enforceable pre-persistence)
+Implement Hitster.Domain/Entities/Timeline.cs and GamePlayer.cs (GamePlayer owns a Timeline and a token
+count). Confirm green tests. Nothing external consumes these yet.
+```
+
+```text
+Step 1.5 — PlacementValidator (the centrepiece rule).
+Read spec.md §2.2 and §4.4 again — this step turns YearInterval + Timeline into the single pure function
+the entire anti-cheat design (§9) and round loop (§7) depend on.
+Write Hitster.Domain.Tests/Rules/PlacementValidatorTests.cs FIRST, covering:
+  - placing into an empty timeline is always correct (any bounds accepted)
+  - placing before the earliest card: correct iff track year <= earliest card's year
+  - placing after the latest card: correct iff track year >= latest card's year
+  - placing between two cards: correct iff lowerCard.year <= track.year <= upperCard.year
+  - tie handling: track year exactly equal to a neighbour's year counts as correct on either side
+    (spec §2.2's DECIDED tie rule) — write this as an explicit named test case, not an incidental one
+Implement Hitster.Domain/Rules/PlacementValidator.cs with a single entry point, something like
+  PlacementResult Validate(Timeline timeline, YearInterval claimedInterval, int actualYear)
+that returns whether the claimed interval was itself a legal claim against the timeline AND whether the
+actual year falls inside it. (Design note: the caller submits a YearInterval per spec §7.1's
+SubmitPlacement payload — lowerBoundYear/upperBoundYear — so this validator's job is confirming that
+interval is honestly bounded by two adjacent timeline cards, or an edge, before checking correctness.)
+Confirm green tests. This function has no caller yet outside its tests — that's correct, chunk 7 wires it
+into the round loop.
+```
+
+```text
+Step 1.6 — TurnSequencer.
+Read spec.md §7.6 (host transfer to lowest turn_order connected player) and §2.1 (turn passes clockwise).
+Write Hitster.Domain.Tests/Rules/TurnSequencerTests.cs FIRST:
+  - Next(currentOrder, players) returns the next connected player by turn_order, wrapping around
+  - a disconnected player is skipped when computing the next turn
+  - NextHost(players) returns the lowest turn_order among connected players
+Implement Hitster.Domain/Rules/TurnSequencer.cs as pure functions over a list of GamePlayer (from step
+1.4). Confirm green tests.
+```
+
+```text
+Step 1.7 — WinCondition.
+Read spec.md §2.1 ("first player to reach 10 cards... wins") and §4.3 (target_cards, default 10,
+configurable per session).
+Write Hitster.Domain.Tests/Rules/WinConditionTests.cs FIRST:
+  - HasWon(player, targetCards) is true only when the player's Timeline card count >= targetCards
+  - given a list of players, DetermineWinner returns the first (by turn order) player who has won, or
+    null if none have
+Implement Hitster.Domain/Rules/WinCondition.cs. Confirm green tests.
+```
+
+```text
+Step 1.8 — Guess-text normaliser and matcher.
+Read spec.md §2.3's DECIDED guess-matching rule: normalise case/accents/punctuation, strip "feat."
+segments, accept near-matches within an edit-distance threshold.
+Write Hitster.Domain.Tests/Rules/GuessMatcherTests.cs FIRST:
+  - "Bohemian Rhapsody" matches "bohemian rhapsody" (case)
+  - "Céline Dion" matches "celine dion" (accents)
+  - "Uptown Funk feat. Bruno Mars" matches "Uptown Funk" (feat. stripping)
+  - a guess with one typo within the edit-distance threshold still matches; two+ typos past the
+    threshold do not (pick and document a concrete threshold, e.g. Damerau-Levenshtein <= 2 for strings
+    over N characters — write this choice down as a comment since the spec leaves the exact algorithm
+    open)
+  - matching requires BOTH title and artist to match (spec §2.3: "correctly naming the title and
+    artist")
+Implement Hitster.Domain/Rules/GuessMatcher.cs. Confirm green tests. No caller yet — chunk 7 step 7.1
+wires it into SubmitGuess handling.
+```
+
+```text
+Step 1.9 — Token rules.
+Read spec.md §2.3 fully: one token per correct title+artist guess (regardless of placement outcome), at
+most one skip per turn even with multiple tokens, max 3 tokens held.
+Write Hitster.Domain.Tests/Rules/TokenRulesTests.cs FIRST:
+  - AwardToken(player) increments tokens, capped at 3 (awarding beyond the cap is a no-op, not an error)
+  - SpendToken(player) for a skip decrements by 1 and fails (return false / throw a domain-specific
+    exception — pick one and use it consistently with the rest of this project) if the player has 0
+    tokens
+  - a second skip attempt in the same turn is rejected — model "already skipped this turn" as an
+    explicit piece of state the caller passes in or that lives on a per-round tracking type, not as
+    global mutable state
+Implement Hitster.Domain/Rules/TokenRules.cs (or extend GamePlayer directly if that reads more naturally
+— justify the choice in a one-line comment). Confirm green tests.
+
+This closes chunk 1. Run the full Hitster.Domain.Tests suite once more and confirm everything is green
+before starting chunk 2 — this is the code a tribunal/reviewer will read first, so leave it clean.
+```
+
+### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`)
+
+```text
+Step 2.1 — DbContext skeleton and connectivity proof.
+Read spec.md §4 intro (PostgreSQL, EF Core code-first, snake_case via UseSnakeCaseNamingConvention) and
+ADR-0001 in docs/adr/ (Postgres is an audit trail, never read back to resume a game — keep this in mind
+so you don't accidentally model rounds/placements as tables here).
+Add NuGet packages to Hitster.Infrastructure.csproj: Microsoft.EntityFrameworkCore,
+Npgsql.EntityFrameworkCore.PostgreSQL, EFCore.NamingConventions, Microsoft.EntityFrameworkCore.Design.
+Add Testcontainers.PostgreSql to Hitster.Api.Tests (or a new Hitster.Infrastructure.Tests project if you
+prefer separating infra tests from API tests — either is fine, pick one and be consistent for the rest of
+this plan).
+Write an integration test FIRST that spins up a Postgres Testcontainer, applies migrations (there are
+none yet — this test will fail to compile/run until you add the DbContext below, which is expected TDD
+order here: write the test, watch it fail because HitsterDbContext doesn't exist, then implement):
+  - the DbContext can open a connection and `Database.CanConnectAsync()` returns true against the
+    container
+Implement Hitster.Infrastructure/Persistence/HitsterDbContext.cs (empty DbSet-wise for now, wired to
+UseSnakeCaseNamingConvention()) and a DI extension method AddHitsterInfrastructure(this IServiceCollection,
+IConfiguration) that registers it with Npgsql using ConnectionStrings:Default (matches the env var name
+already set in .devcontainer/docker-compose.yml and docker-compose.prod.yml — don't invent a new config
+key). Confirm the test passes against the dev container's `db` service.
+```
+
+```text
+Step 2.2 — Catalogue tables (tracks, decks, deck_tracks).
+Read spec.md §4.1 in full for exact columns, types, and the two indexes (deezer_id, partial index on
+year_verified = false).
+Write an integration test FIRST (same Testcontainers pattern as 2.1) that: inserts a Track and a Deck via
+the DbContext, links them through deck_tracks, saves, and reads them back with the expected values —
+including that yearSource round-trips as the right enum member.
+Implement:
+  - Hitster.Infrastructure/Persistence/Configurations/TrackConfiguration.cs and
+    DeckConfiguration.cs (IEntityTypeConfiguration<T>, mapping the Hitster.Domain.Entities.Track/Deck
+    from chunk 1 step 1.3 — do not create parallel "TrackEntity" types, map the domain POCOs directly)
+  - the deck_tracks join, either as an explicit entity or a skip-navigation, your call
+  - register both DbSets on HitsterDbContext
+  - the two indexes from §4.1, via .HasIndex() in the configurations
+  - an EF Core migration: `dotnet ef migrations add AddCatalogue` from backend/src/Hitster.Infrastructure
+    (you'll need the EF Core tools installed and a design-time DbContext factory if Hitster.Infrastructure
+    has no direct entry point — add one if `dotnet ef` can't find the context)
+Run the migration against the dev container's db and confirm the integration test passes.
+```
+
+```text
+Step 2.3 — Account tables (users, user_stats, refresh_tokens).
+Read spec.md §3.2 and §4.2. This step introduces ASP.NET Core Identity, which does reference
+Microsoft.AspNetCore — confirm you're adding it to Hitster.Infrastructure, NOT Hitster.Domain.
+Add NuGet packages: Microsoft.AspNetCore.Identity.EntityFrameworkCore.
+Write an integration test FIRST: create a user via UserManager<ApplicationUser>, confirm display_name
+persists (it's not a stock Identity column — you're extending IdentityUser), then insert a matching
+user_stats row and a refresh_tokens row, save, and read back.
+Implement:
+  - Hitster.Infrastructure/Identity/ApplicationUser.cs : IdentityUser<Guid> with a DisplayName property
+  - HitsterDbContext now derives from IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+    (still in Infrastructure — Domain remains untouched)
+  - UserStats and RefreshToken entities/configurations per §4.2's columns
+  - migration `AddAccounts`, applied and tested green
+```
+
+```text
+Step 2.4 — Game audit tables (game_sessions, game_players, game_results).
+Read spec.md §4.3 in full AND the callout paragraph right after it about rounds/placements/timelines
+being in-memory only. This step persists ONLY session metadata, seat records, and final results — do not
+add tables for rounds or placements, that would contradict ADR-0001.
+Write an integration test FIRST: create a game_sessions row referencing a Deck (from 2.2), attach two
+game_players rows (one with user_id set from 2.3, one with guest_id set and user_id null), save, then
+confirm the "exactly one of user_id/guest_id" constraint is enforced at the DB level by attempting an
+invalid insert and expecting it to fail. Also insert a game_results row per player and read it back.
+Implement the entities/configurations (note: GamePlayer already exists as a pure domain type from chunk 1
+step 1.4 for in-memory use during a game — decide here whether the persisted game_players row is the same
+type or a distinct persistence-only record, since the domain GamePlayer carries a live Timeline object
+that has no business being serialised to a "seat" audit row; the cleaner choice is a separate
+Infrastructure-level GamePlayerRecord POCO mapped 1:1 to the table, kept deliberately thin). Add the CHECK
+constraint for exactly-one-of via .HasCheckConstraint() in the configuration. Migration `AddGameAudit`,
+applied and tested green.
+```
+
+```text
+Step 2.5 — Repository interfaces and implementations.
+Now that chunk 1 (domain) and 2.1–2.4 (schema) exist, bridge them for the layers above.
+Write unit/integration tests FIRST (Testcontainers where the implementation touches the DB) for:
+  - ITrackRepository: GetByDeezerId, UpsertAsync (idempotent on spotify_id, per spec §8.1 "seed" command
+    requirement), GetUnverifiedAsync (paged, for the future admin queue)
+  - IDeckRepository: GetActiveDecksAsync (only decks meeting the activation threshold from step 1.3),
+    GetByIdAsync
+  - IGameResultRepository: SaveResultsAsync(sessionId, results) — write-once, called once at GameEnded
+Define the interfaces in Hitster.Application/Abstractions/ (new folder — this is the first real content
+in Hitster.Application, replace its Class1.cs stub). Implement them in
+Hitster.Infrastructure/Persistence/Repositories/, registered in the same AddHitsterInfrastructure DI
+extension from step 2.1. Confirm all tests green.
+
+This closes chunk 2. The seeder (chunk 3) and the API (chunks 4+) both build on ITrackRepository/
+IDeckRepository from this step — nothing further to wire yet, but confirm `dotnet build` across the whole
+backend/HitsterOnline.slnx solution succeeds now that Application has real content.
+```
+
+### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`)
+
+```text
+Step 3.1 — CLI scaffolding and `scrape`.
+Read spec.md §8.1's scrape command and §8.2 point 1 (normalisation) — normalisation is shared logic
+you'll reuse in 3.2, so put it in Hitster.Domain (it's pure string logic, framework-free) rather than
+duplicating it in Tools; add Hitster.Domain/Rules/TextNormaliser.cs with its own
+TextNormaliserTests.cs FIRST (lowercase, strip accents, remove "(feat. X)", "- Remastered YYYY", "(Live)",
+bracketed suffixes, punctuation) before touching Hitster.Tools at all.
+Then, in Hitster.Tools: add System.CommandLine (or your preferred CLI arg parser — Program.cs is
+currently a bare stub, replace it). Write a test project if one doesn't exist yet for Tools
+(Hitster.Tools.Tests) with an HTTP-mocked test FIRST for the scrape command:
+  - given a fake Spotify client-credentials response and a fake playlist-items response (mocked via
+    HttpMessageHandler), `scrape <playlist-id> --out tracks.csv` writes a CSV with the documented columns
+    (id, title, artist, release_date, duration_ms) and paginates at 100/page (assert it follows a `next`
+    cursor across two mocked pages)
+Implement the scrape command, reading Spotify credentials via dotnet user-secrets (spec §8.1). Confirm
+the test is green. Nothing downstream consumes tracks.csv yet — that's step 3.2.
+```
+
+```text
+Step 3.2 — `match` command and Deezer fuzzy matching.
+Read spec.md §8.2 in full (Jaro-Winkler × artist similarity × duration proximity, accept >= 0.85 AND
+duration within 3s, rate limit ~5 req/s with backoff on 429).
+Write tests FIRST in Hitster.Tools.Tests:
+  - the scoring function (pull it out as a standalone, directly-testable method/class — e.g.
+    DeezerMatchScorer — so you can unit test it without HTTP) scores an exact title/artist/duration match
+    near 1.0, and a wrong-duration candidate below the 0.85 threshold even with perfect text similarity
+  - given a mocked Deezer search response with one good and one ambiguous candidate, `match` picks the
+    good one and flags the ambiguous row (when run against a track with no strong candidate) with a
+    match_confidence rather than silently accepting a weak match
+  - a mocked 429 response triggers a retry with backoff rather than failing the whole run
+Implement DeezerMatchScorer (reusing TextNormaliser from 3.1) and the match command, writing
+matched.csv with match_confidence per spec's format. Confirm green tests.
+```
+
+```text
+Step 3.3 — Year-correction policy.
+Read spec.md §8.3 fully — this is the one piece of real business logic in the seeder and deserves its own
+isolated unit, separate from any HTTP or CSV concerns.
+Write Hitster.Tools.Tests (or, if you conclude this is general enough, Hitster.Domain.Tests — it's pure
+logic, so Domain is a defensible home; pick one and note why) FIRST:
+  - Deezer year vs Spotify year agreeing (or within 1 year) marks year_verified true, uses the Deezer
+    value (primary source per §8.3)
+  - disagreement by more than 1 year sets year_verified = false and prefers the EARLIER of the two years
+    (spec's DECIDED reasoning: remasters/reissues report later, never earlier)
+  - a Manual override always wins regardless of what Deezer/Spotify say
+Implement YearCorrectionPolicy as a pure function/class. Confirm green tests. This has no caller wired in
+yet.
+```
+
+```text
+Step 3.4 — `seed` command.
+Read spec.md §8.1's seed command (idempotent upsert on spotify_id, creates/refreshes a deck) and §4.1's
+Deck.is_active activation rule (>= 95% year_verified, from chunk 1 step 1.3's MeetsActivationThreshold).
+Write a test FIRST using the ITrackRepository/IDeckRepository abstractions from chunk 2 step 2.5 (fake or
+in-memory implementations for a fast unit test, plus one Testcontainers-backed test for the real
+Postgres path):
+  - seeding the same matched.csv twice does not create duplicate track rows (idempotent on spotify_id —
+    the second run only updates)
+  - seeding computes and applies YearCorrectionPolicy (from 3.3) per row before upsert
+  - after seeding, Deck.is_active reflects the >= 95% threshold correctly (test both a deck that clears
+    it and one that doesn't)
+Implement the seed command wiring CSV → YearCorrectionPolicy → ITrackRepository/IDeckRepository. Confirm
+green tests. This is the first point the seeder actually writes to the real schema from chunk 2 — after
+this step, `dotnet run -- seed matched.csv --deck "..." --region ES` against the dev container's db
+should produce rows you can inspect with psql.
+```
+
+```text
+Step 3.5 — `verify` command.
+Read spec.md §8.1's verify command (report unverified years, disagreements, missing Deezer IDs).
+Write a test FIRST: given a deck with a mix of verified/unverified/missing-Deezer-id tracks (seeded via
+the repositories from 3.4, or an in-memory fake), `verify --deck <id>` produces a report containing the
+right counts and lists the offending track ids.
+Implement the verify command. Confirm green tests.
+
+This closes chunk 3. Run the seeder end-to-end once against a small real or fixture playlist to confirm
+the whole pipeline (scrape → match → seed → verify) works against the dev container's Postgres before
+moving on — this is also the moment to start the real "measure the manual-correction rate" open item from
+spec.md §14.
+```
+
+### Chunk 4 — Auth API (`backend/src/Hitster.Api`)
+
+```text
+Step 4.1 — Guest token issuance.
+Read spec.md §3.1 in full and §6's Auth section for the exact endpoint shape.
+Write an integration test FIRST using WebApplicationFactory (Hitster.Api.Tests, replace the placeholder
+UnitTest1.cs): POST /api/auth/guest returns 200 with { token, playerId, displayName }, the token is a
+valid JWT with typ = "guest" and sub = a generated GUID, and displayName is drawn from a curated
+adjective+noun word list (assert it matches a "Word Word" shape at minimum; if you commit the actual word
+list, assert membership).
+Implement:
+  - Hitster.Application/Auth/IJwtTokenService.cs + implementation (Infrastructure or Application,
+    your call — it has no DB dependency, Application is defensible) issuing 12h guest tokens per §3.1
+  - a curated English adjective+noun word list as a small static resource (spec §3.1's "Shy Bassist,
+    Wandering Drummer" style — do NOT let guests type their own name, per spec's explicit reasoning)
+  - Hitster.Api/Controllers/AuthController.cs with the POST /api/auth/guest action
+  - DI registration in Program.cs
+Confirm the integration test is green.
+```
+
+```text
+Step 4.2 — Registration and login.
+Read spec.md §3.2 and §6.
+Write integration tests FIRST: POST /api/auth/register with a new email/password/displayName returns
+201; a duplicate email returns a conflict; POST /api/auth/login with correct credentials returns
+{ accessToken, refreshToken, user } where accessToken is a 15-minute JWT (assert the exp claim, don't
+just assert it exists); wrong credentials return 401.
+Implement using ASP.NET Core Identity's UserManager/SignInManager (ApplicationUser from chunk 2 step
+2.3) inside AuthController. Confirm green tests.
+```
+
+```text
+Step 4.3 — Refresh token rotation.
+Read spec.md §3.2 (7-day refresh token, rotated on use, stored hashed) and the refresh_tokens table from
+chunk 2 step 2.3.
+Write integration tests FIRST: POST /api/auth/refresh with a valid refresh token returns a new
+access+refresh pair AND the old refresh token is now rejected if reused (rotation); POST /api/auth/logout
+revokes the given refresh token, after which /refresh with it fails.
+Implement the refresh/logout actions against IRefreshTokenRepository or similar (add to
+Hitster.Application/Abstractions per the pattern from chunk 2 step 2.5). Store only the hash, never the
+raw token, per spec. Confirm green tests.
+```
+
+```text
+Step 4.4 — JWT bearer middleware wiring.
+Read spec.md §6's "All non-auth endpoints require a bearer token (guest or user)" and §7 intro on
+SignalR's query-string token requirement (you'll need OnMessageReceived later in chunk 6, but wire the
+scheme correctly now so chunk 6 doesn't have to touch auth setup again).
+Write an integration test FIRST: add a trivial [Authorize] test endpoint (or reuse one you'll build for
+real in chunk 5) and confirm a request with no token gets 401, a request with a guest token succeeds, and
+a request with an expired token gets 401.
+Implement JWT bearer authentication in Program.cs, validating both guest and registered-user tokens
+issued by IJwtTokenService (they should differ only in claims, not in scheme, so one AddJwtBearer
+configuration handles both). Confirm green tests.
+
+This closes chunk 4. Every endpoint from here on can assume a working [Authorize] and a way to read the
+caller's identity (guest GUID or user id) out of the JWT claims.
+```
+
+### Chunk 5 — Decks & Rooms REST
+
+```text
+Step 5.1 — Deck listing.
+Read spec.md §6's Decks section — "Never expose deck track listings to clients."
+Write integration tests FIRST: GET /api/decks (authorized) returns only active decks (per is_active from
+chunk 1/3.4) with { id, name, region, trackCount } — assert the response shape does NOT include a track
+list or any track-identifying field; GET /api/decks/{id} returns one deck or 404.
+Implement Hitster.Api/Controllers/DecksController.cs using IDeckRepository (chunk 2 step 2.5). Confirm
+green tests.
+```
+
+```text
+Step 5.2 — Room creation.
+Read spec.md §4.3 (room_code generation, excluded ambiguous characters — reuse RoomCode.Generate() from
+chunk 1 step 1.1, don't reimplement) and §6's Rooms section.
+Write integration tests FIRST: POST /api/rooms { deckId, targetCards } returns { roomCode, sessionId }
+with a valid, unique 6-character RoomCode; creating a room with a non-existent or inactive deckId returns
+a client error, not a 500.
+Implement RoomsController's POST action. This needs somewhere to hold the created session before a game
+starts — introduce a minimal Application-level IGameSessionStore or reuse the GameSessionRegistry you're
+about to build properly in chunk 6 step 6.1 (if you get there first here, that's fine and expected —
+build the registry now as a thin in-memory dictionary keyed by room code, and chunk 6 will extend it
+rather than replace it). Confirm green tests.
+```
+
+```text
+Step 5.3 — Room join and lobby state.
+Read spec.md §6's join/get endpoints and §7.6's idempotent-on-identity note (same-seat reconnect uses
+JoinRoom over SignalR later, but the REST join here is the initial lobby entry, not reconnect — keep
+these conceptually separate even though both end up calling similar "add or find seat" logic).
+Write integration tests FIRST: POST /api/rooms/{code}/join adds the caller as a game_players seat (per
+chunk 2 step 2.4/2.5) and returns { sessionId, playerId, players[] }; joining twice with the same identity
+(same guest GUID or user id) returns the same playerId rather than creating a duplicate seat; joining a
+non-existent room code returns 404; GET /api/rooms/{code} returns lobby state (players, deck, status)
+without requiring the caller to have joined.
+Implement the join/get actions. Confirm green tests.
+
+This closes chunk 5. There is now a full REST path from "nothing" to "in a room's lobby" — manually smoke
+test it with the Hitster.Api.http file (already scaffolded) before moving to the hub.
+```
+
+### Chunk 6 — SignalR hub skeleton + live-truth registry
+
+```text
+Step 6.1 — GameSessionRegistry with real concurrency control.
+Read spec.md §7.4's DECIDED state model in full: ConcurrentDictionary<string, GameSession> plus a
+per-session SemaphoreSlim so concurrent hub calls for one room serialise.
+Write unit tests FIRST in Hitster.Api.Tests (or promote to Application if it has no ASP.NET dependency —
+it shouldn't; a registry over Domain types is Application-layer code):
+  - two sequential calls to GetOrCreate(roomCode) return the same GameSession instance
+  - calling a session-mutating operation concurrently from many tasks against the SAME room, guarded by
+    the session's semaphore, never interleaves (simulate with a counter that would show a race if the
+    lock were missing — e.g. increment-read-write a shared int inside the guarded section from 50
+    parallel tasks and assert the final value is exactly 50)
+  - Remove(roomCode) actually drops the entry (test for memory-leak-shaped bugs, not just happy path)
+Implement (or promote/rewrite) Hitster.Application/Game/GameSessionRegistry.cs and GameSession.cs
+(GameSession wraps the domain GamePlayer/Timeline objects from chunk 1 plus round/turn state — this is
+the live truth object, distinct from the persisted game_sessions row from chunk 2). Confirm green tests.
+If step 5.2 already created a thin version of this, replace it here rather than keeping two competing
+registries.
+```
+
+```text
+Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.
+Read spec.md §7.1 (client→server methods) and §7.2 (PlayerJoined/PlayerLeft/GameStarted events) and the
+JWT-over-query-string note in §7's intro.
+Write integration tests FIRST using a real HubConnection against a WebApplicationFactory-hosted TestServer
+(this is the standard pattern for SignalR integration tests — set the access_token query parameter on the
+connection to a JWT from IJwtTokenService):
+  - JoinRoom adds the caller to the SignalR group for that room and every connected client in the room
+    receives PlayerJoined with the right payload
+  - SetReady toggles ready state, visible to other clients (design a lobby-state broadcast or rely on the
+    GameState snapshot pattern from §7.2 — be consistent with what chunk 9 will need for reconnect)
+  - StartGame is rejected (a GameError, not silently ignored) unless the caller is the host and >= 2
+    players are ready; when it succeeds, all clients receive GameStarted with players/turnOrder/
+    startingCards (each player's single random starting card, per spec §2.1 point 1)
+Implement Hitster.Api/Hubs/GameHub.cs wired to GameSessionRegistry from 6.1. Configure
+JwtBearerEvents.OnMessageReceived to read the token from the query string (spec §7 intro — SignalR's
+WebSocket transport can't set headers). Confirm green tests.
+```
+
+```text
+Step 6.3 — Round state machine skeleton.
+Read spec.md §7.3's state diagram and §2.1's core loop. This step builds the STRUCTURE
+(Lobby → TurnStarted → AwaitingPlacement → Resolving → RoundResolved → next TurnStarted or GameEnded)
+without full guess/placement logic yet — that's chunk 7. The goal here is a TurnStarted broadcast that
+actually fires after GameStarted, using TurnSequencer (chunk 1 step 1.6) and WinCondition (step 1.7) to
+decide what happens next, with the transition logic unit-testable independent of SignalR.
+Write unit tests FIRST for a RoundStateMachine class (framework-free, lives in Hitster.Application or
+even Domain if it stays free of infra concerns) driving GameSession's round/turn fields:
+  - starting a game transitions Lobby → the first TurnStarted, with the correct first active player
+    (lowest turn_order)
+  - completing a round with no winner transitions back to a new TurnStarted with the next player (via
+    TurnSequencer)
+  - completing a round WITH a winner transitions to GameEnded instead
+Then write a hub-level integration test: after StartGame, all clients receive TurnStarted with
+{ roundId, activePlayerId, roundNumber, deadlineUtc } (deadlineUtc = now + 45s per spec §2.4 — assert it's
+within a tolerance, not exact). Implement, wiring RoundStateMachine into GameHub. Confirm green tests.
+```
+
+```text
+Step 6.4 — Deadline scanner background service.
+Read spec.md §7.5: "Use a hosted background service scanning for expired deadlines every 500ms, not a
+Timer per round."
+Write a unit test FIRST for the scanner's decision logic in isolation (don't test the actual 500ms timing
+in an integration test — that's flaky; test "given a session with a deadline in the past, the scanner
+identifies it as expired and triggers auto-submit" as a pure function/method, injecting a fake clock):
+  - a session whose AwaitingPlacement deadline has passed is flagged for auto-placement
+  - a session whose deadline hasn't passed yet is not flagged
+Implement Hitster.Api/BackgroundServices/DeadlineScannerService.cs as an IHostedService/BackgroundService
+polling GameSessionRegistry every 500ms, calling into RoundStateMachine's auto-submit path (full
+auto-submit behaviour — "placement auto-submitted as after latest card" — is completed in chunk 7 step
+7.2; this step wires the scanning mechanism and a stub auto-submit hook it will call). Register it in
+Program.cs. Confirm the unit test is green and the hosted service starts without error under
+WebApplicationFactory.
+
+This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) should now be able to join
+a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
+```
+
+### Chunk 7 — Round loop completion
+
+```text
+Step 7.1 — SubmitGuess and token award.
+Read spec.md §2.3 and §7.1's SubmitGuess row (optional, active player only, before placement).
+Write hub integration tests FIRST:
+  - the active player submitting a correct title+artist (per GuessMatcher from chunk 1 step 1.8) earns a
+    token, broadcast via TokensChanged { playerId, tokens }
+  - a non-active player calling SubmitGuess gets a GameError, not silent failure
+  - submitting after placement has already locked is rejected
+  - the token is awarded even when the SUBSEQUENT placement turns out wrong (spec §2.3: rewards music
+    knowledge regardless of placement outcome) — this needs a test that submits a correct guess then a
+    wrong placement and still asserts TokensChanged fired
+Implement the SubmitGuess hub method using GuessMatcher and TokenRules (chunk 1 steps 1.8/1.9) against the
+active GameSession. Confirm green tests.
+```
+
+```text
+Step 7.2 — SubmitPlacement, resolution, and the anti-cheat invariant.
+Read spec.md §7.2's RoundResolved row and the bolded invariant right after the event table: "RoundResolved
+is the first and only moment the year, title and artist reach the client." Read §9.1 (the threat model)
+before writing this step's tests — they should be adversarial, not just happy-path.
+Write hub integration tests FIRST:
+  - SubmitPlacement by the active player with a legal interval (validated via PlacementValidator, chunk 1
+    step 1.5) locks the placement, broadcasts PlacementLocked { playerId, lowerBoundYear, upperBoundYear }
+    to the room, then RoundResolved with the track's title/artist/releaseYear and outcome
+  - CRITICAL adversarial test: capture every event broadcast from TurnStarted through PlacementLocked
+    (i.e. everything BEFORE RoundResolved) and assert none of their serialized payloads contain the
+    track's title, artist, or release year in any form. This test is the project's technical argument per
+    spec §9 — do not skip it or weaken it to a partial check.
+  - a placement submitted by a non-active player is rejected with GameError
+  - the 45s timeout auto-submits "after latest card" (wire the DeadlineScannerService stub hook from
+    chunk 6 step 6.4 to actually call this path now) and this auto-submission is broadcast the same way
+    a manual one is
+  - after RoundResolved, TimelineChanged fires for the resolving player if they gained a card
+Implement SubmitPlacement and the resolution pipeline (PlacementValidator → outcome → card award →
+RoundResolved broadcast → 5s pause → next TurnStarted via RoundStateMachine from chunk 6 step 6.3).
+Confirm green tests, especially the adversarial one.
+```
+
+```text
+Step 7.3 — UseSkipToken.
+Read spec.md §2.3 (skip returns the track to the BOTTOM of the deck, not discarded; at most one skip per
+turn even with multiple tokens).
+Write hub integration tests FIRST:
+  - UseSkipToken by the active player with >= 1 token spends it (TokensChanged fires), the current track
+    goes to the bottom of the session's deck order, and a new track begins (assert a fresh AudioReady-
+    equivalent signal fires — full audio wiring is chunk 8, so if AudioReady doesn't exist yet, assert
+    whatever "new track drawn" signal you have at this point, e.g. a new TurnStarted-scoped round id)
+  - a second UseSkipToken in the same turn is rejected even if the player still has tokens
+  - UseSkipToken with 0 tokens is rejected
+Implement using TokenRules (chunk 1 step 1.9) and a deck-order structure on GameSession that supports
+"move current to bottom, draw next." Confirm green tests.
+```
+
+```text
+Step 7.4 — Win condition and audit persistence.
+Read spec.md §2.1 (10 cards wins) and §4.3 (game_results written once per player at GameEnded — "the
+only persisted game-outcome record").
+Write hub integration tests FIRST:
+  - a player reaching targetCards triggers GameEnded { winnerId, finalStandings[] } instead of another
+    TurnStarted (uses WinCondition from chunk 1 step 1.7 and RoundStateMachine from chunk 6 step 6.3)
+  - GameEnded causes exactly one game_results row per player to be written via IGameResultRepository
+    (chunk 2 step 2.5) — assert row count and correct final_rank/cards_at_end/won values against a real
+    Testcontainers-backed repository, not a fake, since this is the durability guarantee the whole
+    "audit trail" design promises
+  - for registered players, user_stats is updated (games_played, games_won, cards_placed, cards_correct,
+    tokens_earned); for guests, no user_stats row exists to update and nothing errors
+Implement the GameEnded path. Confirm green tests.
+
+This closes chunk 7 — spec §12's Week 6/7 milestone ("first playable round end-to-end" / "full game
+completable"). Play a full game manually via two HubConnections or a quick scratch client before moving
+on; this is the natural point to also re-run chunk 1's full Domain test suite as a regression check, since
+every rule from chunk 1 is now exercised for real.
+```
+
+### Chunk 8 — Audio proxy & anti-cheat
+
+```text
+Step 8.1 — Deezer preview URL resolution and caching.
+Read spec.md §9.2 and §9.3 (10-minute deezer_id → previewUrl cache) and §8.4 ("what is never stored" —
+preview URLs are never persisted to Postgres, only cached in memory).
+Write tests FIRST (mock the Deezer HTTP client):
+  - resolving a deezerId returns a preview URL from a mocked Deezer track response
+  - a second resolution of the same deezerId within 10 minutes does not re-hit the mocked HTTP client
+    (assert call count == 1 across two resolutions)
+  - after the cache entry's 10-minute expiry (inject a fake clock, don't sleep in a test), a third
+    resolution DOES re-hit the client
+Implement Hitster.Infrastructure/ExternalServices/DeezerPreviewResolver.cs using IMemoryCache. Confirm
+green tests. Not wired into the round loop yet — that's 8.2.
+```
+
+```text
+Step 8.2 — Audio token issuance and AudioReady.
+Read spec.md §9.2's full sequence diagram and §9.3 (90s absolute expiry on the audio token cache).
+Write hub integration tests FIRST:
+  - when a round starts (TurnStarted, or immediately after per your chunk 6/7 timing), the server calls
+    DeezerPreviewResolver (8.1) and broadcasts AudioReady { audioToken } to the room — and the broadcast
+    payload contains ONLY the token, nothing about the track (fold this into the adversarial payload-
+    scanning test pattern from step 7.2 — every event up to and including AudioReady is in scope for that
+    check)
+  - the same audioToken is shared by the whole room for that round, not per-player (spec: "shared by
+    every player in the room for one round, not single-use")
+Implement an in-memory audioToken cache (GUID → { previewUrl, roundId, sessionId, expiresAt = now+90s })
+and wire its issuance into the round-start path from chunk 7 step 7.2's TurnStarted flow. Confirm green
+tests.
+```
+
+```text
+Step 8.3 — Streaming proxy endpoint.
+Read spec.md §9.2's server GET /api/audio/{token} spec and the explicit warning: "Results.Redirect is the
+mistake to avoid... never redirect... stream the bytes."
+Write integration tests FIRST:
+  - GET /api/audio/{validToken} returns 200, content-type audio/mpeg, and a body (mock the outbound
+    Deezer HTTP call; assert the response is NOT a 3xx and has no Location header — this directly tests
+    the mistake the spec calls out)
+  - GET /api/audio/{expiredOrUnknownToken} returns 404
+  - the endpoint requires NO Authorization header (spec §6: "the token is the credential" — an <audio
+    src> can't carry headers) — assert an unauthenticated request with a valid token still succeeds,
+    which is a deliberate, documented exception to chunk 4's usual [Authorize] rule
+Implement Hitster.Api/Controllers/AudioController.cs, streaming the Deezer response body through
+(HttpClient with HttpCompletionOption.ResponseHeadersRead, piped to the response stream — do not buffer
+the whole file in memory). Confirm green tests, especially the no-redirect one.
+
+This closes chunk 8. A round should now play actual 30s audio end-to-end in a browser (or curl the token
+manually) — check the Network tab shows no cdns-preview-*.dzcdn.net URL anywhere, per spec §9.1's threat
+model, as a final manual confirmation alongside the automated adversarial tests from 7.2/8.2.
+```
+
+### Chunk 9 — Reconnect & disconnect handling
+
+```text
+Step 9.1 — Disconnect marking and turn auto-skip.
+Read spec.md §7.6's first two bullets.
+Write hub integration tests FIRST:
+  - a client disconnecting mid-game (dispose the HubConnection) results in that player's
+    is_connected flipping to false, visible to the room via PlayerConnectionChanged, while their seat,
+    timeline, and tokens are untouched
+  - if the disconnected player is the active player when their 45s placement deadline expires (reuse the
+    DeadlineScannerService from chunk 6 step 6.4 / chunk 7 step 7.2's auto-submit path), the turn
+    auto-skips exactly as it would for a connected player who simply ran out of time
+Implement OnDisconnectedAsync in GameHub updating GameSession/game_players state. Confirm green tests.
+```
+
+```text
+Step 9.2 — Grace window and removal.
+Read spec.md §7.6's grace-window bullet in full (2-minute window; on expiry, remove AND drop their
+timeline, no redistribution; if < 2 connected players remain, session becomes Abandoned).
+Write tests FIRST for the timer logic in isolation (inject a fake clock/timer abstraction rather than
+sleeping 2 real minutes in a test):
+  - a disconnected player still absent when the grace window elapses is removed from the session and
+    their timeline is dropped (assert the timeline is gone, not redistributed to anyone)
+  - if removal brings connected players below 2, session.status becomes Abandoned and a corresponding
+    hub broadcast fires (define one if the spec's event table doesn't name it explicitly — GameError or a
+    new AbandonedEvent-style message, your call, but be consistent with the existing event-naming
+    convention in §7.2)
+  - a player who reconnects BEFORE the window elapses cancels the pending removal (this overlaps with
+    9.3 — write the test here, wire the actual reconnect behaviour in 9.3)
+Implement the grace-window timer (reuse the DeadlineScannerService's polling pattern from 6.4 rather than
+inventing a second timing mechanism, if that fits naturally — otherwise justify a second one). Confirm
+green tests.
+```
+
+```text
+Step 9.3 — Idempotent reconnect and GameState snapshot.
+Read spec.md §7.6's "Same-seat reconnect" bullet and §7.2's GameState row (sent to the reconnecting caller
+only; may carry the in-flight audioToken but never the current track's identity).
+Write hub integration tests FIRST:
+  - a client calling JoinRoom with the SAME identity (guest GUID or user id) as an existing
+    game_players seat in an in-progress session re-attaches to that seat: is_connected flips back to
+    true, the pending grace-window removal (from 9.2) is cancelled, and NO new player is created (assert
+    player count is unchanged and playerId matches the original)
+  - the reconnecting caller (and ONLY that caller, not the whole room) receives a GameState snapshot with
+    players/turnOrder/tokens/timelines/currentRound and, if a round is mid-flight, the audioToken — but
+    the snapshot's serialized payload does not contain the current track's title/artist/year (extend the
+    adversarial payload check from step 7.2 to cover this event too)
+Implement the reconnect branch of JoinRoom (extending chunk 6 step 6.2's implementation) and the
+GameState snapshot builder. Confirm green tests.
+```
+
+```text
+Step 9.4 — Host transfer on disconnect.
+Read spec.md §7.6's last bullet: host role transfers to the lowest turn_order connected player.
+Write a hub integration test FIRST: when the current host disconnects, the room receives a broadcast
+naming the new host (lowest turn_order among still-connected players — reuse TurnSequencer.NextHost from
+chunk 1 step 1.6, don't reimplement the selection logic here), and that new host's subsequent StartGame-
+equivalent host-only actions succeed where they'd have failed for a non-host.
+Implement the transfer inside OnDisconnectedAsync (extending 9.1). Confirm green tests.
+
+This closes chunk 9 — spec §12's Week 8 milestone ("playable on phones," where screens lock mid-game).
+The full backend MVP is now feature-complete against everything in spec §13's "never cut" and "promoted
+to must-have" lists. Run the entire backend test suite (Domain, Infrastructure/Api integration, Tools) as
+a full regression pass before starting the frontend chunks.
+```
+
+### Chunk 10 — Frontend foundations (`frontend/client`)
+
+```text
+Step 10.1 — Auth service, token storage, HTTP interceptor.
+Read spec.md §3.1's localStorage persistence note and §10.1's ground rules (standalone, inject(), signals
+for state). Read frontend/client/CLAUDE.md's Angular conventions before writing anything — input()/
+output()/model(), no NgModule, no ngClass/ngStyle, providedIn: 'root' services.
+Write Vitest tests FIRST (frontend/client/src/app/core/auth/auth.service.spec.ts):
+  - calling bootstrapGuest() hits POST /api/auth/guest (mock HttpClient) and stores the returned token
+  - the token persists across a simulated "page reload" (re-instantiating the service reads localStorage
+    and restores state) — wrap localStorage access in a way that's testable and won't throw in a
+    private-browsing context (try/catch, per general web-storage hygiene)
+  - an HTTP interceptor attaches `Authorization: Bearer <token>` to outgoing requests once a token exists,
+    and attaches nothing when it doesn't
+Implement core/auth/auth.service.ts (signals for currentToken/currentPlayerId/displayName) and
+core/auth/auth.interceptor.ts. Confirm green tests. Nothing calls bootstrapGuest() from a real UI yet —
+that's step 10.4.
+```
+
+```text
+Step 10.2 — SignalR service.
+Read spec.md §10.1: "SignalR events arrive as observables; a store adapts them into signals; components
+read only signals. Never let a component subscribe to SignalR directly." Read §7's JWT-over-query-string
+note — the client must attach the access token the same way.
+Write Vitest tests FIRST for core/realtime/signalr.service.ts, mocking @microsoft/signalr's
+HubConnection:
+  - connect() builds a connection to /hubs/game with accessTokenFactory returning the current auth
+    token (from 10.1)
+  - each server→client event from spec §7.2 (PlayerJoined, TurnStarted, RoundResolved, etc.) is exposed
+    as a typed Observable, not a raw callback
+  - a dropped connection triggers SignalR's automatic reconnect (withAutomaticReconnect), and the
+    service exposes a connectionState signal/observable components can react to
+Implement the service. Confirm green tests. No component uses it yet — that's chunk 11 and the lobby step
+below.
+```
+
+```text
+Step 10.3 — game.store.
+Read spec.md §10.2's state/game.store.ts note (signals: roundState, myTimeline, players, tokens,
+audioToken).
+Write Vitest tests FIRST for state/game.store.ts:
+  - subscribing the store to the SignalR service's observables (10.2) and emitting a PlayerJoined event
+    updates the players signal
+  - emitting TurnStarted updates roundState (activePlayerId, roundNumber, deadlineUtc)
+  - emitting TokensChanged for the current player updates the tokens signal
+  - emitting RoundResolved for the current player updates myTimeline
+  - use fakes/mocks for the SignalR service's observables (e.g. Subjects you push test events through),
+    not a real connection
+Implement the store using computed()/signals per CLAUDE.md's state-management rules. Confirm green tests.
+```
+
+```text
+Step 10.4 — Home feature.
+Read spec.md §10.2's home entry and §10.3's routing table (/ → home).
+Write a component test FIRST (Vitest + Angular testing utilities) for features/home/:
+  - rendering shows "create room" and "join by code" affordances
+  - submitting "create room" calls auth.service.bootstrapGuest() (10.1) if no token exists yet, then
+    POSTs /api/rooms (mock HttpClient) and navigates to /lobby/:roomCode on success
+  - submitting a join code POSTs /api/rooms/{code}/join and navigates to /lobby/:roomCode, or shows an
+    inline error on a 404
+Implement the standalone home component + route. Confirm green tests. This is the first component wired
+to a live route — run `npm start` (already fixed to bind 0.0.0.0 with the allowedHosts fix from earlier
+in this session) and manually click through create/join against the real backend from chunks 4–5.
+```
+
+```text
+Step 10.5 — Lobby feature.
+Read spec.md §10.2's lobby entry, §10.3's guard (hasSession), and §7.1/§7.2's SetReady/StartGame/
+PlayerJoined/GameStarted contract.
+Write component tests FIRST for features/lobby/:
+  - on init, the component connects the SignalR service (10.2) and calls JoinRoom
+  - the player list renders from game.store's players signal (10.3) and updates live when a fake
+    PlayerJoined event is pushed through the mocked SignalR service
+  - a "ready" toggle calls SetReady over the hub
+  - "start game" is visible and enabled only for the host once >= 2 players are ready (mirrors the
+    backend's chunk 6 step 6.2 validation — the frontend check is a UX nicety, the backend remains
+    authoritative)
+  - receiving a GameStarted event navigates to /game/:roomCode
+Implement the standalone lobby component, guarded by hasSession per §10.3. Confirm green tests, then
+manually verify two browser tabs joining the same room see each other live — spec §12's Week 5 milestone,
+frontend side.
+
+This closes chunk 10.
+```
+
+### Chunk 11 — Frontend game board
+
+```text
+Step 11.1 — Timeline component (CDK drag-drop).
+Read spec.md §10.4 in full — drop zones are BETWEEN cards, each carrying { lowerBoundYear, upperBoundYear
+} directly, so there's no index-to-bounds translation anywhere in the client. Read §14's note: test
+drag-drop on a real device early, and provide a tap-to-select fallback.
+Write component tests FIRST for features/game/timeline/:
+  - given a myTimeline signal value (from game.store, 10.3) with cards [1985, 1992, 2001], the component
+    renders drop zones with bounds { null, 1985 }, { 1985, 1992 }, { 1992, 2001 }, { 2001, null } — assert
+    these exact bound values, since this is the payload SubmitPlacement needs verbatim
+  - dropping onto a zone emits an output with that zone's { lowerBoundYear, upperBoundYear }
+  - a tap-to-select interaction (select a zone, then confirm) emits the same payload shape as a drag-drop,
+    for the non-drag-drop-capable fallback path
+Implement using @angular/cdk/drag-drop per CLAUDE.md conventions (input()/output(), OnPush is already the
+v22 default — don't set it explicitly). Confirm green tests. Nothing calls SubmitPlacement with this
+output yet — that's 11.5.
+```
+
+```text
+Step 11.2 — Audio player component.
+Read spec.md §10.5 verbatim — it specifies the exact implementation pattern (imperative src/load()/play(),
+not a template [src] binding) and the autoplay-gate requirement.
+Write component tests FIRST for features/game/audio-player/:
+  - given a token input() value, the component sets the underlying <audio> element's src to
+    `${apiBase}/api/audio/{token}` and calls load() (spy on the native element)
+  - if play() rejects (simulate autoplay block), needsUserGesture becomes true and a "tap to start"
+    affordance renders
+  - changing the token input to a new value re-triggers src/load/play (new round, new token)
+Implement following spec §10.5's code sketch almost verbatim — it's already been designed for you, don't
+improvise a different pattern. Confirm green tests.
+```
+
+```text
+Step 11.3 — Guess panel.
+Read spec.md §7.1's SubmitGuess payload and §2.3's guess-matching context (the matching itself is
+server-side via GuessMatcher from chunk 1 step 1.8 — this component only collects and submits input).
+Write component tests FIRST for features/game/guess-panel/:
+  - title/artist text inputs, a submit output emitting { title, artist }
+  - the panel disables/hides once the active player has already submitted a placement for the round (per
+    spec §7.1: "before placement") — drive this off a roundPhase-style input, not local state that could
+    drift from the server
+Implement. Confirm green tests.
+```
+
+```text
+Step 11.4 — Reveal component.
+Read spec.md §7.2's RoundResolved payload.
+Write component tests FIRST for features/game/reveal/:
+  - given a RoundResolved-shaped input (track title/artist/releaseYear, outcome, awardedToPlayerId,
+    tokenAwarded), the component renders the revealed track info and a correct/incorrect indicator
+  - it does not render anything about the track before that input arrives (guard against accidentally
+    wiring an earlier signal into this component that would leak identity client-side ahead of the
+    server's own §9 guarantee — this is a UI-layer echo of the backend's anti-cheat invariant, worth its
+    own explicit test)
+Implement. Confirm green tests.
+```
+
+```text
+Step 11.5 — Game board orchestrator (the integration step).
+Read spec.md §10.2's game-board entry ("orchestrator") and §7.3's full round state machine — this
+component's job is routing game.store's roundState (10.3) to the right child component from 11.1–11.4 at
+the right phase, and wiring their outputs to SignalR service calls (10.2).
+Write a component test FIRST that drives the WHOLE round loop through mocked SignalR events, pushed in
+sequence through the same fakes used in step 10.3's store tests:
+  - TurnStarted → guess-panel and timeline both become interactive, audio-player receives the token once
+    AudioReady arrives
+  - the timeline's placement output triggers a SubmitPlacement call on the SignalR service
+  - RoundResolved arriving swaps the board into showing the reveal component with the resolved data, and
+    the timeline output becomes disabled again until the next TurnStarted
+  - GameEnded navigates to a results view (build a minimal one now if it doesn't exist yet — a simple
+    standings list satisfies spec §7.2's finalStandings payload; a fuller results screen is not required
+    by spec §10.2's structure but the route needs SOMEWHERE to land)
+Implement features/game/game-board/, wiring child components (11.1–11.4) to game.store and the SignalR
+service. Confirm green tests, then play one full game manually in two real browser tabs against the whole
+backend (chunks 4–9) — this is spec §12's Week 6/7 milestone, now true end-to-end including the UI, and
+the point at which you should do the real-device drag-drop test spec §10.4/§14 calls out explicitly.
+
+This closes chunk 11. The MVP — everything in spec §13's "never cut" and "promoted to must-have" lists —
+is now feature-complete on both ends.
+```
+
+### Chunk 12 — Deployment & CI hardening
+
+```text
+Step 12.1 — CI correctness re-check.
+Chunk 0 step 1 already fixed the paths in .github/workflows/ci.yml. This step verifies it under real
+load: push a branch with all of chunks 1–11's changes and confirm the backend job (restore/build/test
+against backend/HitsterOnline.slnx) and frontend job (npm ci/lint/test/build in frontend/client) both go
+green in GitHub Actions, not just locally. Fix anything that only breaks in CI (common culprits: the
+Testcontainers-based tests from chunk 2/7 needing Docker-in-Docker support on the runner — GitHub-hosted
+Ubuntu runners have Docker available by default, so this should work, but confirm rather than assume; and
+the frontend job's ChromeHeadless flag, which may not apply to Vitest's default test runner — check
+`npm run test -- --if-present` actually maps to a real Vitest CLI invocation and fix the script in
+frontend/client/package.json if the flags are stale from an older Karma-based scaffold).
+```
+
+```text
+Step 12.2 — Production image builds.
+Verify (don't just trust chunk 0) that `docker build -f backend/src/Hitster.Api/Dockerfile backend`
+produces a working image: run it locally against the dev container's Postgres network (or a throwaway
+container) and confirm `GET /api/decks` (with a valid token) responds. Do the same for
+`docker build -f frontend/client/Dockerfile frontend/client` — run the resulting nginx image and confirm
+it serves index.html and that refreshing on a deep route like /game/ABC123 doesn't 404 (this is exactly
+what frontend/client's nginx.conf's try_files rule is for — confirm it's actually being used, i.e. that
+step 0's file-move landed it where the Dockerfile's COPY expects it).
+```
+
+```text
+Step 12.3 — Nginx Proxy Manager / WebSocket configuration notes.
+Read spec.md §11.2 in full — this is flagged as "the gotcha that will cost you an evening." Since this
+step is infrastructure configuration on your actual VPS/NPM instance, not code, the deliverable is a
+short doc (add a section to docs/, e.g. docs/deployment.md) recording: enable "Websockets Support" on the
+API proxy host, raise the proxy read timeout above the idle time between rounds, and the exact browser
+Network-tab check (connection type shows "websocket", not "xhr") to verify it's actually working — with a
+note on what it looks like when it's silently falling back to long-polling, so future-you recognizes the
+failure mode fast.
+```
+
+```text
+Step 12.4 — Environment and CORS wiring.
+Read spec.md §11.3's config table. Confirm every value it lists (ConnectionStrings__Default, Spotify
+client id/secret for the seeder only, Jwt__Key/Issuer, Cors__AllowedOrigins) is read from configuration/
+environment in the relevant places from earlier chunks (Program.cs, chunk 3's seeder) and NONE of them
+are hardcoded or committed. Write an integration test (if one doesn't already exist from chunk 4) that
+CORS rejects a request from an origin not in Cors__AllowedOrigins, and — important per spec's explicit
+warning — that a wildcard origin is never configured in the Production environment's settings (a config
+assertion test, not just a code review note). Update docker-compose.prod.yml / a .env.example file with
+every required variable name (no real values) so deployment doesn't rely on tribal knowledge.
+
+This closes chunk 12 — spec §12's Week 11 milestone, "live at a public URL."
+```
+
+### Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule)
+
+```text
+Step 13.1 — Stats and history endpoints.
+Read spec.md §6's Me section and §3.3 (stats written for registered players only, discarded for guests —
+already true as of chunk 7 step 7.4; this step just exposes what's already being written).
+Write integration tests FIRST: GET /api/me/stats returns the caller's user_stats for a registered user
+and 403 for a guest (per spec, exactly); GET /api/me/history?page= returns paged final standings only
+(never per-round detail, consistent with ADR-0001) for the caller's past games.
+Implement Hitster.Api/Controllers/MeController.cs against the repositories from chunk 2. Confirm green
+tests.
+```
+
+```text
+Step 13.2 — Admin track verification endpoints.
+Read spec.md §6's Admin section and §3's Admin actor definition (registered user with Admin role).
+Write integration tests FIRST: GET /api/admin/tracks?unverified=true is 403 for non-admins, and for
+admins returns the paged unverified-tracks query from chunk 2 step 2.5's ITrackRepository; PUT
+/api/admin/tracks/{id} updates releaseYear/yearVerified (and re-checks whether the owning deck now clears
+the activation threshold from chunk 1 step 1.3); POST /api/admin/decks/{id}/rebuild re-evaluates a deck's
+is_active flag.
+Implement Hitster.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
+```
+
+```text
+Step 13.3 — Profile screen (frontend).
+Read spec.md §10.2's profile entry and §10.3's isRegistered guard.
+Write component tests FIRST for features/profile/: renders stats and paged history from the endpoints in
+13.1 (mock HttpClient), and the route is unreachable (guard redirects) for a guest identity.
+Implement. Confirm green tests.
+```
+
+```text
+Step 13.4 — Admin screen (frontend).
+Read spec.md §10.2's admin entry and §10.3's isAdmin guard.
+Write component tests FIRST for features/admin/: renders the unverified-tracks queue from 13.2, an edit
+action calls the PUT endpoint, and the route is unreachable for non-admins.
+Implement. Confirm green tests.
+
+This closes chunk 13 and the plan. At this point every endpoint, event, and screen named in spec.md
+exists and is tested; what remains is spec §12's Week 12 (memoria, defense rehearsal, playtesting) and
+spec §14's remaining open items (the rulebook re-check, and the San Valero rubric check), neither of
+which is code.
+```
