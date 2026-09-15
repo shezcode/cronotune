@@ -1,10 +1,15 @@
 using Hitster.Domain.Entities;
+using Hitster.Infrastructure.Identity;
+using Hitster.Infrastructure.Persistence.Configurations;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hitster.Infrastructure.Persistence;
 
 // The audit trail and catalogue store (docs/adr/0001-in-memory-authority.md): live game state never lives here.
-public class HitsterDbContext(DbContextOptions<HitsterDbContext> options) : DbContext(options)
+public class HitsterDbContext(DbContextOptions<HitsterDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     internal const string CreatedAt = nameof(CreatedAt);
     internal const string UpdatedAt = nameof(UpdatedAt);
@@ -14,6 +19,10 @@ public class HitsterDbContext(DbContextOptions<HitsterDbContext> options) : DbCo
     public DbSet<Deck> Decks => Set<Deck>();
 
     public DbSet<DeckTrack> DeckTracks => Set<DeckTrack>();
+
+    public DbSet<UserStats> UserStats => Set<UserStats>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -27,8 +36,12 @@ public class HitsterDbContext(DbContextOptions<HitsterDbContext> options) : DbCo
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder); // Identity's schema first, so the renames below apply to it
+        IdentityTableNames.Apply(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(HitsterDbContext).Assembly);
+    }
 
     // Stamps every tracked insert and update from the app's clock, so created_at/updated_at never mix clocks. This only
     // sees SaveChanges: ExecuteUpdate and raw SQL bypass it and must set updated_at themselves.
