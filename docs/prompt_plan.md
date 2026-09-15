@@ -271,7 +271,11 @@ Step 1.6 — TurnSequencer.
 Read spec.md §7.6 (host transfer to lowest turn_order connected player) and §2.1 (turn passes clockwise).
 Write Hitster.Domain.Tests/Rules/TurnSequencerTests.cs FIRST:
   - Next(currentOrder, players) returns the next connected player by turn_order, wrapping around
-  - a disconnected player is skipped when computing the next turn
+  - a disconnected player is NOT skipped: Next still returns them in turn_order. spec §7.6 (the frozen
+    contract) says a disconnected player "keeps their seat... Their turns auto-skip after the placement
+    timeout", i.e. the turn happens and resolves via the 45s auto-place, which is also what step 9.1
+    tests. (An earlier draft of this ticket said to skip them; that contradicted the spec.) Removed
+    players (grace window expired, step 9.2) are gone from the list entirely, so Next never sees them
   - NextHost(players) returns the lowest turn_order among connected players
 Implement Hitster.Domain/Rules/TurnSequencer.cs as pure functions over a list of GamePlayer (from step
 1.4). Confirm green tests.
@@ -732,7 +736,11 @@ Write hub integration tests FIRST:
     an uncaught throw here would surface as a hub fault instead of an illegal-claim response
   - the 45s timeout auto-submits "after latest card" (wire the DeadlineScannerService stub hook from
     chunk 6 step 6.4 to actually call this path now) and this auto-submission is broadcast the same way
-    a manual one is
+    a manual one is. Build the claim as new YearInterval(timeline.Cards.LastOrDefault()?.ReleaseYear,
+    null): that is always PlacementIntervals()'s last entry, so PlacementValidator judges it legal, and
+    on an empty timeline it becomes (null, null), which is also legal
+  - PlacementOutcome.Illegal (step 1.5) maps to GameError with the round untouched; only Incorrect and
+    Correct may ever appear as RoundResolved's `outcome`
   - after RoundResolved, TimelineChanged fires for the resolving player if they gained a card
 Implement SubmitPlacement and the resolution pipeline (PlacementValidator → outcome → card award →
 RoundResolved broadcast → 5s pause → next TurnStarted via RoundStateMachine from chunk 6 step 6.3).
