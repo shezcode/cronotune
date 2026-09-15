@@ -2,6 +2,8 @@ namespace Hitster.Domain.Entities;
 
 public class GamePlayer
 {
+    public const int MaxTokens = 3;
+
     public GamePlayer(Guid? userId, Guid? guestId)
     {
         // spec.md §4.3: a seat belongs to exactly one identity, a registered user or a guest.
@@ -28,5 +30,34 @@ public class GamePlayer
 
     public Timeline Timeline { get; } = new();
 
+    // Token rules live on the player rather than in a separate rules class so the private setter can guard
+    // the 0..MaxTokens range.
     public int Tokens { get; private set; }
+
+    // spec.md §2.3: earned by naming title and artist. Holding is capped, so an award at the cap adds nothing;
+    // the result tells the caller whether a token was actually added.
+    public bool AwardToken()
+    {
+        if (Tokens >= MaxTokens)
+        {
+            return false;
+        }
+
+        Tokens++;
+        return true;
+    }
+
+    // spec.md §2.3: a skip costs one token, at most once per TURN. A skip draws a fresh track within the same
+    // turn, so the flag must be scoped to the turn, not to the track or round, or a player holding several
+    // tokens could skip repeatedly. The caller owns that flag; a refusal is a normal outcome, not an error.
+    public bool TrySpendTokenToSkip(bool alreadySkippedThisTurn)
+    {
+        if (alreadySkippedThisTurn || Tokens == 0)
+        {
+            return false;
+        }
+
+        Tokens--;
+        return true;
+    }
 }

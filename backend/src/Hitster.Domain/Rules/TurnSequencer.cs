@@ -6,6 +6,7 @@ public static class TurnSequencer
 {
     // Disconnected players are deliberately not skipped: spec.md §7.6 keeps their seat and lets their
     // turn resolve through the placement timeout. Removed players are simply absent from the list.
+    // Expects a non-empty list: a session is Abandoned before it runs out of players (§7.6).
     public static GamePlayer Next(int currentTurnOrder, IReadOnlyList<GamePlayer> players)
     {
         var inTurnOrder = players.OrderBy(player => player.TurnOrder).ToList();

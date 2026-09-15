@@ -17,4 +17,15 @@ internal static class Players
 
         return player;
     }
+
+    public static GamePlayer WithTokens(int tokens)
+    {
+        var player = Seated(turnOrder: 0);
+        for (var i = 0; i < tokens; i++)
+        {
+            player.AwardToken();
+        }
+
+        return player;
+    }
 }
