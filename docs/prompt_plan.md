@@ -270,7 +270,7 @@ into the round loop.
 Step 1.6 — TurnSequencer.
 Read spec.md §7.6 (host transfer to lowest turn_order connected player) and §2.1 (turn passes clockwise).
 Write Hitster.Domain.Tests/Rules/TurnSequencerTests.cs FIRST:
-  - Next(currentOrder, players) returns the next connected player by turn_order, wrapping around
+  - Next(currentOrder, players) returns the next player by turn_order (connected or not), wrapping around
   - a disconnected player is NOT skipped: Next still returns them in turn_order. spec §7.6 (the frozen
     contract) says a disconnected player "keeps their seat... Their turns auto-skip after the placement
     timeout", i.e. the turn happens and resolves via the 45s auto-place, which is also what step 9.1
@@ -894,7 +894,10 @@ Write a hub integration test FIRST: when the current host disconnects, the room 
 naming the new host (lowest turn_order among still-connected players — reuse TurnSequencer.NextHost from
 chunk 1 step 1.6, don't reimplement the selection logic here), and that new host's subsequent StartGame-
 equivalent host-only actions succeed where they'd have failed for a non-host.
-Implement the transfer inside OnDisconnectedAsync (extending 9.1). Confirm green tests.
+Implement the transfer inside OnDisconnectedAsync (extending 9.1). Set the departing host's
+IsConnected = false BEFORE calling TurnSequencer.NextHost, otherwise it returns the host who just left.
+NextHost returns null when nobody is connected; the "<2 connected → Abandoned" rule stays in step 9.2's
+removal logic, not in the sequencer. Confirm green tests.
 
 This closes chunk 9 — spec §12's Week 8 milestone ("playable on phones," where screens lock mid-game).
 The full backend MVP is now feature-complete against everything in spec §13's "never cut" and "promoted
