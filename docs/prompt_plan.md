@@ -430,7 +430,14 @@ Step 2.5 — Repository interfaces and implementations.
 Now that chunk 1 (domain) and 2.1–2.4 (schema) exist, bridge them for the layers above.
 Write unit/integration tests FIRST (the TestDatabase fixture where the implementation touches the DB) for:
   - ITrackRepository: GetByDeezerId, UpsertAsync (idempotent on spotify_id, per spec §8.1 "seed" command
-    requirement), GetUnverifiedAsync (paged, for the future admin queue)
+    requirement), GetUnverifiedAsync (paged, for the future admin queue). Two notes from step 2.2:
+    tracks.updated_at is stamped by HitsterDbContext's SaveChanges override, so an upsert written with
+    ExecuteUpdate or raw INSERT ... ON CONFLICT bypasses it and must set updated_at itself (test that
+    updated_at advances on a second upsert). And pick the queue's page order now (e.g. id or created_at):
+    the partial index ix_tracks_unverified_year currently keys on year_verified, which is always false
+    inside the filter; if paging needs an index, add a new migration keying that column WHERE
+    year_verified = false. Step 2.2's migration is already applied to the dev database, so change the
+    schema with new migrations only
   - IDeckRepository: GetActiveDecksAsync (only decks meeting the activation threshold from step 1.3),
     GetByIdAsync
   - IGameResultRepository: SaveResultsAsync(sessionId, results) — write-once, called once at GameEnded
@@ -502,7 +509,8 @@ Write a test FIRST using the ITrackRepository/IDeckRepository abstractions from 
 in-memory implementations for a fast unit test, plus one TestDatabase-backed test for the real
 Postgres path):
   - seeding the same matched.csv twice does not create duplicate track rows (idempotent on spotify_id —
-    the second run only updates)
+    the second run only updates), and the second run advances tracks.updated_at (see the step 2.5 note:
+    bulk or raw-SQL upserts bypass the SaveChanges stamp)
   - seeding computes and applies YearCorrectionPolicy (from 3.3) per row before upsert
   - after seeding, Deck.is_active reflects the >= 95% threshold correctly (test both a deck that clears
     it and one that doesn't)
