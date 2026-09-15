@@ -238,7 +238,7 @@ HitsterOnline.sln
 │   └── Hitster.Tools/           ← the seeder CLI (evolved HitsterTools)
 ├── tests/
 │   ├── Hitster.Domain.Tests/    ← xUnit, the highest-value tests
-│   └── Hitster.Api.Tests/       ← integration, Testcontainers for Postgres
+│   └── Hitster.Api.Tests/       ← integration, real Postgres via throwaway databases (ADR-0003)
 └── client/                      ← Angular workspace
 ```
 

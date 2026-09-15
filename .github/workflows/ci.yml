@@ -17,6 +17,23 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # Integration tests create and drop throwaway databases on this server (tests/Hitster.Api.Tests/TestInfrastructure).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hitster
+          POSTGRES_PASSWORD: ci_only_throwaway
+          POSTGRES_DB: hitster
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hitster -d hitster"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ConnectionStrings__Default: "Host=localhost;Port=5432;Database=hitster;Username=hitster;Password=ci_only_throwaway"
     steps:
       - uses: actions/checkout@v4
 
