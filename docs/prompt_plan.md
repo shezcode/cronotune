@@ -713,6 +713,10 @@ Write hub integration tests FIRST:
     track's title, artist, or release year in any form. This test is the project's technical argument per
     spec §9 — do not skip it or weaken it to a partial check.
   - a placement submitted by a non-active player is rejected with GameError
+  - a malformed payload with lowerBoundYear > upperBoundYear (e.g. { 1992, 1985 }) is rejected with
+    GameError and leaves the round untouched. YearInterval's constructor (chunk 1 step 1.2) throws
+    ArgumentException on inverted bounds, so the hub must validate or catch before constructing one;
+    an uncaught throw here would surface as a hub fault instead of an illegal-claim response
   - the 45s timeout auto-submits "after latest card" (wire the DeadlineScannerService stub hook from
     chunk 6 step 6.4 to actually call this path now) and this auto-submission is broadcast the same way
     a manual one is
