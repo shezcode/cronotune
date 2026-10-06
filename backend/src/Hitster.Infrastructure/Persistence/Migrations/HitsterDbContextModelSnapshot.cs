@@ -288,6 +288,168 @@ namespace Hitster.Infrastructure.Persistence.Migrations
                     b.ToTable("user_stats", (string)null);
                 });
 
+            modelBuilder.Entity("Hitster.Infrastructure.Persistence.Audit.GamePlayerRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("display_name");
+
+                    b.Property<Guid?>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guest_id");
+
+                    b.Property<bool>("IsConnected")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_connected");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<int>("Tokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("tokens");
+
+                    b.Property<int>("TurnOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("turn_order");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_game_players");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_game_players_user_id");
+
+                    b.HasIndex("SessionId", "TurnOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ix_game_players_session_id_turn_order");
+
+                    b.ToTable("game_players", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_game_players_exactly_one_identity", "(user_id IS NULL) <> (guest_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Hitster.Infrastructure.Persistence.Audit.GameResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("CardsAtEnd")
+                        .HasColumnType("integer")
+                        .HasColumnName("cards_at_end");
+
+                    b.Property<int>("FinalRank")
+                        .HasColumnType("integer")
+                        .HasColumnName("final_rank");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<bool>("Won")
+                        .HasColumnType("boolean")
+                        .HasColumnName("won");
+
+                    b.HasKey("Id")
+                        .HasName("pk_game_results");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_game_results_player_id");
+
+                    b.HasIndex("SessionId", "PlayerId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_game_results_session_id_player_id");
+
+                    b.ToTable("game_results", (string)null);
+                });
+
+            modelBuilder.Entity("Hitster.Infrastructure.Persistence.Audit.GameSessionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("DeckId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deck_id");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<Guid?>("HostPlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("host_player_id");
+
+                    b.Property<string>("RoomCode")
+                        .IsRequired()
+                        .HasColumnType("char(6)")
+                        .HasColumnName("room_code");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TargetCards")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10)
+                        .HasColumnName("target_cards");
+
+                    b.HasKey("Id")
+                        .HasName("pk_game_sessions");
+
+                    b.HasIndex("DeckId")
+                        .HasDatabaseName("ix_game_sessions_deck_id");
+
+                    b.HasIndex("HostPlayerId")
+                        .HasDatabaseName("ix_game_sessions_host_player_id");
+
+                    b.HasIndex("RoomCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_game_sessions_room_code");
+
+                    b.ToTable("game_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_game_sessions_target_cards_positive", "target_cards > 0");
+                        });
+                });
+
             modelBuilder.Entity("Hitster.Infrastructure.Persistence.DeckTrack", b =>
                 {
                     b.Property<Guid>("DeckId")
@@ -487,6 +649,55 @@ namespace Hitster.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_stats_users_user_id");
+                });
+
+            modelBuilder.Entity("Hitster.Infrastructure.Persistence.Audit.GamePlayerRecord", b =>
+                {
+                    b.HasOne("Hitster.Infrastructure.Persistence.Audit.GameSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_game_players_game_sessions_session_id");
+
+                    b.HasOne("Hitster.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_game_players_users_user_id");
+                });
+
+            modelBuilder.Entity("Hitster.Infrastructure.Persistence.Audit.GameResult", b =>
+                {
+                    b.HasOne("Hitster.Infrastructure.Persistence.Audit.GamePlayerRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_game_results_game_players_player_id");
+
+                    b.HasOne("Hitster.Infrastructure.Persistence.Audit.GameSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_game_results_game_sessions_session_id");
+                });
+
+            modelBuilder.Entity("Hitster.Infrastructure.Persistence.Audit.GameSessionRecord", b =>
+                {
+                    b.HasOne("Hitster.Domain.Entities.Deck", null)
+                        .WithMany()
+                        .HasForeignKey("DeckId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_game_sessions_decks_deck_id");
+
+                    b.HasOne("Hitster.Infrastructure.Persistence.Audit.GamePlayerRecord", null)
+                        .WithMany()
+                        .HasForeignKey("HostPlayerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_game_sessions_game_players_host_player_id");
                 });
 
             modelBuilder.Entity("Hitster.Infrastructure.Persistence.DeckTrack", b =>

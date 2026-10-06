@@ -13,9 +13,9 @@
 
 ## Progress
 
-**13 of 60 steps done (22%).** Last updated 2026-09-15.
+**14 of 60 steps done (23%).** Last updated 2026-10-06.
 
-**Next up: Step 2.4 — Game audit tables (game_sessions, game_players, game_results).** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 2.5 — Repository interfaces and implementations.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -30,7 +30,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 |---|---|---|---|
 | 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
 | 1 | Domain rules engine | 9/9 | DONE |
-| 2 | Persistence | 3/5 | IN PROGRESS |
+| 2 | Persistence | 4/5 | IN PROGRESS |
 | 3 | Seeder CLI | 0/5 | not started |
 | 4 | Auth API | 0/4 | not started |
 | 5 | Decks & Rooms REST | 0/3 | not started |
@@ -66,8 +66,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 2.1 DbContext skeleton and connectivity proof · `ae505a6`
 - [x] 2.2 Catalogue tables (tracks, decks, deck_tracks) · `184d42a`
 - [x] 2.3 Account tables (users, user_stats, refresh_tokens) · `4f7b9ca`
-- [ ] **2.4 Game audit tables (game_sessions, game_players, game_results) ← next**
-- [ ] 2.5 Repository interfaces and implementations
+- [x] 2.4 Game audit tables (game_sessions, game_players, game_results) · `510ef8b`
+- [ ] **2.5 Repository interfaces and implementations ← next**
 
 **Chunk 3 — Seeder CLI**
 
@@ -153,9 +153,9 @@ When a step lands: tick it in the checklist with its commit, change its status l
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 135 passing |
-| Database integration tests (`Hitster.Api.Tests`) | 15 passing, against real Postgres |
+| Database integration tests (`Hitster.Api.Tests`) | 21 passing, against real Postgres |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
-| Dev database (`db` service) | migrations `AddCatalogue` and `AddAccounts` applied |
+| Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts` and `AddGameAudit` applied |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 
@@ -164,7 +164,7 @@ Environment facts the remaining steps rely on:
 - The dev container has **no Docker** by design. Integration tests create and drop their own
   `hitster_test_<guid>` databases on the server in `ConnectionStrings__Default`; CI runs a Postgres
   service container for the same tests. See `docs/adr/0003-integration-tests-on-throwaway-databases.md`.
-- `dotnet-ef` 10.0.12 is installed globally. Because the dev database is already migrated, **schema
+- `dotnet-ef` 10.0.12 is installed globally. Because the dev database is already migrated (Docker `postgres:16-alpine` on host port 5433; set `DOTNET_ROOT=/usr/lib/dotnet` so the .NET 10 SDK is used), **schema
   changes must be new migrations**, never edits to existing ones.
 
 ### Decisions made during implementation
@@ -184,6 +184,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 2.1 | No Testcontainers: throwaway databases on real Postgres, plus a CI Postgres service | The dev container forbids Docker (ADR-0003; spec §5 updated) |
 | 2.2 | Enums stored as text; `match_confidence` 0–1 check; timestamps are shadow properties stamped in `SaveChanges`; EF Core pinned to 10.0.12 | New enum members can't renumber rows; bulk or raw-SQL updates must set `updated_at` themselves |
 | 2.3 | Identity tables renamed (`users`, `roles`, …); account entities live in Infrastructure | Spec §4.2 names the table `users`; Domain stays framework-free |
+| 2.4 | Persisted seat is `GamePlayerRecord`, session is `GameSessionRecord` (Infrastructure, `Persistence/Audit`); `target_cards` has a `> 0` check and its EF sentinel is moved off 0; `created_at`/`joined_at` default to `now()`; added unique `(session_id, turn_order)` and `(session_id, player_id)` | `GameSession` is the planned live-truth type name (§7.4); an explicit `TargetCards = 0` would otherwise be silently stored as 10; one result per player is "written once". Deleting a session cascades to its seats and results |
 
 ### Open questions for you
 
@@ -629,7 +630,7 @@ Implement:
   - migration `AddAccounts`, applied and tested green
 ```
 
-**Step 2.4 · NEXT UP** · start here
+**Step 2.4 · DONE** · commit `510ef8b`
 
 ```text
 Step 2.4 — Game audit tables (game_sessions, game_players, game_results).
@@ -649,7 +650,7 @@ constraint for exactly-one-of via .HasCheckConstraint() in the configuration. Mi
 applied and tested green.
 ```
 
-**Step 2.5 · to do**
+**Step 2.5 · NEXT UP** · start here
 
 ```text
 Step 2.5 — Repository interfaces and implementations.

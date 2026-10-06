@@ -1,5 +1,6 @@
 using Hitster.Domain.Entities;
 using Hitster.Infrastructure.Identity;
+using Hitster.Infrastructure.Persistence.Audit;
 using Hitster.Infrastructure.Persistence.Configurations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -23,6 +24,12 @@ public class HitsterDbContext(DbContextOptions<HitsterDbContext> options)
     public DbSet<UserStats> UserStats => Set<UserStats>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<GameSessionRecord> GameSessions => Set<GameSessionRecord>();
+
+    public DbSet<GamePlayerRecord> GamePlayers => Set<GamePlayerRecord>();
+
+    public DbSet<GameResult> GameResults => Set<GameResult>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
