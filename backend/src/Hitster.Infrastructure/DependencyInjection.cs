@@ -1,5 +1,7 @@
+using Hitster.Application.Abstractions;
 using Hitster.Infrastructure.Identity;
 using Hitster.Infrastructure.Persistence;
+using Hitster.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +17,9 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
 
         services.AddDbContext<HitsterDbContext>(options => options.UseHitsterDatabase(connectionString));
+        services.AddScoped<ITrackRepository, TrackRepository>();
+        services.AddScoped<IDeckRepository, DeckRepository>();
+        services.AddScoped<IGameResultRepository, GameResultRepository>();
 
         // Stores only: sign-in, tokens and password policy are the API's concern (spec.md §3.2, step 4.2).
         // UserManager needs logging; AddLogging is idempotent, so hosts that already registered it are unaffected.

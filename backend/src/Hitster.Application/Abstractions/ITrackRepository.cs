@@ -1,0 +1,18 @@
+using Hitster.Domain.Entities;
+
+namespace Hitster.Application.Abstractions;
+
+// The catalogue's tracks (spec.md §4.1), as the seeder (§8.1) and the admin verification queue (§6) need them.
+public interface ITrackRepository
+{
+    // deezer_id is indexed but not unique: two Spotify releases of one recording can match the same Deezer track,
+    // so every holder is returned rather than an arbitrary one.
+    Task<IReadOnlyList<Track>> GetByDeezerIdAsync(long deezerId, CancellationToken cancellationToken = default);
+
+    // Idempotent on spotify_id (spec.md §8.1 seed): inserts the track, or overwrites every catalogue field of the
+    // stored one and returns it with its existing Id. updated_at always advances, so it records the last seed.
+    Task<Track> UpsertAsync(Track track, CancellationToken cancellationToken = default);
+
+    // The admin verification queue: tracks with year_verified = false, oldest first.
+    Task<IReadOnlyList<Track>> GetUnverifiedAsync(int offset, int limit, CancellationToken cancellationToken = default);
+}

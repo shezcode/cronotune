@@ -13,9 +13,9 @@
 
 ## Progress
 
-**14 of 60 steps done (23%).** Last updated 2026-10-06.
+**15 of 60 steps done (25%).** Last updated 2026-10-06.
 
-**Next up: Step 2.5 — Repository interfaces and implementations.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 3.1 — CLI scaffolding and `scrape`.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -30,7 +30,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 |---|---|---|---|
 | 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
 | 1 | Domain rules engine | 9/9 | DONE |
-| 2 | Persistence | 4/5 | IN PROGRESS |
+| 2 | Persistence | 5/5 | DONE |
 | 3 | Seeder CLI | 0/5 | not started |
 | 4 | Auth API | 0/4 | not started |
 | 5 | Decks & Rooms REST | 0/3 | not started |
@@ -67,11 +67,11 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 2.2 Catalogue tables (tracks, decks, deck_tracks) · `184d42a`
 - [x] 2.3 Account tables (users, user_stats, refresh_tokens) · `4f7b9ca`
 - [x] 2.4 Game audit tables (game_sessions, game_players, game_results) · `b0f960f`
-- [ ] **2.5 Repository interfaces and implementations ← next**
+- [x] 2.5 Repository interfaces and implementations · commit pending
 
 **Chunk 3 — Seeder CLI**
 
-- [ ] 3.1 CLI scaffolding and `scrape`
+- [ ] **3.1 CLI scaffolding and `scrape` ← next**
 - [ ] 3.2 `match` command and Deezer fuzzy matching
 - [ ] 3.3 Year-correction policy
 - [ ] 3.4 `seed` command
@@ -153,18 +153,19 @@ When a step lands: tick it in the checklist with its commit, change its status l
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 135 passing |
-| Database integration tests (`Hitster.Api.Tests`) | 21 passing, against real Postgres |
+| Database integration tests (`Hitster.Api.Tests`) | 38 passing, against real Postgres |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
-| Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts` and `AddGameAudit` applied |
+| Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit` and `KeyUnverifiedQueueOnPageOrder` applied |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
+| `Hitster.Application` | repository interfaces only (`Abstractions/`); references Domain, no EF Core |
 
 Environment facts the remaining steps rely on:
 
 - The dev container has **no Docker** by design. Integration tests create and drop their own
   `hitster_test_<guid>` databases on the server in `ConnectionStrings__Default`; CI runs a Postgres
   service container for the same tests. See `docs/adr/0003-integration-tests-on-throwaway-databases.md`.
-- `dotnet-ef` 10.0.12 is installed globally. Because the dev database is already migrated (Docker `postgres:16-alpine` on host port 5433; set `DOTNET_ROOT=/usr/lib/dotnet` so the .NET 10 SDK is used), **schema
+- `dotnet-ef` 10.0.12 is installed globally (in `~/.dotnet/tools`, which may need adding to `PATH`). Because the dev database is already migrated (Docker `postgres:16-alpine` on host port 5433; set `DOTNET_ROOT=/usr/lib/dotnet` so the .NET 10 SDK is used), **schema
   changes must be new migrations**, never edits to existing ones.
 
 ### Decisions made during implementation
@@ -185,6 +186,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 2.2 | Enums stored as text; `match_confidence` 0–1 check; timestamps are shadow properties stamped in `SaveChanges`; EF Core pinned to 10.0.12 | New enum members can't renumber rows; bulk or raw-SQL updates must set `updated_at` themselves |
 | 2.3 | Identity tables renamed (`users`, `roles`, …); account entities live in Infrastructure | Spec §4.2 names the table `users`; Domain stays framework-free |
 | 2.4 | Persisted seat is `GamePlayerRecord`, session is `GameSessionRecord` (Infrastructure, `Persistence/Audit`); `target_cards` has a `> 0` check and its EF sentinel is moved off 0; `created_at`/`joined_at` default to `now()`; added unique `(session_id, turn_order)` and `(session_id, player_id)` | `GameSession` is the planned live-truth type name (§7.4); an explicit `TargetCards = 0` would otherwise be silently stored as 10; one result per player is "written once". Deleting a session cascades to its seats and results |
+| 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
 
@@ -202,7 +204,7 @@ each is your call:
 ### Prompts amended with notes for later steps
 
 These later prompts gained bullets during implementation, so read them as written:
-3.1, 3.4, 4.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1.
+3.1, 3.4, 4.1, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
 
 ---
 
@@ -559,7 +561,7 @@ This closes chunk 1. Run the full Hitster.Domain.Tests suite once more and confi
 before starting chunk 2 — this is the code a tribunal/reviewer will read first, so leave it clean.
 ```
 
-### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`) · IN PROGRESS (3/5)
+### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`) · DONE (5/5)
 
 **Step 2.1 · DONE** · commit `ae505a6`
 
@@ -650,7 +652,7 @@ constraint for exactly-one-of via .HasCheckConstraint() in the configuration. Mi
 applied and tested green.
 ```
 
-**Step 2.5 · NEXT UP** · start here
+**Step 2.5 · DONE** · commit pending
 
 ```text
 Step 2.5 — Repository interfaces and implementations.
@@ -676,11 +678,19 @@ extension from step 2.1. Confirm all tests green.
 This closes chunk 2. The seeder (chunk 3) and the API (chunks 4+) both build on ITrackRepository/
 IDeckRepository from this step — nothing further to wire yet, but confirm `dotnet build` across the whole
 backend/HitsterOnline.slnx solution succeeds now that Application has real content.
+(As built: interfaces in Hitster.Application/Abstractions/, internal implementations in
+Persistence/Repositories/, registered scoped. GetByDeezerIdAsync returns every holder, since deezer_id isn't
+unique. UpsertAsync loads by spotify_id, overwrites every catalogue field, returns the stored track (with its
+existing Id) and marks updated_at modified so SaveChanges stamps it even when nothing changed.
+GetUnverifiedAsync(offset, limit) orders by created_at, then id; migration KeyUnverifiedQueueOnPageOrder
+re-keys ix_tracks_unverified_year on (created_at, id). GetActiveDecksAsync reads is_active, ordered by name.
+SaveResultsAsync takes FinalStanding(PlayerId = the seat's game_players.id, FinalRank, CardsAtEnd, Won), and
+rejects empty or duplicate standings, a session that already has results, and seats from another session.)
 ```
 
 ### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · not started (0/5)
 
-**Step 3.1 · to do**
+**Step 3.1 · NEXT UP** · start here
 
 ```text
 Step 3.1 — CLI scaffolding and `scrape`.
@@ -752,6 +762,12 @@ Postgres path):
   - the threshold's totalCount counts only PLAYABLE tracks (Track.IsPlayable(), i.e. deezer_id not
     null): §4.1 excludes unplayable tracks from decks, and nothing upstream enforces that. Test a deck
     whose unplayable tracks would otherwise drag it below (or falsely lift it above) 95%
+  - a re-seed must not undo an admin's correction: ITrackRepository.UpsertAsync (step 2.5) overwrites every
+    catalogue field, so read the stored track first and feed its year to YearCorrectionPolicy (3.3), where a
+    Manual year wins. Test that re-seeding keeps a Manual year and its year_verified
+  - IDeckRepository has only reads so far: add what seeding needs (create or refresh a deck by
+    source_playlist_id, replace its deck_tracks, set is_active). UpsertAsync returns the stored track, whose
+    Id is what deck_tracks needs
 Implement the seed command wiring CSV → YearCorrectionPolicy → ITrackRepository/IDeckRepository. Confirm
 green tests. This is the first point the seeder actually writes to the real schema from chunk 2 — after
 this step, `dotnet run -- seed matched.csv --deck "..." --region ES` against the dev container's db
@@ -855,6 +871,8 @@ Read spec.md §6's Decks section — "Never expose deck track listings to client
 Write integration tests FIRST: GET /api/decks (authorized) returns only active decks (per is_active from
 chunk 1/3.4) with { id, name, region, trackCount } — assert the response shape does NOT include a track
 list or any track-identifying field; GET /api/decks/{id} returns one deck or 404.
+IDeckRepository (step 2.5) returns Deck entities with no count: add one for trackCount, counting only
+playable tracks (deezer_id not null, as in step 3.4's threshold) so the number matches what a game can draw.
 Implement Hitster.Api/Controllers/DecksController.cs using IDeckRepository (chunk 2 step 2.5). Confirm
 green tests.
 ```
@@ -1090,6 +1108,8 @@ Write hub integration tests FIRST:
     remain (wrong cards are discarded, so a long game can drain a deck). Default chosen here, pending
     confirmation: end the game with GameEnded; winnerId is the player with the most cards if unique,
     otherwise null; standings use the same ranking rule as above. Test it
+IGameResultRepository.SaveResultsAsync (step 2.5) takes FinalStanding records whose PlayerId is the seat's
+game_players.id (not a user or guest id), so the game_players rows must already exist when the game ends.
 Implement the GameEnded path. Confirm green tests.
 
 This closes chunk 7 — spec §12's Week 6/7 milestone ("first playable round end-to-end" / "full game
@@ -1505,6 +1525,8 @@ admins returns the paged unverified-tracks query from chunk 2 step 2.5's ITrackR
 /api/admin/tracks/{id} updates releaseYear/yearVerified (and re-checks whether the owning deck now clears
 the activation threshold from chunk 1 step 1.3); POST /api/admin/decks/{id}/rebuild re-evaluates a deck's
 is_active flag.
+ITrackRepository.GetUnverifiedAsync(offset, limit) (step 2.5) throws on a negative offset or a limit below 1
+and sets no maximum: validate the query parameters and cap the page size in the endpoint.
 Implement Hitster.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
 ```
 

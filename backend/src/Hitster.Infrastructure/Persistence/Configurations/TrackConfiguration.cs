@@ -25,9 +25,6 @@ internal sealed class TrackConfiguration : IEntityTypeConfiguration<Track>
             "ck_tracks_match_confidence_range", "match_confidence >= 0 AND match_confidence <= 1")); // §4.1: 0–1
 
         builder.HasIndex(track => track.DeezerId);
-        builder.HasIndex(track => track.YearVerified)
-            .HasFilter("year_verified = false")
-            .HasDatabaseName("ix_tracks_unverified_year"); // the admin verification queue (spec.md §4.1)
 
         // spec.md §4.1 timestamps. Shadow properties keep persistence bookkeeping out of the Domain type. now() is
         // the fallback for rows inserted outside EF; HitsterDbContext stamps both from one clock when EF saves.
@@ -35,5 +32,11 @@ internal sealed class TrackConfiguration : IEntityTypeConfiguration<Track>
             .HasDefaultValueSql("now()")
             .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore); // an update, even of a detached track, never rewrites it
         builder.Property<DateTime>(HitsterDbContext.UpdatedAt).HasDefaultValueSql("now()");
+
+        // The admin verification queue (spec.md §4.1), keyed on TrackRepository.GetUnverifiedAsync's page order:
+        // year_verified is constant inside the filter, so it would make a useless key.
+        builder.HasIndex(HitsterDbContext.CreatedAt, nameof(Track.Id))
+            .HasFilter("year_verified = false")
+            .HasDatabaseName("ix_tracks_unverified_year");
     }
 }

@@ -123,7 +123,7 @@ namespace Hitster.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_tracks_spotify_id");
 
-                    b.HasIndex("YearVerified")
+                    b.HasIndex("CreatedAt", "Id")
                         .HasDatabaseName("ix_tracks_unverified_year")
                         .HasFilter("year_verified = false");
 
