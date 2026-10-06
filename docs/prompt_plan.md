@@ -66,7 +66,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 2.1 DbContext skeleton and connectivity proof · `ae505a6`
 - [x] 2.2 Catalogue tables (tracks, decks, deck_tracks) · `184d42a`
 - [x] 2.3 Account tables (users, user_stats, refresh_tokens) · `4f7b9ca`
-- [x] 2.4 Game audit tables (game_sessions, game_players, game_results) · `510ef8b`
+- [x] 2.4 Game audit tables (game_sessions, game_players, game_results) · `b0f960f`
 - [ ] **2.5 Repository interfaces and implementations ← next**
 
 **Chunk 3 — Seeder CLI**
@@ -630,7 +630,7 @@ Implement:
   - migration `AddAccounts`, applied and tested green
 ```
 
-**Step 2.4 · DONE** · commit `510ef8b`
+**Step 2.4 · DONE** · commit `b0f960f`
 
 ```text
 Step 2.4 — Game audit tables (game_sessions, game_players, game_results).
