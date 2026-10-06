@@ -67,7 +67,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 2.2 Catalogue tables (tracks, decks, deck_tracks) · `184d42a`
 - [x] 2.3 Account tables (users, user_stats, refresh_tokens) · `4f7b9ca`
 - [x] 2.4 Game audit tables (game_sessions, game_players, game_results) · `b0f960f`
-- [x] 2.5 Repository interfaces and implementations · commit pending
+- [x] 2.5 Repository interfaces and implementations · `d09b63f`
 
 **Chunk 3 — Seeder CLI**
 
@@ -652,7 +652,7 @@ constraint for exactly-one-of via .HasCheckConstraint() in the configuration. Mi
 applied and tested green.
 ```
 
-**Step 2.5 · DONE** · commit pending
+**Step 2.5 · DONE** · commit `d09b63f`
 
 ```text
 Step 2.5 — Repository interfaces and implementations.
