@@ -1,5 +1,6 @@
 using Hitster.Application.Auth;
 using Hitster.Infrastructure;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +13,12 @@ builder.Services.AddControllers();
 // Read eagerly, like the connection string: a missing or short key stops the host at startup.
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
     ?? throw new InvalidOperationException("The Jwt section is not configured.");
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<IdentityOptions>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+    options.Password.RequiredLength = 8;
+    options.Password.RequireNonAlphanumeric = false;
+});
 builder.Services.AddSingleton<IJwtTokenService>(sp => new JwtTokenService(jwtOptions, sp.GetRequiredService<TimeProvider>()));
 
 var app = builder.Build();

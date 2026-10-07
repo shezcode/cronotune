@@ -1,13 +1,31 @@
+using System.ComponentModel.DataAnnotations;
+using Hitster.Application.Abstractions;
 using Hitster.Application.Auth;
+using Hitster.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Hitster.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(IJwtTokenService tokens) : ControllerBase
+public sealed class AuthController(
+    IJwtTokenService tokens,
+    IRefreshTokenStore refreshTokens,
+    UserManager<ApplicationUser> users) : ControllerBase
 {
     public sealed record GuestResponse(string Token, Guid PlayerId, string DisplayName);
+
+    public sealed record RegisterRequest(
+        [Required, EmailAddress, StringLength(256)] string Email,
+        [Required, StringLength(128)] string Password,
+        [Required, StringLength(32, MinimumLength = 2)] string DisplayName);
+
+    public sealed record LoginRequest([Required] string Email, [Required] string Password);
+
+    public sealed record UserResponse(Guid Id, string Email, string DisplayName);
+
+    public sealed record LoginResponse(string AccessToken, string RefreshToken, UserResponse User);
 
     [HttpPost("guest")]
     public GuestResponse Guest()
@@ -15,5 +33,45 @@ public sealed class AuthController(IJwtTokenService tokens) : ControllerBase
         var playerId = Guid.NewGuid();
         var displayName = GuestNames.Generate();
         return new GuestResponse(tokens.IssueGuestToken(playerId, displayName), playerId, displayName);
+    }
+
+    [HttpPost("register")]
+    public async Task<IActionResult> Register(RegisterRequest request)
+    {
+        var user = new ApplicationUser { UserName = request.Email, Email = request.Email, DisplayName = request.DisplayName };
+        var result = await users.CreateAsync(user, request.Password);
+        if (result.Succeeded)
+        {
+            return StatusCode(StatusCodes.Status201Created);
+        }
+
+        // RequireUniqueEmail makes Identity reject a taken email (and, since it is also the user name, a taken
+        // user name) with these codes.
+        if (result.Errors.Any(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)))
+        {
+            return Conflict(new ProblemDetails { Title = "That email is already registered." });
+        }
+
+        foreach (var error in result.Errors)
+        {
+            ModelState.AddModelError(error.Code, error.Description);
+        }
+
+        return ValidationProblem(ModelState);
+    }
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
+    {
+        var user = await users.FindByEmailAsync(request.Email);
+        if (user is null || !await users.CheckPasswordAsync(user, request.Password))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(new LoginResponse(
+            tokens.IssueUserToken(user.Id, user.DisplayName),
+            await refreshTokens.IssueAsync(user.Id, cancellationToken),
+            new UserResponse(user.Id, user.Email!, user.DisplayName)));
     }
 }

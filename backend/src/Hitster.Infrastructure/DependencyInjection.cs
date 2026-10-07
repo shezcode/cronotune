@@ -5,6 +5,7 @@ using Hitster.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Hitster.Infrastructure;
 
@@ -20,6 +21,8 @@ public static class DependencyInjection
         services.AddScoped<ITrackRepository, TrackRepository>();
         services.AddScoped<IDeckRepository, DeckRepository>();
         services.AddScoped<IGameResultRepository, GameResultRepository>();
+        services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+        services.TryAddSingleton(TimeProvider.System);
 
         // Stores only: sign-in, tokens and password policy are the API's concern (spec.md §3.2, step 4.2).
         // UserManager needs logging; AddLogging is idempotent, so hosts that already registered it are unaffected.

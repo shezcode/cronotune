@@ -4,4 +4,7 @@ public interface IJwtTokenService
 {
     // A 12-hour token with sub = playerId and typ = "guest" (spec.md §3.1).
     string IssueGuestToken(Guid playerId, string displayName);
+
+    // A 15-minute access token with sub = userId and typ = "user" (spec.md §3.2).
+    string IssueUserToken(Guid userId, string displayName);
 }
