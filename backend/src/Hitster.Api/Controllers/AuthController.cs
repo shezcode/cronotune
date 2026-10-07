@@ -27,6 +27,10 @@ public sealed class AuthController(
 
     public sealed record LoginResponse(string AccessToken, string RefreshToken, UserResponse User);
 
+    public sealed record RefreshRequest([Required] string RefreshToken);
+
+    public sealed record TokenPairResponse(string AccessToken, string RefreshToken);
+
     [HttpPost("guest")]
     public GuestResponse Guest()
     {
@@ -73,5 +77,29 @@ public sealed class AuthController(
             tokens.IssueUserToken(user.Id, user.DisplayName),
             await refreshTokens.IssueAsync(user.Id, cancellationToken),
             new UserResponse(user.Id, user.Email!, user.DisplayName)));
+    }
+
+    // Rotation: the presented token is revoked, so replaying it fails.
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken cancellationToken)
+    {
+        var userId = await refreshTokens.ConsumeAsync(request.RefreshToken, cancellationToken);
+        var user = userId is null ? null : await users.FindByIdAsync(userId.Value.ToString());
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(new TokenPairResponse(
+            tokens.IssueUserToken(user.Id, user.DisplayName),
+            await refreshTokens.IssueAsync(user.Id, cancellationToken)));
+    }
+
+    // Idempotent: an unknown or already revoked token is not an error.
+    [HttpPost("logout")]
+    public async Task<NoContentResult> Logout(RefreshRequest request, CancellationToken cancellationToken)
+    {
+        await refreshTokens.ConsumeAsync(request.RefreshToken, cancellationToken);
+        return NoContent();
     }
 }

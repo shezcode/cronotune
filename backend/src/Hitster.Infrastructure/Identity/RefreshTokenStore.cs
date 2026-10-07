@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Hitster.Application.Abstractions;
 using Hitster.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hitster.Infrastructure.Identity;
 
@@ -21,6 +22,26 @@ internal sealed class RefreshTokenStore(HitsterDbContext context, TimeProvider t
         });
         await context.SaveChangesAsync(cancellationToken);
         return raw;
+    }
+
+    public async Task<Guid?> ConsumeAsync(string rawToken, CancellationToken cancellationToken = default)
+    {
+        var hash = Hash(rawToken);
+        var now = time.GetUtcNow().UtcDateTime;
+
+        // One conditional UPDATE: a second concurrent request matches no live row.
+        var revoked = await context.RefreshTokens
+            .Where(token => token.TokenHash == hash && token.RevokedAt == null && token.ExpiresAt > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(token => token.RevokedAt, now), cancellationToken);
+        if (revoked == 0)
+        {
+            return null;
+        }
+
+        return await context.RefreshTokens
+            .Where(token => token.TokenHash == hash)
+            .Select(token => (Guid?)token.UserId)
+            .SingleAsync(cancellationToken);
     }
 
     // Hex SHA-256. The tokens are 256 random bits, so a fast unsalted hash is enough to keep a leaked table useless.
