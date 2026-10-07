@@ -29,7 +29,7 @@ Ground rules for working alongside the backend agent:
 ## Checklist
 
 - [x] F0 SPA baseline
-- [ ] F1 Contract module
+- [x] F1 Contract module
 - [ ] 10.1 Auth service, token storage, HTTP interceptor
 - [ ] 10.2 SignalR service
 - [ ] 10.3 game.store
