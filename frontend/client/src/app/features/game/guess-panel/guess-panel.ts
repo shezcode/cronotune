@@ -19,7 +19,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
         autocomplete="off"
         [disabled]="!open()"
         [value]="title()"
-        (input)="title.set($any($event.target).value)"
+        (input)="title.set(valueOf($event))"
       />
       <label for="guess-artist">Artist</label>
       <input
@@ -28,7 +28,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
         autocomplete="off"
         [disabled]="!open()"
         [value]="artist()"
-        (input)="artist.set($any($event.target).value)"
+        (input)="artist.set(valueOf($event))"
       />
       <div class="actions">
         <button type="submit" data-testid="submit-guess" [disabled]="!open() || !hasText()">
@@ -42,6 +42,10 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
   `,
 })
 export class GuessPanel {
+  protected valueOf(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
   readonly phase = input.required<GamePhase>();
   readonly isMyTurn = input.required<boolean>();
   readonly tokens = input.required<number>();

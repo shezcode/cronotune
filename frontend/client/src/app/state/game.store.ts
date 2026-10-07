@@ -73,9 +73,7 @@ export class GameStore {
   /** It is my turn to act: I am the active player and have not yet locked a placement. */
   readonly isMyTurn = computed(
     () =>
-      this._phase() === 'awaitingPlacement' &&
-      this._round() !== null &&
-      this._round()?.activePlayerId === this.myPlayerId(),
+      this._phase() === 'awaitingPlacement' && this._round()?.activePlayerId === this.myPlayerId(),
   );
 
   // PROVISIONAL (Gate B): no event names the host; spec §7.6's rule is the connected player with the

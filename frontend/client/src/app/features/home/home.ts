@@ -20,7 +20,7 @@ const TARGET_CARDS = 10;
       <section aria-labelledby="create-heading">
         <h2 id="create-heading">Start a game</h2>
         <label for="deck">Deck</label>
-        <select id="deck" data-testid="deck" (change)="deckId.set($any($event.target).value)">
+        <select id="deck" data-testid="deck" (change)="deckId.set(valueOf($event))">
           @for (deck of decks(); track deck.id) {
             <option [value]="deck.id" [selected]="deck.id === deckId()">
               {{ deck.name }} ({{ deck.region }})
@@ -42,7 +42,7 @@ const TARGET_CARDS = 10;
             autocomplete="off"
             autocapitalize="characters"
             [value]="code()"
-            (input)="code.set($any($event.target).value)"
+            (input)="code.set(valueOf($event))"
           />
           <button matButton="outlined" type="submit" data-testid="join-room" [disabled]="busy()">
             Join room
@@ -57,6 +57,10 @@ const TARGET_CARDS = 10;
   `,
 })
 export class Home {
+  protected valueOf(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
   private readonly auth = inject(AuthService);
   private readonly rooms = inject(RoomsApi);
   private readonly store = inject(GameStore);

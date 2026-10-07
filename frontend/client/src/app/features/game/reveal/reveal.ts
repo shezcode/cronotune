@@ -11,7 +11,7 @@ import { PlayerDto, RoundResolvedEvent } from '../../../core/api/contract';
   styleUrl: './reveal.css',
   template: `
     @if (reveal(); as r) {
-      <section class="reveal" aria-live="polite">
+      <section class="reveal">
         <p class="year">{{ r.track.releaseYear }}</p>
         <p class="title">{{ r.track.title }}</p>
         <p class="artist">{{ r.track.artist }}</p>

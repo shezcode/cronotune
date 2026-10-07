@@ -20,7 +20,6 @@ import { REST } from '../../../core/api/contract';
   `,
   styles: `
     .muted {
-      opacity: 0.7;
       margin: 0;
     }
   `,
