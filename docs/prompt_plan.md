@@ -13,9 +13,9 @@
 
 ## Progress
 
-**23 of 60 steps done (38%).** Last updated 2026-10-07.
+**24 of 60 steps done (40%).** Last updated 2026-10-07.
 
-**Next up: Step 4.4 — JWT bearer middleware wiring.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 5.1 — Deck listing.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -32,7 +32,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
 | 3 | Seeder CLI | 5/5 | DONE |
-| 4 | Auth API | 3/4 | in progress |
+| 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
 | 7 | Round loop completion | 0/4 | not started |
@@ -82,11 +82,11 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 4.1 Guest token issuance · `5ecd442`
 - [x] 4.2 Registration and login · `05cd6ac`
 - [x] 4.3 Refresh token rotation · `718fcc6`
-- [ ] **4.4 JWT bearer middleware wiring ← next**
+- [x] 4.4 JWT bearer middleware wiring · commit pending
 
 **Chunk 5 — Decks & Rooms REST**
 
-- [ ] 5.1 Deck listing
+- [ ] **5.1 Deck listing ← next**
 - [ ] 5.2 Room creation
 - [ ] 5.3 Room join and lobby state
 
@@ -154,7 +154,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 67 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the auth endpoints through `WebApplicationFactory`) |
+| Database integration tests (`Hitster.Api.Tests`) | 73 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the auth endpoints through `WebApplicationFactory`) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -194,6 +194,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 4.1 | JWT issuing lives in `Hitster.Application/Auth`; `Jwt:Key`/`Jwt:Issuer` are read eagerly in `Program.cs` into a `JwtOptions` (key of 32+ bytes or the host won't start); `appsettings.Development.json` carries a dev-only key; the `typ` claim is a payload claim | No DB dependency; same fail-fast as the connection string; compose files already pass `Jwt__Key`/`Jwt__Issuer` |
 | 4.2 | Login also issues the first refresh token (`IRefreshTokenStore.IssueAsync`, hex SHA-256 stored); `UserManager.CheckPasswordAsync` rather than `SignInManager` (no cookies, no lockout); `RequireUniqueEmail` on, passwords 8+ characters with no symbol required; register returns 409 for a taken email and 400 for bad input | The login response needs a refresh token before 4.3 exists; this is a bearer-token API, so SignInManager adds nothing; a symbol rule is hostile in a party game |
 | 4.3 | `IRefreshTokenStore` gained one method, `ConsumeAsync` (atomic conditional UPDATE, returns the owner or null); refresh is Consume then Issue, logout is Consume alone and always 204; replaying a rotated token is a plain 401 with no token-family revocation | One method serves both endpoints and makes concurrent reuse safe (tested); family revocation is beyond the spec |
+| 4.4 | A fallback authorization policy (authenticated user) covers every endpoint, with `[AllowAnonymous]` on `AuthController` and the OpenAPI route, instead of per-controller `[Authorize]`; `MapInboundClaims = false` and zero clock skew; claims are read through `ClaimsPrincipalExtensions` (`PlayerId`, `DisplayName`, `IsGuest`); the template `/weatherforecast` was deleted | "All non-auth endpoints require a token" can't be forgotten on a new controller or the hub; the default claim mapping renames `sub`; the 5-minute default skew would outlast a 15-minute token by a third |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
@@ -928,7 +929,7 @@ rotates with Consume then Issue. Tests cover reuse, unknown, expired, logout, an
 token succeeding exactly once.)
 ```
 
-**Step 4.4 · NEXT UP** · start here
+**Step 4.4 · DONE** · commit pending
 
 ```text
 Step 4.4 — JWT bearer middleware wiring.
@@ -946,11 +947,16 @@ same key so tokens from `IJwtTokenService` are accepted.
 
 This closes chunk 4. Every endpoint from here on can assume a working [Authorize] and a way to read the
 caller's identity (guest GUID or user id) out of the JWT claims.
+(As built: no per-controller `[Authorize]` is needed — a fallback policy requires a token everywhere, and `[AllowAnonymous]`
+opts out (`AuthController`, OpenAPI). Read the caller with `User.PlayerId()`, `User.DisplayName()` and
+`User.IsGuest()` (`Hitster.Api/ClaimsPrincipalExtensions.cs`). `OnMessageReceived` reads `?access_token=` only under
+`/hubs`; tests add a `ProbeController` through `AddApplicationPart`, including one on `/hubs/test-probe`. Chunk 6 still
+needs to map the hub itself, and may rely on the fallback policy for it.)
 ```
 
 ### Chunk 5 — Decks & Rooms REST · not started (0/3)
 
-**Step 5.1 · to do**
+**Step 5.1 · NEXT UP** · start here
 
 ```text
 Step 5.1 — Deck listing.

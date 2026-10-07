@@ -1,6 +1,10 @@
+using System.Text;
 using Hitster.Application.Auth;
 using Hitster.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,42 +25,53 @@ builder.Services.Configure<IdentityOptions>(options =>
 });
 builder.Services.AddSingleton<IJwtTokenService>(sp => new JwtTokenService(jwtOptions, sp.GetRequiredService<TimeProvider>()));
 
+// One scheme validates guest and user tokens: they differ only in claims (spec.md §3).
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+{
+    options.MapInboundClaims = false; // keep "sub" and "typ" as issued instead of renaming them to long URI types
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = jwtOptions.Issuer,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
+        ValidateAudience = false,
+        ClockSkew = TimeSpan.Zero, // one server issues and checks the tokens; the default 5 minutes would outlast a user token's 15
+        NameClaimType = "name",
+    };
+
+    // The SignalR WebSocket transport can't set headers, so the hub receives the token as ?access_token= (spec.md §7).
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/hubs")
+                && context.Request.Query["access_token"] is { Count: > 0 } token)
+            {
+                context.Token = token;
+            }
+
+            return Task.CompletedTask;
+        },
+    };
+});
+
+// Every endpoint needs a token unless it opts out with [AllowAnonymous] (spec.md §6). This covers the hub too.
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
 
 // Lets WebApplicationFactory<Program> in the tests see the entry point.
 public partial class Program;
