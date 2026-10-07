@@ -33,7 +33,7 @@ Ground rules for working alongside the backend agent:
 - [x] 10.1 Auth service, token storage, HTTP interceptor
 - [x] 10.2 SignalR service
 - [x] 10.3 game.store
-- [ ] F2 Fake backend
+- [x] F2 Fake backend
 - [ ] 10.4 Home feature
 - [ ] 10.5 Lobby feature
 - [ ] 11.1 Timeline component

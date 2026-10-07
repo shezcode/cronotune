@@ -109,10 +109,16 @@ export interface SubmitGuessArgs {
   title: string;
   artist: string;
 }
-export interface SubmitPlacementArgs {
-  lowerBoundYear: number;
-  upperBoundYear: number;
+/**
+ * A claimed gap in the player's timeline. `null` is an open end (before the first / after the last
+ * card), mirroring `Timeline.PlacementIntervals()` on the backend.
+ */
+// PROVISIONAL (Gate B): the wire representation of an open end is assumed to be JSON null.
+export interface YearInterval {
+  lowerBoundYear: number | null;
+  upperBoundYear: number | null;
 }
+export type SubmitPlacementArgs = YearInterval;
 
 // ---------------------------------------------------------------- SignalR §7.2 (server -> client)
 
@@ -175,10 +181,8 @@ export interface TurnStartedEvent {
 export interface AudioReadyEvent {
   audioToken: string;
 }
-export interface PlacementLockedEvent {
+export interface PlacementLockedEvent extends YearInterval {
   playerId: PlayerId;
-  lowerBoundYear: number;
-  upperBoundYear: number;
 }
 
 /** The first and only event carrying a track's identity. */

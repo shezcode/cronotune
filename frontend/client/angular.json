@@ -60,6 +60,17 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "fake": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/dev-backend.ts",
+                  "with": "src/environments/dev-backend.fake.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -78,6 +89,9 @@
             },
             "development": {
               "buildTarget": "hitster-client:build:development"
+            },
+            "fake": {
+              "buildTarget": "hitster-client:build:fake"
             }
           },
           "defaultConfiguration": "development"
