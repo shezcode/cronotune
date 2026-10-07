@@ -31,7 +31,7 @@ Ground rules for working alongside the backend agent:
 - [x] F0 SPA baseline
 - [x] F1 Contract module
 - [x] 10.1 Auth service, token storage, HTTP interceptor
-- [ ] 10.2 SignalR service
+- [x] 10.2 SignalR service
 - [ ] 10.3 game.store
 - [ ] F2 Fake backend
 - [ ] 10.4 Home feature
