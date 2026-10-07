@@ -1,0 +1,200 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
+import { Lobby } from './lobby';
+import { GameStore } from '../../state/game.store';
+import { SignalrService } from '../../core/realtime/signalr.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
+import { HubEvent, HubEventMap, HubEventName, PlayerDto } from '../../core/api/contract';
+
+const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> = {}): PlayerDto => ({
+  playerId,
+  displayName: playerId.toUpperCase(),
+  turnOrder,
+  isConnected: true,
+  isReady: false,
+  ...extra,
+});
+
+async function setup(me = 'me') {
+  const subjects = new Map<HubEventName, Subject<unknown>>(
+    Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
+  );
+  const hub = {
+    on: (name: HubEventName) => subjects.get(name)!.asObservable(),
+    connect: vi.fn().mockResolvedValue(undefined),
+    joinRoom: vi.fn().mockResolvedValue(undefined),
+    leaveRoom: vi.fn().mockResolvedValue(undefined),
+    setReady: vi.fn().mockResolvedValue(undefined),
+    startGame: vi.fn().mockResolvedValue(undefined),
+  };
+  const audio = { unlocked: signal(false), unlock: vi.fn().mockResolvedValue(undefined) };
+  TestBed.configureTestingModule({
+    imports: [Lobby],
+    providers: [
+      provideRouter([]),
+      { provide: SignalrService, useValue: hub },
+      { provide: AuthService, useValue: { currentPlayerId: signal(me) } },
+      { provide: AudioUnlockService, useValue: audio },
+    ],
+  });
+  const store = TestBed.inject(GameStore);
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) =>
+    subjects.get(name)!.next(payload);
+
+  const fixture = TestBed.createComponent(Lobby);
+  fixture.componentRef.setInput('roomCode', 'ABC123');
+  await fixture.whenStable();
+  const el = fixture.nativeElement as HTMLElement;
+  const settle = () => fixture.whenStable();
+  const names = () => [...el.querySelectorAll('[data-testid="player"]')].map((li) => li.textContent);
+  return { fixture, el, hub, audio, store, navigate, emit, settle, names };
+}
+
+describe('Lobby', () => {
+  it('connects the hub and joins the room on init', async () => {
+    const { hub } = await setup();
+    expect(hub.connect).toHaveBeenCalled();
+    expect(hub.joinRoom).toHaveBeenCalledWith('ABC123');
+    expect(hub.connect.mock.invocationCallOrder[0]).toBeLessThan(hub.joinRoom.mock.invocationCallOrder[0]);
+  });
+
+  it('shows the room code', async () => {
+    const { el } = await setup();
+    expect(el.textContent).toContain('ABC123');
+  });
+
+  it('renders the players and updates live when PlayerJoined arrives', async () => {
+    const { store, emit, settle, names } = await setup();
+    store.applyLobby([player('me', 0)]);
+    await settle();
+    expect(names()).toHaveLength(1);
+
+    emit('PlayerJoined', { playerId: 'ann', displayName: 'Ann', turnOrder: 1 });
+    await settle();
+
+    expect(names()).toHaveLength(2);
+    expect(names()[1]).toContain('Ann');
+  });
+
+  it('the ready toggle calls SetReady over the hub and flips with the server state', async () => {
+    const { store, hub, emit, el, settle } = await setup();
+    store.applyLobby([player('me', 0), player('ann', 1)]);
+    await settle();
+    const toggle = () => el.querySelector<HTMLButtonElement>('[data-testid="ready"]')!;
+
+    toggle().click();
+    expect(hub.setReady).toHaveBeenLastCalledWith(true);
+
+    emit('PlayerReadyChanged', { playerId: 'me', ready: true });
+    await settle();
+    toggle().click();
+    expect(hub.setReady).toHaveBeenLastCalledWith(false);
+  });
+
+  describe('start game', () => {
+    const start = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[data-testid="start"]');
+
+    it('is hidden for a non-host', async () => {
+      const { store, el, settle } = await setup('ann');
+      store.applyLobby([player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })]);
+      await settle();
+      expect(start(el)).toBeNull();
+    });
+
+    it('is visible for the host but disabled until two players are ready', async () => {
+      const { store, el, settle, emit } = await setup();
+      store.applyLobby([player('me', 0), player('ann', 1)]);
+      await settle();
+      expect(start(el)!.disabled).toBe(true);
+
+      emit('PlayerReadyChanged', { playerId: 'me', ready: true });
+      await settle();
+      expect(start(el)!.disabled).toBe(true);
+
+      emit('PlayerReadyChanged', { playerId: 'ann', ready: true });
+      await settle();
+      expect(start(el)!.disabled).toBe(false);
+    });
+
+    it('calls StartGame on the hub', async () => {
+      const { store, el, hub, settle } = await setup();
+      store.applyLobby([player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })]);
+      await settle();
+
+      start(el)!.click();
+
+      expect(hub.startGame).toHaveBeenCalled();
+    });
+  });
+
+  it('navigates to /game/:roomCode when GameStarted arrives', async () => {
+    const { emit, navigate, settle } = await setup();
+    emit('GameStarted', {
+      players: [player('me', 0), player('ann', 1)],
+      turnOrder: ['me', 'ann'],
+      startingCards: [],
+    });
+    await settle();
+    expect(navigate).toHaveBeenCalledWith(['/game', 'ABC123']);
+  });
+
+  it('shows the "tap to start" sound gate until audio is unlocked, and unlocks on tap', async () => {
+    const { el, audio, settle } = await setup();
+    const gate = () => el.querySelector<HTMLButtonElement>('[data-testid="enable-sound"]');
+    expect(gate()).not.toBeNull();
+
+    gate()!.click();
+    expect(audio.unlock).toHaveBeenCalled();
+
+    audio.unlocked.set(true);
+    await settle();
+    expect(gate()).toBeNull();
+  });
+
+  it('readying up also counts as the audio gesture', async () => {
+    const { store, el, audio, settle } = await setup();
+    store.applyLobby([player('me', 0)]);
+    await settle();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="ready"]')!.click();
+
+    expect(audio.unlock).toHaveBeenCalled();
+  });
+
+  it('leaving tells the hub, clears the store and goes home', async () => {
+    const { el, hub, store, navigate, settle } = await setup();
+    store.applyLobby([player('me', 0)]);
+    await settle();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
+    await settle();
+
+    expect(hub.leaveRoom).toHaveBeenCalled();
+    expect(store.players()).toEqual([]);
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  it('shows an error when the hub cannot be reached', async () => {
+    TestBed.resetTestingModule();
+    const hub = { on: () => new Subject(), connect: vi.fn().mockRejectedValue(new Error('down')), joinRoom: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [Lobby],
+      providers: [
+        provideRouter([]),
+        { provide: SignalrService, useValue: hub },
+        { provide: AuthService, useValue: { currentPlayerId: signal('me') } },
+        { provide: AudioUnlockService, useValue: { unlocked: signal(false), unlock: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Lobby);
+    fixture.componentRef.setInput('roomCode', 'ABC123');
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('connect');
+    expect(hub.joinRoom).not.toHaveBeenCalled();
+  });
+});
