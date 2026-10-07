@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hitster.Tools;
 
-// The seeder's commands (spec.md §8.1). verify arrives in step 3.5.
+// The seeder's commands (spec.md §8.1).
 public static class SeederCommandLine
 {
     public static RootCommand Create(
@@ -16,5 +16,6 @@ public static class SeederCommandLine
             ScrapeCommand.Create(authorizer, reader),
             MatchCommand.Create(deezer),
             SeedCommand.Create(catalogue),
+            VerifyCommand.Create(catalogue),
         };
 }

@@ -13,9 +13,9 @@
 
 ## Progress
 
-**19 of 60 steps done (32%).** Last updated 2026-10-07.
+**20 of 60 steps done (33%).** Last updated 2026-10-07.
 
-**Next up: Step 3.5 — `verify` command.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 4.1 — Guest token issuance.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -31,7 +31,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
-| 3 | Seeder CLI | 4/5 | IN PROGRESS |
+| 3 | Seeder CLI | 5/5 | DONE |
 | 4 | Auth API | 0/4 | not started |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
@@ -75,11 +75,11 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
 - [x] 3.3 Year-correction policy · `7849054`
 - [x] 3.4 `seed` command · `8637f6a`
-- [ ] **3.5 `verify` command ← next**
+- [x] 3.5 `verify` command · commit pending
 
 **Chunk 4 — Auth API**
 
-- [ ] 4.1 Guest token issuance
+- [ ] **4.1 Guest token issuance ← next**
 - [ ] 4.2 Registration and login
 - [ ] 4.3 Refresh token rotation
 - [ ] 4.4 JWT bearer middleware wiring
@@ -154,7 +154,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 47 passing, against real Postgres (includes the seeder's `seed` command) |
+| Database integration tests (`Hitster.Api.Tests`) | 50 passing, against real Postgres (includes the seeder's `seed` and `verify` commands) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -697,7 +697,7 @@ SaveResultsAsync takes FinalStanding(PlayerId = the seat's game_players.id, Fina
 rejects empty or duplicate standings, a session that already has results, and seats from another session.)
 ```
 
-### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · IN PROGRESS (4/5)
+### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · DONE (5/5)
 
 **Step 3.1 · DONE** · commit `75df839` · not yet run against real Spotify (needs your app's client id; see ADR-0004)
 
@@ -830,7 +830,7 @@ Hitster.Tools. An end-to-end match → seed of 4 real tracks into the dev databa
 all 4; those rows were then deleted.)
 ```
 
-**Step 3.5 · NEXT UP** · start here
+**Step 3.5 · DONE** · commit pending
 
 ```text
 Step 3.5 — `verify` command.
@@ -849,11 +849,17 @@ This closes chunk 3. Run the seeder end-to-end once against a small real or fixt
 the whole pipeline (scrape → match → seed → verify) works against the dev container's Postgres before
 moving on — this is also the moment to start the real "measure the manual-correction rate" open item from
 spec.md §14.
+(As built: `verify --deck <id>` prints the deck's track and playable counts, the verified share of playable
+tracks against the 95% threshold, the stored is_active, then the playable tracks with unverified years
+(with year_source) and the tracks missing a Deezer id. New: ITrackRepository.GetByDeckAsync. The
+end-to-end run covered match → seed → verify on a 3-track fixture against the dev database (rows deleted
+afterwards); scrape, and so the real manual-correction rate, wait on the first real scrape in "Open
+questions".)
 ```
 
 ### Chunk 4 — Auth API (`backend/src/Hitster.Api`) · not started (0/4)
 
-**Step 4.1 · to do**
+**Step 4.1 · NEXT UP** · start here
 
 ```text
 Step 4.1 — Guest token issuance.

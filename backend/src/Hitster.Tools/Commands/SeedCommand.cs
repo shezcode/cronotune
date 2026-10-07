@@ -36,7 +36,7 @@ public static class SeedCommand
                     ?? throw new SeederException($"--playlist is not a Spotify playlist link or id: {parseResult.GetRequiredValue(playlist)}");
                 var rows = await MatchedTracksCsv.ReadAsync(parseResult.GetRequiredValue(matchedFile).FullName, cancellationToken);
 
-                await using var services = BuildCatalogue(catalogue);
+                await using var services = Catalogue.Build(catalogue);
                 await using var scope = services.CreateAsyncScope();
                 var tracks = scope.ServiceProvider.GetRequiredService<ITrackRepository>();
                 var decks = scope.ServiceProvider.GetRequiredService<IDeckRepository>();
@@ -100,18 +100,6 @@ public static class SeedCommand
             }
         });
         return command;
-    }
-
-    private static ServiceProvider BuildCatalogue(Func<ServiceProvider> catalogue)
-    {
-        try
-        {
-            return catalogue();
-        }
-        catch (InvalidOperationException failure)
-        {
-            throw new SeederException($"{failure.Message} Set ConnectionStrings__Default to the database to seed.");
-        }
     }
 
     // Dates are "1975", "1975-10" or "1975-10-31"; anything else, or an empty cell, is no vote.
