@@ -419,11 +419,13 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
 ### 8.1 Commands
 
 ```
-dotnet run -- scrape <playlist-id> --out tracks.csv
-    Pull Spotify playlist metadata (id, title, artist, release_date, duration_ms).
-    Paginates at 100/page. Client-credentials flow, secrets via dotnet user-secrets.
+dotnet run -- scrape playlists.txt
+    Pull Spotify playlist metadata (id, title, artist, release_date, duration_ms) for each
+    playlist link in the file, into <playlist-id>.csv next to it. Paginates at 50/page.
+    Signs in once as the developer (Authorization Code + PKCE, loopback redirect); each
+    playlist must be owned by that account (ADR-0004). Client id via dotnet user-secrets.
 
-dotnet run -- match tracks.csv --out matched.csv
+dotnet run -- match <playlist-id>.csv --out matched.csv
     For each track, find the Deezer track ID. Writes match_confidence and flags
     ambiguous rows for review.
 
@@ -638,7 +640,7 @@ Also raise the proxy read timeout; the default will kill idle hub connections be
 | Setting | Where |
 |---|---|
 | `ConnectionStrings__Default` | compose env / `.env`, not committed |
-| `Spotify__ClientId` / `Secret` | seeder only, user-secrets locally, env on server |
+| `Spotify__ClientId` | seeder only, user-secrets locally; PKCE needs no secret (ADR-0004) |
 | `Jwt__Key`, `Jwt__Issuer` | env |
 | `Cors__AllowedOrigins` | env, exact origin — never `*` in production, it breaks credentialed SignalR |
 

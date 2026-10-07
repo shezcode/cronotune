@@ -13,9 +13,9 @@
 
 ## Progress
 
-**15 of 60 steps done (25%).** Last updated 2026-10-06.
+**16 of 60 steps done (27%).** Last updated 2026-10-07.
 
-**Next up: Step 3.1 — CLI scaffolding and `scrape`.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 3.2 — `match` command and Deezer fuzzy matching.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -31,7 +31,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
-| 3 | Seeder CLI | 0/5 | not started |
+| 3 | Seeder CLI | 1/5 | IN PROGRESS |
 | 4 | Auth API | 0/4 | not started |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
@@ -71,8 +71,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 3 — Seeder CLI**
 
-- [ ] **3.1 CLI scaffolding and `scrape` ← next**
-- [ ] 3.2 `match` command and Deezer fuzzy matching
+- [x] 3.1 CLI scaffolding and `scrape` · commit pending
+- [ ] **3.2 `match` command and Deezer fuzzy matching ← next**
 - [ ] 3.3 Year-correction policy
 - [ ] 3.4 `seed` command
 - [ ] 3.5 `verify` command
@@ -153,6 +153,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 135 passing |
+| Seeder tests (`Hitster.Tools.Tests`) | 7 passing, HTTP and browser stubbed |
 | Database integration tests (`Hitster.Api.Tests`) | 38 passing, against real Postgres |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit` and `KeyUnverifiedQueueOnPageOrder` applied |
@@ -186,6 +187,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 2.2 | Enums stored as text; `match_confidence` 0–1 check; timestamps are shadow properties stamped in `SaveChanges`; EF Core pinned to 10.0.12 | New enum members can't renumber rows; bulk or raw-SQL updates must set `updated_at` themselves |
 | 2.3 | Identity tables renamed (`users`, `roles`, …); account entities live in Infrastructure | Spec §4.2 names the table `users`; Domain stays framework-free |
 | 2.4 | Persisted seat is `GamePlayerRecord`, session is `GameSessionRecord` (Infrastructure, `Persistence/Audit`); `target_cards` has a `> 0` check and its EF sentinel is moved off 0; `created_at`/`joined_at` default to `now()`; added unique `(session_id, turn_order)` and `(session_id, player_id)` | `GameSession` is the planned live-truth type name (§7.4); an explicit `TargetCards = 0` would otherwise be silently stored as 10; one result per player is "written once". Deleting a session cascades to its seats and results |
+| 3.1 | `scrape` signs in as the developer (PKCE, loopback redirect) and reads a file of playlist links, writing `<playlist-id>.csv` each; 50 per page; spec §8.1 and §11.3 updated, ADR-0004 added | Spotify's February 2026 changes: playlist tracks only for the owner or a collaborator, `/items` replaces `/tracks`, 50-item pages. Client credentials can't read any playlist |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
@@ -198,13 +200,17 @@ each is your call:
 - [ ] **`targetCards` range** (step 5.2): suggested 2–20, default 10.
 - [ ] **Token at the cap** (step 7.1): recommended that `RoundResolved.tokenAwarded` is `false` when the
   player already holds 3 tokens.
+- [ ] **First real scrape** (step 3.1): create the Spotify app (redirect URI `http://127.0.0.1:8888/callback`),
+  set `Spotify:ClientId` with user-secrets, paste your playlist links into
+  `backend/src/Hitster.Tools/catalogue/playlists.txt`, and run `scrape`. Also decide whether the scraped CSVs
+  are committed.
 - [ ] Still open from spec §14: check the printed rulebook against §2, check the San Valero TFG rubric,
   and measure the manual year-correction rate once the first deck is seeded.
 
 ### Prompts amended with notes for later steps
 
 These later prompts gained bullets during implementation, so read them as written:
-3.1, 3.4, 4.1, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
+3.1, 3.2, 3.4, 4.1, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
 
 ---
 
@@ -688,9 +694,9 @@ SaveResultsAsync takes FinalStanding(PlayerId = the seat's game_players.id, Fina
 rejects empty or duplicate standings, a session that already has results, and seats from another session.)
 ```
 
-### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · not started (0/5)
+### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · IN PROGRESS (1/5)
 
-**Step 3.1 · NEXT UP** · start here
+**Step 3.1 · DONE** · commit pending · not yet run against real Spotify (needs your app's client id; see ADR-0004)
 
 ```text
 Step 3.1 — CLI scaffolding and `scrape`.
@@ -707,9 +713,17 @@ currently a bare stub, replace it). Write a test project if one doesn't exist ye
     cursor across two mocked pages)
 Implement the scrape command, reading Spotify credentials via dotnet user-secrets (spec §8.1). Confirm
 the test is green. Nothing downstream consumes tracks.csv yet — that's step 3.2.
+(As built: client credentials can no longer read playlist tracks — Spotify's February 2026 changes — so
+scrape signs in as the developer with Authorization Code + PKCE on http://127.0.0.1:8888/callback; see
+docs/adr/0004-seeder-reads-spotify-as-the-signed-in-user.md. The command is `scrape <playlists-file>`: one
+playlist link per line (src/Hitster.Tools/catalogue/playlists.txt), one sign-in per run, one
+<playlist-id>.csv per playlist next to the file. Pages are 50 (the new maximum) from
+GET /playlists/{id}/items, reading each entry's `item`; local files, episodes and unavailable entries are
+skipped and counted. Only Spotify:ClientId is configured — PKCE has no secret, and no refresh token is
+stored. Tests in Hitster.Tools.Tests stub HTTP and the browser (FakeAuthorizationCodeReceiver).)
 ```
 
-**Step 3.2 · to do**
+**Step 3.2 · NEXT UP** · start here
 
 ```text
 Step 3.2 — `match` command and Deezer fuzzy matching.
@@ -723,6 +737,10 @@ Write tests FIRST in Hitster.Tools.Tests:
     good one and flags the ambiguous row (when run against a track with no strong candidate) with a
     match_confidence rather than silently accepting a weak match
   - a mocked 429 response triggers a retry with backoff rather than failing the whole run
+The input is a CSV written by step 3.1's scrape (<playlist-id>.csv, columns id,title,artist,release_date,
+duration_ms); read it with the same CsvHelper column names (ScrapeCommand's ScrapedTrackMap). release_date
+can be "1975", "1975-10" or "1975-10-31" (Spotify's album precision), so take the year from the first four
+characters.
 Implement DeezerMatchScorer (reusing TextNormaliser from 3.1) and the match command, writing
 matched.csv with match_confidence per spec's format. Confirm green tests.
 ```

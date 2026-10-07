@@ -1,0 +1,5 @@
+# Spotify playlists to scrape, one link per line (Share > Copy link to playlist). Blank lines and # comments
+# are ignored. Each must be a playlist your account owns or collaborates on (docs/adr/0004).
+# From backend/:  dotnet run --project src/Hitster.Tools -- scrape src/Hitster.Tools/catalogue/playlists.txt
+# writes <playlist-id>.csv next to this file.
+
