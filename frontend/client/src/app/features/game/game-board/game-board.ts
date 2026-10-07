@@ -1,0 +1,126 @@
+import { Component, computed, effect, inject, input } from '@angular/core';
+import { Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { SignalrService } from '../../../core/realtime/signalr.service';
+import { SubmitGuessArgs, YearInterval } from '../../../core/api/contract';
+import { GameStore } from '../../../state/game.store';
+import { Countdown } from '../../../shared/countdown/countdown';
+import { AudioPlayer } from '../audio-player/audio-player';
+import { GuessPanel } from '../guess-panel/guess-panel';
+import { Reveal } from '../reveal/reveal';
+import { Timeline } from '../timeline/timeline';
+
+/** How long the last reveal stays up before the results view takes over. */
+const RESULTS_DELAY_MS = 3000;
+const ERROR_MS = 5000;
+
+/**
+ * Orchestrator: routes the store's round state to the child components and their outputs to hub
+ * calls (spec §7.3). Holds no game state of its own.
+ */
+@Component({
+  selector: 'app-game-board',
+  imports: [AudioPlayer, Countdown, GuessPanel, Reveal, Timeline],
+  styleUrl: './game-board.css',
+  template: `
+    <main class="board">
+      <header>
+        <h1>Round {{ store.roundState()?.roundNumber ?? '–' }}</h1>
+        @if (activeName(); as name) {
+          <p>{{ store.isMyTurn() ? 'Your turn' : name + "'s turn" }}</p>
+        }
+        @if (store.phase() === 'awaitingPlacement') {
+          <span data-testid="countdown"><app-countdown [deadlineUtc]="store.roundState()?.deadlineUtc ?? null" /></span>
+        }
+      </header>
+
+      @if (store.audioToken(); as token) {
+        @if (playing()) {
+          <app-audio-player [token]="token" />
+        }
+      }
+
+      @if (store.phase() === 'revealed') {
+        <app-reveal [reveal]="store.lastReveal()" [players]="store.players()" />
+      }
+
+      <app-guess-panel
+        [phase]="store.phase()"
+        [isMyTurn]="store.isMyTurn()"
+        [tokens]="store.myTokens()"
+        [skippedThisTurn]="store.skippedThisTurn()"
+        (guess)="guess($event)"
+        (skip)="skip()"
+      />
+
+      <app-timeline [cards]="store.myTimeline()" [disabled]="!store.isMyTurn()" (placed)="place($event)" />
+
+      <ul class="scoreboard" data-testid="scoreboard" aria-label="Players">
+        @for (p of store.players(); track p.playerId) {
+          <li [class.offline]="!p.isConnected">
+            {{ p.displayName }} — {{ store.timelineOf(p.playerId).length }} cards,
+            {{ store.tokensOf(p.playerId) }} 🪙
+          </li>
+        }
+      </ul>
+    </main>
+  `,
+})
+export class GameBoard {
+  readonly roomCode = input.required<string>();
+
+  protected readonly store = inject(GameStore);
+  private readonly hub = inject(SignalrService);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
+
+  protected readonly playing = computed(
+    () => this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked',
+  );
+  protected readonly activeName = computed(() => {
+    const id = this.store.roundState()?.activePlayerId;
+    return this.store.players().find((p) => p.playerId === id)?.displayName ?? null;
+  });
+
+  constructor() {
+    // A refreshed tab has an empty store: JoinRoom is idempotent and answers with a GameState snapshot.
+    void this.rejoin();
+
+    effect(() => {
+      const error = this.store.lastError();
+      if (!error) return;
+      this.snackBar.open(error.message, 'Dismiss', { duration: ERROR_MS });
+      this.store.clearError();
+    });
+
+    effect((onCleanup) => {
+      if (this.store.phase() !== 'ended') return;
+      const timer = setTimeout(
+        () => void this.router.navigate(['/results', this.roomCode()]),
+        RESULTS_DELAY_MS,
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  protected place(zone: YearInterval): void {
+    void this.hub.submitPlacement(zone);
+  }
+
+  protected guess(guess: SubmitGuessArgs): void {
+    void this.hub.submitGuess(guess);
+  }
+
+  protected skip(): void {
+    void this.hub.useSkipToken();
+  }
+
+  private async rejoin(): Promise<void> {
+    try {
+      await this.hub.connect();
+      await this.hub.joinRoom(this.roomCode());
+    } catch {
+      this.snackBar.open('Could not connect to the game server.', 'Dismiss', { duration: ERROR_MS });
+    }
+  }
+}

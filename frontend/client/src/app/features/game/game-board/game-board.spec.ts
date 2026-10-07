@@ -1,0 +1,203 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Subject } from 'rxjs';
+import { GameBoard } from './game-board';
+import { GameStore } from '../../../state/game.store';
+import { SignalrService } from '../../../core/realtime/signalr.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { HubEvent, HubEventMap, HubEventName, RoundResolvedEvent } from '../../../core/api/contract';
+
+const player = (playerId: string, turnOrder: number) => ({
+  playerId,
+  displayName: playerId.toUpperCase(),
+  turnOrder,
+  isConnected: true,
+  isReady: true,
+});
+
+const resolved: RoundResolvedEvent = {
+  roundId: 'r1',
+  track: { title: 'Billie Jean', artist: 'Michael Jackson', releaseYear: 1983 },
+  outcome: 'Correct',
+  awardedToPlayerId: 'me',
+  tokenAwarded: false,
+};
+
+async function setup() {
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  const subjects = new Map<HubEventName, Subject<unknown>>(
+    Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
+  );
+  const hub = {
+    on: (name: HubEventName) => subjects.get(name)!.asObservable(),
+    connect: vi.fn().mockResolvedValue(undefined),
+    joinRoom: vi.fn().mockResolvedValue(undefined),
+    submitPlacement: vi.fn().mockResolvedValue(undefined),
+    submitGuess: vi.fn().mockResolvedValue(undefined),
+    useSkipToken: vi.fn().mockResolvedValue(undefined),
+  };
+  const snackBar = { open: vi.fn() };
+  TestBed.configureTestingModule({
+    imports: [GameBoard],
+    providers: [
+      provideRouter([]),
+      { provide: SignalrService, useValue: hub },
+      { provide: AuthService, useValue: { currentPlayerId: signal('me') } },
+      { provide: MatSnackBar, useValue: snackBar },
+    ],
+  });
+  const store = TestBed.inject(GameStore);
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
+
+  const fixture = TestBed.createComponent(GameBoard);
+  fixture.componentRef.setInput('roomCode', 'ABC123');
+  await fixture.whenStable();
+  const el = fixture.nativeElement as HTMLElement;
+  const settle = () => fixture.whenStable();
+  const q = <T extends HTMLElement>(id: string) => el.querySelector<T>(`[data-testid="${id}"]`);
+  const zones = () => [...el.querySelectorAll<HTMLButtonElement>('[data-testid="zone"]')];
+  const startGame = async () => {
+    emit('GameStarted', {
+      players: [player('me', 0), player('bot', 1)],
+      turnOrder: ['me', 'bot'],
+      startingCards: [
+        { playerId: 'me', card: { title: 'Mine', artist: 'A', releaseYear: 1990 } },
+        { playerId: 'bot', card: { title: 'Theirs', artist: 'B', releaseYear: 2000 } },
+      ],
+    });
+    await settle();
+  };
+  const turn = async (active: string, roundNumber = 1) => {
+    emit('TurnStarted', {
+      roundId: `r${roundNumber}`,
+      activePlayerId: active,
+      roundNumber,
+      deadlineUtc: '2099-01-01T00:00:45Z',
+    });
+    await settle();
+  };
+  return { fixture, el, hub, store, snackBar, navigate, emit, settle, q, zones, startGame, turn };
+}
+
+describe('GameBoard', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('rebuilds from the server on init: connects and joins the room', async () => {
+    const { hub } = await setup();
+    expect(hub.connect).toHaveBeenCalled();
+    expect(hub.joinRoom).toHaveBeenCalledWith('ABC123');
+  });
+
+  it('drives a whole round: turn, audio, placement, lock, reveal, next turn', async () => {
+    const { hub, emit, settle, q, zones, startGame, turn, el } = await setup();
+    await startGame();
+
+    // TurnStarted: guess panel and timeline become interactive.
+    await turn('me');
+    expect(q<HTMLInputElement>('title')!.disabled).toBe(false);
+    expect(zones().every((z) => !z.disabled)).toBe(true);
+    expect(el.querySelector('app-audio-player')).toBeNull();
+
+    // AudioReady: the player receives the token.
+    emit('AudioReady', { audioToken: 'tok-1' });
+    await settle();
+    expect(el.querySelector('audio')!.getAttribute('src')).toContain('/api/audio/tok-1');
+
+    // Placement output calls SubmitPlacement.
+    zones()[1].click();
+    await settle();
+    q('confirm')!.click();
+    expect(hub.submitPlacement).toHaveBeenCalledWith({ lowerBoundYear: 1990, upperBoundYear: null });
+
+    // PlacementLocked, then RoundResolved: reveal shown, timeline disabled.
+    emit('PlacementLocked', { playerId: 'me', lowerBoundYear: 1990, upperBoundYear: null });
+    await settle();
+    expect(zones().every((z) => z.disabled)).toBe(true);
+    expect(q('outcome')).toBeNull();
+
+    emit('RoundResolved', resolved);
+    await settle();
+    expect(q('outcome')!.textContent).toContain('Correct');
+    expect(el.textContent).toContain('Billie Jean');
+    expect(zones().every((z) => z.disabled)).toBe(true);
+
+    // Next turn belongs to the bot: reveal gone, still not my turn.
+    await turn('bot', 2);
+    expect(q('outcome')).toBeNull();
+    expect(zones().every((z) => z.disabled)).toBe(true);
+
+    // My turn again: interactive again.
+    await turn('me', 3);
+    expect(zones().every((z) => !z.disabled)).toBe(true);
+  });
+
+  it('shows nothing about the track before RoundResolved', async () => {
+    const { emit, settle, startGame, turn, el } = await setup();
+    await startGame();
+    await turn('me');
+    emit('AudioReady', { audioToken: 'tok-1' });
+    emit('PlacementLocked', { playerId: 'me', lowerBoundYear: 1990, upperBoundYear: null });
+    await settle();
+
+    expect(el.querySelector('[data-testid="outcome"]')).toBeNull();
+    expect(el.textContent).not.toContain('Billie Jean');
+  });
+
+  it('forwards a guess and a skip to the hub', async () => {
+    const { hub, emit, settle, q, startGame, turn } = await setup();
+    await startGame();
+    await turn('me');
+    emit('TokensChanged', { playerId: 'me', tokens: 1 });
+    await settle();
+
+    const title = q<HTMLInputElement>('title')!;
+    title.value = 'Song';
+    title.dispatchEvent(new Event('input'));
+    await settle();
+    q('submit-guess')!.click();
+    q('skip')!.click();
+
+    expect(hub.submitGuess).toHaveBeenCalledWith({ title: 'Song', artist: '' });
+    expect(hub.useSkipToken).toHaveBeenCalled();
+  });
+
+  it('shows a countdown on the deadline during placement', async () => {
+    const { q, startGame, turn } = await setup();
+    await startGame();
+    await turn('me');
+    expect(q('countdown')).not.toBeNull();
+  });
+
+  it("shows other players' card counts and tokens", async () => {
+    const { el, startGame } = await setup();
+    await startGame();
+    expect(el.querySelector('[data-testid="scoreboard"]')?.textContent).toContain('BOT');
+  });
+
+  it('shows GameError messages in a snackbar and clears them', async () => {
+    const { snackBar, store, emit, settle } = await setup();
+    emit('GameError', { code: 'x', message: 'Not your turn' });
+    await settle();
+
+    expect(snackBar.open).toHaveBeenCalledWith('Not your turn', 'Dismiss', expect.anything());
+    expect(store.lastError()).toBeNull();
+  });
+
+  it('navigates to the results after GameEnded, once the last reveal had its moment', async () => {
+    const { emit, navigate, fixture } = await setup();
+    vi.useFakeTimers();
+    emit('GameEnded', { winnerId: 'me', finalStandings: [] });
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(navigate).toHaveBeenCalledWith(['/results', 'ABC123']);
+  });
+});

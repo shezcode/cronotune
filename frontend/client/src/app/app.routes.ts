@@ -12,5 +12,15 @@ export const routes: Routes = [
     canActivate: [hasSession],
     loadComponent: () => import('./features/lobby/lobby').then((m) => m.Lobby),
   },
+  {
+    path: 'game/:roomCode',
+    canActivate: [hasSession],
+    loadComponent: () => import('./features/game/game-board/game-board').then((m) => m.GameBoard),
+  },
+  {
+    path: 'results/:roomCode',
+    canActivate: [hasSession],
+    loadComponent: () => import('./features/game/results/results').then((m) => m.Results),
+  },
   { path: '**', redirectTo: '' },
 ];
