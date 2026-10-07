@@ -13,9 +13,9 @@
 
 ## Progress
 
-**24 of 60 steps done (40%).** Last updated 2026-10-07.
+**25 of 60 steps done (42%).** Last updated 2026-10-07.
 
-**Next up: Step 5.1 — Deck listing.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 5.2 — Room creation.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -33,7 +33,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 2 | Persistence | 5/5 | DONE |
 | 3 | Seeder CLI | 5/5 | DONE |
 | 4 | Auth API | 4/4 | DONE |
-| 5 | Decks & Rooms REST | 0/3 | not started |
+| 5 | Decks & Rooms REST | 1/3 | in progress |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
 | 7 | Round loop completion | 0/4 | not started |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
@@ -86,8 +86,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 5 — Decks & Rooms REST**
 
-- [ ] **5.1 Deck listing ← next**
-- [ ] 5.2 Room creation
+- [x] 5.1 Deck listing · commit pending
+- [ ] **5.2 Room creation ← next**
 - [ ] 5.3 Room join and lobby state
 
 **Chunk 6 — SignalR hub skeleton + live-truth registry**
@@ -154,7 +154,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 73 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the auth endpoints through `WebApplicationFactory`) |
+| Database integration tests (`Hitster.Api.Tests`) | 79 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the auth endpoints through `WebApplicationFactory`) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -195,6 +195,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 4.2 | Login also issues the first refresh token (`IRefreshTokenStore.IssueAsync`, hex SHA-256 stored); `UserManager.CheckPasswordAsync` rather than `SignInManager` (no cookies, no lockout); `RequireUniqueEmail` on, passwords 8+ characters with no symbol required; register returns 409 for a taken email and 400 for bad input | The login response needs a refresh token before 4.3 exists; this is a bearer-token API, so SignInManager adds nothing; a symbol rule is hostile in a party game |
 | 4.3 | `IRefreshTokenStore` gained one method, `ConsumeAsync` (atomic conditional UPDATE, returns the owner or null); refresh is Consume then Issue, logout is Consume alone and always 204; replaying a rotated token is a plain 401 with no token-family revocation | One method serves both endpoints and makes concurrent reuse safe (tested); family revocation is beyond the spec |
 | 4.4 | A fallback authorization policy (authenticated user) covers every endpoint, with `[AllowAnonymous]` on `AuthController` and the OpenAPI route, instead of per-controller `[Authorize]`; `MapInboundClaims = false` and zero clock skew; claims are read through `ClaimsPrincipalExtensions` (`PlayerId`, `DisplayName`, `IsGuest`); the template `/weatherforecast` was deleted | "All non-auth endpoints require a token" can't be forgotten on a new controller or the hub; the default claim mapping renames `sub`; the 5-minute default skew would outlast a 15-minute token by a third |
+| 5.1 | `IDeckRepository.CountPlayableTracksAsync(deckIds)` returns a dictionary with every requested deck (0 for an empty one); `GET /api/decks/{id}` answers 404 for an inactive deck as well as an unknown one; `region` is serialized as its name ("ES") | One grouped query instead of one per deck; an inactive deck is never offered, so a client can't start a game with it; strings read better than enum numbers on the wire |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
@@ -956,7 +957,7 @@ needs to map the hub itself, and may rely on the fallback policy for it.)
 
 ### Chunk 5 — Decks & Rooms REST · not started (0/3)
 
-**Step 5.1 · NEXT UP** · start here
+**Step 5.1 · DONE** · commit pending
 
 ```text
 Step 5.1 — Deck listing.
@@ -968,9 +969,12 @@ IDeckRepository (step 2.5) returns Deck entities with no count: add one for trac
 playable tracks (deezer_id not null, as in step 3.4's threshold) so the number matches what a game can draw.
 Implement Hitster.Api/Controllers/DecksController.cs using IDeckRepository (chunk 2 step 2.5). Confirm
 green tests.
+(As built: `IDeckRepository.CountPlayableTracksAsync(deckIds)` counts tracks with a Deezer id in one grouped query.
+`GET /api/decks/{id}` returns 404 for an inactive deck too, and `region` is the enum name, e.g. "ES". Responses are
+`{ id, name, region, trackCount }` only; a test asserts the exact property set. Tests: `Decks/DecksApiTests.cs`.)
 ```
 
-**Step 5.2 · to do**
+**Step 5.2 · NEXT UP** · start here
 
 ```text
 Step 5.2 — Room creation.
