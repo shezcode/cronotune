@@ -74,7 +74,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 3.1 CLI scaffolding and `scrape` · `75df839`
 - [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
 - [x] 3.3 Year-correction policy · `7849054`
-- [x] 3.4 `seed` command · commit pending
+- [x] 3.4 `seed` command · `8637f6a`
 - [ ] **3.5 `verify` command ← next**
 
 **Chunk 4 — Auth API**
@@ -785,7 +785,7 @@ home: pure logic over Domain's YearSource. Agreement within 1 year → Deezer, v
 Spotify, verified; Deezer earlier → Deezer, unverified; one source only → that one, unverified; Manual wins.)
 ```
 
-**Step 3.4 · DONE** · commit pending
+**Step 3.4 · DONE** · commit `8637f6a`
 
 ```text
 Step 3.4 — `seed` command.
