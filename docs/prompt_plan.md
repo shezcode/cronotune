@@ -13,9 +13,9 @@
 
 ## Progress
 
-**22 of 60 steps done (37%).** Last updated 2026-10-07.
+**23 of 60 steps done (38%).** Last updated 2026-10-07.
 
-**Next up: Step 4.3 — Refresh token rotation.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 4.4 — JWT bearer middleware wiring.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -32,7 +32,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
 | 3 | Seeder CLI | 5/5 | DONE |
-| 4 | Auth API | 2/4 | in progress |
+| 4 | Auth API | 3/4 | in progress |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
 | 7 | Round loop completion | 0/4 | not started |
@@ -81,8 +81,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 - [x] 4.1 Guest token issuance · `5ecd442`
 - [x] 4.2 Registration and login · `05cd6ac`
-- [ ] **4.3 Refresh token rotation ← next**
-- [ ] 4.4 JWT bearer middleware wiring
+- [x] 4.3 Refresh token rotation · commit pending
+- [ ] **4.4 JWT bearer middleware wiring ← next**
 
 **Chunk 5 — Decks & Rooms REST**
 
@@ -154,7 +154,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 62 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the auth endpoints through `WebApplicationFactory`) |
+| Database integration tests (`Hitster.Api.Tests`) | 67 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the auth endpoints through `WebApplicationFactory`) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -193,6 +193,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 3.2 | Plain `"<artist> <title>"` Deezer search; throttling detected as error code 4 as well as 429; a ×0.8 penalty for an unrequested live/remix/etc. version; `match` fetches `/track/{id}` for the best candidate's date; `matched.csv` keeps rejected candidates with `accepted = false` | Verified against the live API: advanced search returns nothing and throttling is HTTP 200; a live Queen take is within 3 s of the studio cut; search results have no release date |
 | 4.1 | JWT issuing lives in `Hitster.Application/Auth`; `Jwt:Key`/`Jwt:Issuer` are read eagerly in `Program.cs` into a `JwtOptions` (key of 32+ bytes or the host won't start); `appsettings.Development.json` carries a dev-only key; the `typ` claim is a payload claim | No DB dependency; same fail-fast as the connection string; compose files already pass `Jwt__Key`/`Jwt__Issuer` |
 | 4.2 | Login also issues the first refresh token (`IRefreshTokenStore.IssueAsync`, hex SHA-256 stored); `UserManager.CheckPasswordAsync` rather than `SignInManager` (no cookies, no lockout); `RequireUniqueEmail` on, passwords 8+ characters with no symbol required; register returns 409 for a taken email and 400 for bad input | The login response needs a refresh token before 4.3 exists; this is a bearer-token API, so SignInManager adds nothing; a symbol rule is hostile in a party game |
+| 4.3 | `IRefreshTokenStore` gained one method, `ConsumeAsync` (atomic conditional UPDATE, returns the owner or null); refresh is Consume then Issue, logout is Consume alone and always 204; replaying a rotated token is a plain 401 with no token-family revocation | One method serves both endpoints and makes concurrent reuse safe (tested); family revocation is beyond the spec |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
@@ -910,7 +911,7 @@ Step 4.1 built the token side: add the 15-minute access-token method to `IJwtTok
 revoke, and reuses its hash. Validation attributes on records go on the constructor parameters.)
 ```
 
-**Step 4.3 · NEXT UP** · start here
+**Step 4.3 · DONE** · commit pending
 
 ```text
 Step 4.3 — Refresh token rotation.
@@ -922,9 +923,12 @@ revokes the given refresh token, after which /refresh with it fails.
 Implement the refresh/logout actions against IRefreshTokenRepository or similar (add to
 Hitster.Application/Abstractions per the pattern from chunk 2 step 2.5). Store only the hash, never the
 raw token, per spec. Confirm green tests.
+(As built: no separate repository; `IRefreshTokenStore.ConsumeAsync` revokes atomically and the controller
+rotates with Consume then Issue. Tests cover reuse, unknown, expired, logout, and five concurrent refreshes with one
+token succeeding exactly once.)
 ```
 
-**Step 4.4 · to do**
+**Step 4.4 · NEXT UP** · start here
 
 ```text
 Step 4.4 — JWT bearer middleware wiring.
