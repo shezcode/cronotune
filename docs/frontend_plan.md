@@ -36,7 +36,7 @@ Ground rules for working alongside the backend agent:
 - [x] F2 Fake backend
 - [x] 10.4 Home feature
 - [x] 10.5 Lobby feature
-- [ ] 11.1 Timeline component
+- [x] 11.1 Timeline component
 - [ ] 11.2 Audio player component
 - [ ] 11.3 Guess panel
 - [ ] 11.4 Reveal component
