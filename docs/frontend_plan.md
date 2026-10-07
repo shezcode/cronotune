@@ -38,7 +38,7 @@ Ground rules for working alongside the backend agent:
 - [x] 10.5 Lobby feature
 - [x] 11.1 Timeline component
 - [x] 11.2 Audio player component
-- [ ] 11.3 Guess panel
+- [x] 11.3 Guess panel
 - [ ] 11.4 Reveal component
 - [ ] 11.5 Game board orchestrator
 - [ ] Gate A · Gate B · Gate C · Gate D (each opens when its backend chunks land)
