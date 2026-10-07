@@ -73,7 +73,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 - [x] 3.1 CLI scaffolding and `scrape` · `75df839`
 - [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
-- [x] 3.3 Year-correction policy · commit pending
+- [x] 3.3 Year-correction policy · `7849054`
 - [ ] **3.4 `seed` command ← next**
 - [ ] 3.5 `verify` command
 
@@ -758,7 +758,7 @@ candidate is kept even when not accepted, so a reviewer can set accepted=true by
 matched 7 of 7 well-known tracks.)
 ```
 
-**Step 3.3 · DONE** · commit pending
+**Step 3.3 · DONE** · commit `7849054`
 
 ```text
 Step 3.3 — Year-correction policy.
