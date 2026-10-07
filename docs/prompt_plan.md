@@ -86,7 +86,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 5 — Decks & Rooms REST**
 
-- [x] 5.1 Deck listing · commit pending
+- [x] 5.1 Deck listing · `d3e7bd3`
 - [ ] **5.2 Room creation ← next**
 - [ ] 5.3 Room join and lobby state
 
@@ -957,7 +957,7 @@ needs to map the hub itself, and may rely on the fallback policy for it.)
 
 ### Chunk 5 — Decks & Rooms REST · not started (0/3)
 
-**Step 5.1 · DONE** · commit pending
+**Step 5.1 · DONE** · `d3e7bd3`
 
 ```text
 Step 5.1 — Deck listing.
