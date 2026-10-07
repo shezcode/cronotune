@@ -42,6 +42,7 @@ export interface GuestAuthResponse {
   displayName: string;
 }
 
+// PROVISIONAL (Gate A): response shapes below are the minimum §6 implies.
 export interface DeckDto {
   id: string;
   name: string;
@@ -164,6 +165,7 @@ export interface StartingCard {
   playerId: PlayerId;
   card: Card;
 }
+// PROVISIONAL (Gate B): turnOrder as PlayerId[].
 export interface GameStartedEvent {
   players: PlayerDto[];
   turnOrder: PlayerId[];

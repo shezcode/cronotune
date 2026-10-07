@@ -12,7 +12,9 @@ import { GameStore } from '../../../state/game.store';
   template: `
     <main class="results">
       <h1>Game over</h1>
-      @if (winnerName(); as name) {
+      @if (!hasResult()) {
+        <p>No results to show.</p>
+      } @else if (winnerName(); as name) {
         <p data-testid="winner">🏆 {{ name }} wins!</p>
       } @else {
         <p>The game ended without a winner.</p>
@@ -34,6 +36,7 @@ export class Results {
   private readonly nameOf = (id: string | null) =>
     this.store.players().find((p) => p.playerId === id)?.displayName ?? 'Unknown player';
 
+  protected readonly hasResult = computed(() => this.store.result() !== null);
   protected readonly winnerName = computed(() => {
     const id = this.store.result()?.winnerId ?? null;
     return id ? this.nameOf(id) : null;

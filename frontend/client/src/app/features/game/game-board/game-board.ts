@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SignalrService } from '../../../core/realtime/signalr.service';
@@ -40,8 +40,8 @@ const ERROR_MS = 5000;
         }
       }
 
-      @if (store.phase() === 'revealed') {
-        <app-reveal [reveal]="store.lastReveal()" [players]="store.players()" />
+      @if (store.lastReveal(); as reveal) {
+        <app-reveal [reveal]="reveal" [players]="store.players()" />
       }
 
       <app-guess-panel
@@ -53,7 +53,7 @@ const ERROR_MS = 5000;
         (skip)="skip()"
       />
 
-      <app-timeline [cards]="store.myTimeline()" [disabled]="!store.isMyTurn()" (placed)="place($event)" />
+      <app-timeline [cards]="store.myTimeline()" [disabled]="!store.isMyTurn() || placing()" (placed)="place($event)" />
 
       <ul class="scoreboard" data-testid="scoreboard" aria-label="Players">
         @for (p of store.players(); track p.playerId) {
@@ -77,6 +77,11 @@ export class GameBoard {
   protected readonly playing = computed(
     () => this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked',
   );
+  /** A placement is in flight: block a second SubmitPlacement until the server answers or the turn moves on. */
+  protected readonly placing = linkedSignal<unknown, boolean>({
+    source: () => [this.store.roundState(), this.store.phase()],
+    computation: () => false,
+  });
   protected readonly activeName = computed(() => {
     const id = this.store.roundState()?.activePlayerId;
     return this.store.players().find((p) => p.playerId === id)?.displayName ?? null;
@@ -91,6 +96,7 @@ export class GameBoard {
       if (!error) return;
       this.snackBar.open(error.message, 'Dismiss', { duration: ERROR_MS });
       this.store.clearError();
+      this.placing.set(false);
     });
 
     effect((onCleanup) => {
@@ -104,6 +110,7 @@ export class GameBoard {
   }
 
   protected place(zone: YearInterval): void {
+    this.placing.set(true);
     void this.hub.submitPlacement(zone);
   }
 

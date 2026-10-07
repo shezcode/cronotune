@@ -92,7 +92,8 @@ export class GameStore {
         displayName: e.displayName,
         turnOrder: e.turnOrder,
         isConnected: true,
-        isReady: false,
+        // a rejoin must not clear the ready flag we already know
+        isReady: this._players().find((p) => p.playerId === e.playerId)?.isReady ?? false,
       }),
     );
     on(this.hub.on('PlayerLeft'), (e) =>

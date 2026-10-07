@@ -96,9 +96,15 @@ export class SignalrService {
     connection.onreconnected(() => {
       this.state.set('connected');
       // Reclaims the seat and triggers the GameState snapshot (spec §7.6).
-      if (this.currentRoom) void this.send(HubMethod.JoinRoom, { roomCode: this.currentRoom });
+      if (this.currentRoom) {
+        this.send(HubMethod.JoinRoom, { roomCode: this.currentRoom }).catch(() => undefined);
+      }
     });
-    connection.onclose(() => this.state.set('disconnected'));
+    connection.onclose(() => {
+      // Retries exhausted: forget the dead connection so the next connect() opens a fresh one.
+      if (this.connection === connection) this.connection = null;
+      this.state.set('disconnected');
+    });
 
     this.state.set('connecting');
     try {

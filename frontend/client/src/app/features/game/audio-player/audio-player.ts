@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, effect, inject, input, signal, viewChild } from '@angular/core';
 import { API_BASE } from '../../../core/api/api-base';
 import { REST } from '../../../core/api/contract';
 
@@ -10,7 +10,7 @@ import { REST } from '../../../core/api/contract';
 @Component({
   selector: 'app-audio-player',
   template: `
-    <audio #player (error)="unavailable.set(true)"></audio>
+    <audio #player (error)="failed()"></audio>
     @if (needsUserGesture()) {
       <button type="button" data-testid="tap-to-start" (click)="start()">Tap to start the music</button>
     }
@@ -34,6 +34,7 @@ export class AudioPlayer {
   protected readonly unavailable = signal(false);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.audio().nativeElement.pause());
     effect(() => {
       const el = this.audio().nativeElement;
       this.needsUserGesture.set(false);
@@ -42,6 +43,11 @@ export class AudioPlayer {
       el.load();
       el.play().catch(() => this.needsUserGesture.set(true));
     });
+  }
+
+  protected failed(): void {
+    this.needsUserGesture.set(false);
+    this.unavailable.set(true);
   }
 
   protected start(): void {
