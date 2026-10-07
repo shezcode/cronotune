@@ -13,9 +13,9 @@
 
 ## Progress
 
-**17 of 60 steps done (28%).** Last updated 2026-10-07.
+**18 of 60 steps done (30%).** Last updated 2026-10-07.
 
-**Next up: Step 3.3 — Year-correction policy.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 3.4 — `seed` command.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -31,7 +31,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
-| 3 | Seeder CLI | 2/5 | IN PROGRESS |
+| 3 | Seeder CLI | 3/5 | IN PROGRESS |
 | 4 | Auth API | 0/4 | not started |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
@@ -73,8 +73,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 - [x] 3.1 CLI scaffolding and `scrape` · `75df839`
 - [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
-- [ ] **3.3 Year-correction policy ← next**
-- [ ] 3.4 `seed` command
+- [x] 3.3 Year-correction policy · commit pending
+- [ ] **3.4 `seed` command ← next**
 - [ ] 3.5 `verify` command
 
 **Chunk 4 — Auth API**
@@ -152,7 +152,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Check | Result |
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
-| Domain unit tests (`Hitster.Domain.Tests`) | 135 passing |
+| Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
 | Database integration tests (`Hitster.Api.Tests`) | 38 passing, against real Postgres |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
@@ -188,6 +188,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 2.3 | Identity tables renamed (`users`, `roles`, …); account entities live in Infrastructure | Spec §4.2 names the table `users`; Domain stays framework-free |
 | 2.4 | Persisted seat is `GamePlayerRecord`, session is `GameSessionRecord` (Infrastructure, `Persistence/Audit`); `target_cards` has a `> 0` check and its EF sentinel is moved off 0; `created_at`/`joined_at` default to `now()`; added unique `(session_id, turn_order)` and `(session_id, player_id)` | `GameSession` is the planned live-truth type name (§7.4); an explicit `TargetCards = 0` would otherwise be silently stored as 10; one result per player is "written once". Deleting a session cascades to its seats and results |
 | 3.1 | `scrape` signs in as the developer (PKCE, loopback redirect) and reads a file of playlist links, writing `<playlist-id>.csv` each; 50 per page; spec §8.1 and §11.3 updated, ADR-0004 added | Spotify's February 2026 changes: playlist tracks only for the owner or a collaborator, `/items` replaces `/tracks`, 50-item pages. Client credentials can't read any playlist |
+| 3.3 | An earlier Spotify year is used and verified; only a Deezer-earlier disagreement or a single source is flagged (ADR-0005; spec §8.3 and CONTEXT.md updated). Policy lives in `Hitster.Domain/Rules` | Deezer gave a reissue year for 4 of 7 sampled tracks; the original rule would send about half a deck to review |
 | 3.2 | Plain `"<artist> <title>"` Deezer search; throttling detected as error code 4 as well as 429; a ×0.8 penalty for an unrequested live/remix/etc. version; `match` fetches `/track/{id}` for the best candidate's date; `matched.csv` keeps rejected candidates with `accepted = false` | Verified against the live API: advanced search returns nothing and throttling is HTTP 200; a live Queen take is within 3 s of the studio cut; search results have no release date |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
@@ -201,12 +202,6 @@ each is your call:
 - [ ] **`targetCards` range** (step 5.2): suggested 2–20, default 10.
 - [ ] **Token at the cap** (step 7.1): recommended that `RoundResolved.tokenAwarded` is `false` when the
   player already holds 3 tokens.
-- [ ] **Deezer year vs Spotify year** (step 3.3): spec §8.3 makes Deezer's year primary, but in a 7-track
-  sample Deezer gave a reissue year for 4 tracks and Spotify was right every time. The spec's "earlier year
-  wins" rule still lands on the right year, but flags those tracks for manual review, which could mean
-  around half of a deck. Options: keep the rule as is (accurate, big queue); or auto-verify when the earlier
-  year is Spotify's and Deezer's is later (reissues only ever move later, per §8.3's own reasoning), flagging
-  only the cases where Spotify is the later one. Step 3.3 builds the spec's rule unless you decide otherwise.
 - [ ] **First real scrape** (step 3.1): create the Spotify app (redirect URI `http://127.0.0.1:8888/callback`),
   set `Spotify:ClientId` with user-secrets, paste your playlist links into
   `backend/src/Hitster.Tools/catalogue/playlists.txt`, and run `scrape`. Also decide whether the scraped CSVs
@@ -701,7 +696,7 @@ SaveResultsAsync takes FinalStanding(PlayerId = the seat's game_players.id, Fina
 rejects empty or duplicate standings, a session that already has results, and seats from another session.)
 ```
 
-### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · IN PROGRESS (2/5)
+### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · IN PROGRESS (3/5)
 
 **Step 3.1 · DONE** · commit `75df839` · not yet run against real Spotify (needs your app's client id; see ADR-0004)
 
@@ -763,7 +758,7 @@ candidate is kept even when not accepted, so a reviewer can set accepted=true by
 matched 7 of 7 well-known tracks.)
 ```
 
-**Step 3.3 · NEXT UP** · start here
+**Step 3.3 · DONE** · commit pending
 
 ```text
 Step 3.3 — Year-correction policy.
@@ -773,7 +768,7 @@ Real data from step 3.2's smoke run: Deezer's release_date was a reissue year fo
 (Smells Like Teen Spirit 2011, Billie Jean 2009, Despacito 2019, Mr. Brightside 2007), while Spotify's was
 the original each time. Deezer often only carries the remaster, so taking the earliest candidate doesn't
 help. With the spec's rule (Deezer primary, earlier year on a > 1-year disagreement, year_verified = false)
-those tracks still get the right year but all land in the admin queue — see "Open questions".
+those tracks still get the right year but all land in the admin queue. Resolved by docs/adr/0005.
 Write Hitster.Tools.Tests (or, if you conclude this is general enough, Hitster.Domain.Tests — it's pure
 logic, so Domain is a defensible home; pick one and note why) FIRST:
   - Deezer year vs Spotify year agreeing (or within 1 year) marks year_verified true, uses the Deezer
@@ -783,9 +778,13 @@ logic, so Domain is a defensible home; pick one and note why) FIRST:
   - a Manual override always wins regardless of what Deezer/Spotify say
 Implement YearCorrectionPolicy as a pure function/class. Confirm green tests. This has no caller wired in
 yet.
+(As built, per docs/adr/0005: Hitster.Domain/Rules/YearCorrectionPolicy.Decide(deezerYear, spotifyYear,
+manualYear) returns YearDecision(Year, Source, Verified), or null when no source has a year. Domain is the
+home: pure logic over Domain's YearSource. Agreement within 1 year → Deezer, verified; Spotify earlier →
+Spotify, verified; Deezer earlier → Deezer, unverified; one source only → that one, unverified; Manual wins.)
 ```
 
-**Step 3.4 · to do**
+**Step 3.4 · NEXT UP** · start here
 
 ```text
 Step 3.4 — `seed` command.
@@ -797,7 +796,8 @@ Postgres path):
   - seeding the same matched.csv twice does not create duplicate track rows (idempotent on spotify_id —
     the second run only updates), and the second run advances tracks.updated_at (see the step 2.5 note:
     bulk or raw-SQL upserts bypass the SaveChanges stamp)
-  - seeding computes and applies YearCorrectionPolicy (from 3.3) per row before upsert
+  - seeding computes and applies YearCorrectionPolicy (from 3.3) per row before upsert. A row with no year
+    from either source (Decide returns null) can't become a track: skip it and report it
   - after seeding, Deck.is_active reflects the >= 95% threshold correctly (test both a deck that clears
     it and one that doesn't)
   - the threshold's totalCount counts only PLAYABLE tracks (Track.IsPlayable(), i.e. deezer_id not

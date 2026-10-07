@@ -461,9 +461,13 @@ This is the quality problem that silently ruins the game, and it's also free TFG
 
 - **[DECIDED]** Deezer's `release_date` year is the **primary** source; Spotify's `album.release_date` is
   a cross-check vote only, and a `Manual` override wins over both. Compare the two.
-- If they disagree by more than 1 year, set `year_verified = false` and flag it.
+- If they agree within 1 year, use Deezer's year and set `year_verified = true`.
 - **[DECIDED]** When they disagree, prefer the **earlier** year. Remasters and reissues always report
   later, never earlier, so the earlier value is nearly always the original release.
+- **[DECIDED 2026-10, ADR-0005]** If Spotify's year is the earlier one, it is trusted: `year_source =
+  Spotify`, `year_verified = true`. Deezer often carries only the reissue (4 of 7 in a live sample).
+  If Deezer's is the earlier one, use it but set `year_verified = false` and flag it, since no reissue
+  explains that. A track with only one source's year is also unverified.
 - Compilations are the worst offender: a 1975 song on a 2004 greatest-hits album reports 2004 from both
   APIs. There is no automated fix. The admin verification queue exists for exactly this.
 
