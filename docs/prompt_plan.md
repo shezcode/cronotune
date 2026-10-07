@@ -71,7 +71,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 3 — Seeder CLI**
 
-- [x] 3.1 CLI scaffolding and `scrape` · commit pending
+- [x] 3.1 CLI scaffolding and `scrape` · `75df839`
 - [ ] **3.2 `match` command and Deezer fuzzy matching ← next**
 - [ ] 3.3 Year-correction policy
 - [ ] 3.4 `seed` command
@@ -696,7 +696,7 @@ rejects empty or duplicate standings, a session that already has results, and se
 
 ### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · IN PROGRESS (1/5)
 
-**Step 3.1 · DONE** · commit pending · not yet run against real Spotify (needs your app's client id; see ADR-0004)
+**Step 3.1 · DONE** · commit `75df839` · not yet run against real Spotify (needs your app's client id; see ADR-0004)
 
 ```text
 Step 3.1 — CLI scaffolding and `scrape`.
