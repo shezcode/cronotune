@@ -81,7 +81,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 - [x] 4.1 Guest token issuance · `5ecd442`
 - [x] 4.2 Registration and login · `05cd6ac`
-- [x] 4.3 Refresh token rotation · commit pending
+- [x] 4.3 Refresh token rotation · `718fcc6`
 - [ ] **4.4 JWT bearer middleware wiring ← next**
 
 **Chunk 5 — Decks & Rooms REST**
@@ -911,7 +911,7 @@ Step 4.1 built the token side: add the 15-minute access-token method to `IJwtTok
 revoke, and reuses its hash. Validation attributes on records go on the constructor parameters.)
 ```
 
-**Step 4.3 · DONE** · commit pending
+**Step 4.3 · DONE** · `718fcc6`
 
 ```text
 Step 4.3 — Refresh token rotation.
