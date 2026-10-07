@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Net;
+using Hitster.Tools.Deezer;
 using Hitster.Tools.Spotify;
 using Hitster.Tools.Tests.TestInfrastructure;
 
@@ -103,7 +104,8 @@ public sealed class ScrapeCommandTests : IDisposable
         var http = new HttpClient(_http);
         var root = SeederCommandLine.Create(
             new SpotifyAuthorizer(http, SpotifyFakes.Options(), new FakeAuthorizationCodeReceiver()),
-            new SpotifyPlaylistReader(http));
+            new SpotifyPlaylistReader(http),
+            new DeezerClient(http));
         return root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }
 

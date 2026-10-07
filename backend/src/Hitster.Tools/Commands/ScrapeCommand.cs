@@ -1,8 +1,6 @@
 using System.CommandLine;
-using System.Globalization;
 using System.Text.RegularExpressions;
-using CsvHelper;
-using CsvHelper.Configuration;
+using Hitster.Tools.Csv;
 using Hitster.Tools.Spotify;
 
 namespace Hitster.Tools.Commands;
@@ -33,7 +31,7 @@ public static partial class ScrapeCommand
                 {
                     var playlist = await reader.ReadAsync(playlistId, accessToken, cancellationToken);
                     var csvPath = Path.Combine(file.DirectoryName!, $"{playlistId}.csv");
-                    await WriteCsvAsync(csvPath, playlist.Tracks, cancellationToken);
+                    await ScrapedTracksCsv.WriteAsync(csvPath, playlist.Tracks, cancellationToken);
                     await output.WriteLineAsync(
                         $"{Path.GetFileName(csvPath)}: {playlist.Tracks.Count} tracks"
                         + (playlist.Skipped > 0 ? $" ({playlist.Skipped} skipped: local files, episodes or unavailable)" : ""));
@@ -76,28 +74,7 @@ public static partial class ScrapeCommand
         return ids.Count > 0 ? ids : throw new SeederException($"{file.Name} lists no playlists.");
     }
 
-    private static async Task WriteCsvAsync(string path, IEnumerable<ScrapedTrack> tracks, CancellationToken cancellationToken)
-    {
-        await using var writer = new StreamWriter(path);
-        await using var csv = new CsvWriter(writer, CultureInfo.InvariantCulture);
-        csv.Context.RegisterClassMap<ScrapedTrackMap>();
-        await csv.WriteRecordsAsync(tracks, cancellationToken);
-    }
-
     // https://open.spotify.com/playlist/<id>?si=…, the same with a locale segment (/intl-es/), spotify:playlist:<id>, or a bare id.
     [GeneratedRegex(@"^(?:https://open\.spotify\.com/(?:intl-[a-z-]+/)?playlist/|spotify:playlist:)?(?<id>[A-Za-z0-9]+)(?:\?.*)?$")]
     private static partial Regex PlaylistLink();
-
-    // The column names spec.md §8.1 documents, which the match command (step 3.2) reads.
-    private sealed class ScrapedTrackMap : ClassMap<ScrapedTrack>
-    {
-        public ScrapedTrackMap()
-        {
-            Map(track => track.Id).Name("id");
-            Map(track => track.Title).Name("title");
-            Map(track => track.Artist).Name("artist");
-            Map(track => track.ReleaseDate).Name("release_date");
-            Map(track => track.DurationMs).Name("duration_ms");
-        }
-    }
 }

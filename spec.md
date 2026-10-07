@@ -442,11 +442,15 @@ Spotify → Deezer has no shared identifier, so this is fuzzy matching. Be syste
 
 1. Normalise both sides: lowercase, strip accents, remove `(feat. X)`, `- Remastered YYYY`, `(Live)`,
    bracketed suffixes, and punctuation.
-2. Query Deezer search with `artist:"X" track:"Y"`.
+2. Query Deezer search with the normalised `"<artist> <title>"`. **[VERIFIED 2026-10]** the advanced
+   `artist:"X" track:"Y"` syntax returns no results (and `artist:` alone returns unrelated tracks).
 3. Score each candidate: title similarity (Jaro-Winkler) × artist similarity × duration proximity.
 4. Accept if score ≥ 0.85 **and** duration within ±3s. Otherwise write `match_confidence` and leave it
    for manual review.
-5. Rate-limit to ~5 req/s and retry on 429 with backoff. A 308-track playlist takes about a minute.
+5. Rate-limit to ~5 req/s and retry with backoff when throttled. **[VERIFIED 2026-10]** Deezer throttles
+   with HTTP 200 and `{"error":{"code":4,"message":"Quota limit exceeded"}}`, not a 429, and sends no
+   Retry-After. Search results carry no release date, so `match` also fetches `/track/{id}` for the chosen
+   candidate: two requests per track, about two minutes for a 308-track playlist.
 
 **[VERIFIED 2026-09]** Deezer's public API rate limit is **50 requests per 5 seconds** (~10/s), and the
 public catalogue needs no API key. Staying at ~5/s leaves comfortable headroom.

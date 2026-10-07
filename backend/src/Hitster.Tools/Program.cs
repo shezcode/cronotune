@@ -1,4 +1,5 @@
 using Hitster.Tools;
+using Hitster.Tools.Deezer;
 using Hitster.Tools.Spotify;
 using Microsoft.Extensions.Configuration;
 
@@ -11,5 +12,6 @@ var spotify = configuration.GetSection("Spotify").Get<SpotifyOptions>() ?? new S
 using var http = new HttpClient();
 var commandLine = SeederCommandLine.Create(
     new SpotifyAuthorizer(http, spotify, new LoopbackAuthorizationCodeReceiver(spotify.RedirectUri, Console.Out)),
-    new SpotifyPlaylistReader(http));
+    new SpotifyPlaylistReader(http),
+    new DeezerClient(http));
 return await commandLine.Parse(args).InvokeAsync();
