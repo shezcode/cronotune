@@ -79,7 +79,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 4 — Auth API**
 
-- [x] 4.1 Guest token issuance · commit pending
+- [x] 4.1 Guest token issuance · `5ecd442`
 - [ ] **4.2 Registration and login ← next**
 - [ ] 4.3 Refresh token rotation
 - [ ] 4.4 JWT bearer middleware wiring
@@ -860,7 +860,7 @@ questions".)
 
 ### Chunk 4 — Auth API (`backend/src/Hitster.Api`) · not started (0/4)
 
-**Step 4.1 · DONE** · commit pending
+**Step 4.1 · DONE** · `5ecd442`
 
 ```text
 Step 4.1 — Guest token issuance.
