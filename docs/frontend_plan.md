@@ -1,0 +1,226 @@
+# Frontend Plan — parallel track
+
+> Companion to `docs/prompt_plan.md`. Another agent is building the backend (chunks 3–9) at the same
+> time. This file lets the frontend (chunks 10–11) start now, without waiting for a real API. It sets the
+> order, adds three steps the prompt plan doesn't have (F0–F2), and amends existing prompts. The prompts
+> themselves stay in `prompt_plan.md` §4: run each one as written, plus its amendments below.
+
+## How the parallel track works
+
+The REST and SignalR **contract** in `spec.md` §6 and §7 is frozen, so the frontend codes against the
+contract, not against a running server. Everything below the contract is replaced by a **fake**: mocked
+`HttpClient` and a fake hub connection in Vitest, and a dev-only fake backend (step F2) so the app can be
+clicked through in a browser and on a phone. Talking to the real backend waits for **integration
+gates** (the end of this file), each opened by a finished backend chunk.
+
+Ground rules for working alongside the backend agent:
+
+- Work in a git worktree on branch `frontend`. The backend agent commits to `main` in the main checkout,
+  so a shared working tree would mix their changes with yours.
+- Touch only `frontend/client/` and this file. Leave `docs/prompt_plan.md` alone: the backend agent
+  updates it every step, and edits from both sides would conflict. Track progress in the checklist below.
+  The `prompt_plan.md` checklist gets ticked when `frontend` merges.
+- Where the contract doesn't settle a detail, pick the default from **Contract gaps** below, write it in
+  `contract.ts` with a `// PROVISIONAL:` comment, and keep going. Each gate reconciles them.
+- Each step is built test-first, like the backend: Vitest red, then green, then refactor. A step is done
+  when its tests pass, `npm test -- --watch=false` and `npm run build` are green in `frontend/client`, and
+  the work is committed on `frontend`.
+
+## Checklist
+
+- [x] F0 SPA baseline
+- [ ] F1 Contract module
+- [ ] 10.1 Auth service, token storage, HTTP interceptor
+- [ ] 10.2 SignalR service
+- [ ] 10.3 game.store
+- [ ] F2 Fake backend
+- [ ] 10.4 Home feature
+- [ ] 10.5 Lobby feature
+- [ ] 11.1 Timeline component
+- [ ] 11.2 Audio player component
+- [ ] 11.3 Guess panel
+- [ ] 11.4 Reveal component
+- [ ] 11.5 Game board orchestrator
+- [ ] Gate A · Gate B · Gate C · Gate D (each opens when its backend chunks land)
+
+Not on this track: login/registration (cut-list item 4, spec §13) and the profile and admin screens
+(13.3, 13.4), whose response shapes the spec doesn't define. Build them after the backend endpoints exist.
+
+## Steps
+
+### F0 — SPA baseline (new)
+
+The scaffold was generated with SSR (`outputMode: "server"`, a prerender-everything server route,
+`server.ts`, Express). The production image doesn't use any of it: `frontend/client/Dockerfile` copies
+`dist/hitster-client/browser` into plain nginx. SSR also gets in the way: `localStorage`, SignalR and
+`<audio>` don't exist on the server, and `/lobby/:roomCode` can't be prerendered without a parameter
+list. Make the client a pure single-page app:
+
+- Remove SSR: `server.ts`, `main.server.ts`, `app.config.server.ts`, `app.routes.server.ts`, the
+  `server`/`ssr`/`outputMode` build options, `provideClientHydration()`, the `serve:ssr` script, and the
+  `@angular/ssr`, `@angular/platform-server`, `express` and `@types/express` packages.
+- Replace the placeholder `app.html` with a shell holding `<router-outlet />`, and update `app.spec.ts`.
+- Add `provideHttpClient(withInterceptors([]))`; 10.1 adds its interceptor to that list.
+- Add an `API_BASE` injection token holding the API origin (spec §10.5's sketch calls it
+  `environment.apiBase`). In development it is `''`, and `proxy.conf.json` forwards `/api` and `/hubs`
+  (with `ws: true`) to `http://localhost:5080`, the API port forwarded by `.devcontainer/devcontainer.json`.
+  Production gets the real origin through a build-time file replacement; step 12.4 sets the value.
+
+Done when `npm run build` writes `dist/hitster-client/browser/index.html` (the path the Dockerfile copies),
+no SSR file or package remains, and `npm start` serves the empty shell.
+
+### F1 — Contract module (new)
+
+Write `src/app/core/api/contract.ts`: one TypeScript type per request and response in spec §6's Auth,
+Decks and Rooms sections, one per payload in §7.1 and §7.2, and string constants for every hub method and
+event name. This file is the frontend's **single source of truth** for the wire: services, store, fake
+and tests all import from it, so a gate's reconciliation is a one-file edit.
+
+Done when every row of §6 Auth/Decks/Rooms and every row of §7.1 and §7.2 has a type, and every entry
+under **Contract gaps** that the file touches carries a `// PROVISIONAL:` comment. There's no behaviour
+to test; the compiler and the next steps check it.
+
+### 10.1 — Auth service, token storage, HTTP interceptor
+
+Run the prompt as written, with these amendments:
+
+- Guests only. Persist `{ token, playerId, displayName }` together, since `playerId` is how the store
+  recognises "me" in events.
+- On restore, decode the JWT's `exp` and discard an expired token (guest tokens last 12 h, spec §3.1), so
+  the next action bootstraps a fresh guest instead of failing with 401.
+- The interceptor attaches the header only to requests under `API_BASE`.
+
+### 10.2 — SignalR service
+
+Run the prompt as written, with these amendments:
+
+- Put a **seam** in front of `@microsoft/signalr`: an injectable factory that returns the connection. Tests
+  and the F2 fake provide their own connection through it, which is simpler than module-mocking the
+  library.
+- Expose the §7.1 client→server methods as typed `invoke` wrappers too (`joinRoom`, `setReady`,
+  `submitPlacement`, …), so nothing outside the service names a hub method.
+- The hub URL is `${API_BASE}/hubs/game`; `accessTokenFactory` reads the token from 10.1.
+- After an automatic reconnect, call `JoinRoom` again for the current room: that is how a seat is
+  reclaimed and how the `GameState` snapshot is triggered (spec §7.6).
+
+### 10.3 — game.store
+
+Run the prompt as written, with these amendments:
+
+- `myTimeline` comes from `GameStarted.startingCards`, `TimelineChanged` and `GameState`, never from
+  `RoundResolved`, which carries no cards. (The prompt's last bullet says otherwise; the §7.2 payloads win.)
+- Handle every §7.2 event, not just the four the prompt tests. `GameState` replaces the whole projection;
+  `TimelineChanged` replaces one player's timeline. The server wins every disagreement (spec §7.4).
+- The store never computes correctness or the winner. Expose derived signals the components need:
+  `isMyTurn`, `phase` (lobby, awaiting placement, placement locked, revealed, ended), `amHost`,
+  `skippedThisTurn`, `lastReveal`.
+
+### F2 — Fake backend (new)
+
+A dev-only fake so the app runs end-to-end in a browser before the backend exists, and so the real-device
+drag-drop test (spec §10.4, §14) happens now rather than in week 8.
+
+- Lives in `src/app/dev/fake-backend/`: an HTTP interceptor answering the §6 Auth, Decks and Rooms
+  endpoints, and a fake connection plugged in through 10.2's seam that replays the §7.2 events.
+- Enabled only by a `fake` build configuration (`ng serve --configuration fake`) via a file replacement,
+  so nothing from `dev/` ends up in a production bundle.
+- One room, the local player plus one bot opponent, a fixed list of about 15 tracks with years, the
+  default target of 10 cards, and the real timings (45 s placement, 5 s between rounds). A placement is
+  correct when the year falls inside the interval; that is all the rules logic it needs.
+- Audio is out of scope: `AudioReady` sends a token, the stream 404s, and the player must cope.
+- Keep it honest to the contract: types from `contract.ts`, and no track identity in any event before
+  `RoundResolved`.
+
+Done when one Vitest test drives a whole fake game through the store to `GameEnded`, and
+`ng serve --configuration fake` shows the empty shell with no errors (screens arrive in the next steps).
+
+### 10.4 — Home feature
+
+Run the prompt as written, with these amendments:
+
+- `POST /api/rooms` needs a `deckId`, so the deck choice lives here, not in the lobby (despite §10.2's
+  "deck picker" under lobby): load `GET /api/decks`, preselect the first English deck, and send
+  `targetCards: 10`.
+- `POST /api/rooms` returns no `playerId`, so the creator then joins with `POST /api/rooms/{code}/join`
+  like everyone else.
+- The manual click-through against the real backend moves to Gate A. Click through against F2 instead.
+
+### 10.5 — Lobby feature
+
+Run the prompt as written, with these amendments:
+
+- `hasSession` passes when 10.1 holds a token; otherwise it redirects to `/`. The lobby always calls
+  `JoinRoom` on init, which is idempotent, so a page refresh rebuilds the lobby from the server.
+- Put spec §10.5's "tap to start" audio gate here, so the browser has seen a gesture before round one.
+- Ready state and the host are both contract gaps; use the defaults below.
+- The two-tab check moves to Gate B. Check against F2 now.
+
+### 11.1 — Timeline component
+
+Run the prompt as written, with these amendments:
+
+- Mirror `Timeline.PlacementIntervals()` in `backend/src/Hitster.Domain/Entities/Timeline.cs` exactly:
+  N cards give N+1 zones, one per gap, including a `{ 1990, 1990 }` zone between two 1990 cards. Any
+  other zone set produces claims the server rejects as illegal.
+- Once it renders under F2, run the real-device check: `npm start -- --configuration fake`, open it from a
+  phone on the same network, and try both drag and tap-to-select. Record the result in the commit message.
+
+### 11.2 — Audio player component
+
+Run the prompt as written; build the URL from `API_BASE` instead of `environment.apiBase`. A failed load
+(F2's 404, an expired token) shows a quiet "audio unavailable" state and leaves the round playable.
+
+### 11.3 — Guess panel
+
+Run the prompt as written, plus the skip action, which no other step covers: a "skip" button calling
+`UseSkipToken`, enabled only when `isMyTurn`, tokens ≥ 1, `!skippedThisTurn` and before placement (spec
+§2.3, §7.1).
+
+### 11.4 — Reveal component
+
+Run the prompt as written.
+
+### 11.5 — Game board orchestrator
+
+Run the prompt as written, with these amendments:
+
+- The `/game/:roomCode` guard is `hasSession` only. A refreshed tab has an empty store, so the board calls
+  `JoinRoom` on init and rebuilds from `GameState`; a `gameInProgress` guard would bounce it to home.
+- Add the countdown (`shared/`, driven by `TurnStarted.deadlineUtc`, spec §2.4) and show `GameError`
+  messages to the player, e.g. in a snackbar. No earlier step builds either.
+- The full manual game moves to Gate C; play one against F2 now.
+
+## Contract gaps
+
+The spec leaves these open. Use the default, mark it `// PROVISIONAL:` in `contract.ts`, and settle it at
+the gate shown, against the backend's C# DTOs and hub.
+
+| Gap | Default | Settled at |
+|---|---|---|
+| Shape of a player in `players[]` (join response, `GameStarted`, `GameState`, lobby state) | `{ playerId, displayName, turnOrder, isConnected, isReady }` | A |
+| Lobby state from `GET /api/rooms/{code}` | `{ roomCode, sessionId, status, deck: { id, name, region }, targetCards, players[] }` | A |
+| Enum values on the wire (`region`, `status`, `outcome`) | strings: `"EN"`, `"Lobby"`, `"Correct"` / `"Incorrect"` | A |
+| Hub method arguments | one object per call, as §7.1's payload column shows: `invoke('JoinRoom', { roomCode })` | B |
+| Ready-state broadcast (§7.2 names none; prompt 6.2 leaves it to the backend) | a `PlayerReadyChanged { playerId, ready }` event | B |
+| Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule) | B |
+| Card shape (`startingCards[]`, `TimelineChanged.cards[]`, `GameState.timelines[]`) | `{ title, artist, releaseYear }`; `startingCards` as `{ playerId, card }[]` | B |
+| `GameState.tokens` | `{ playerId, tokens }[]` | D |
+| `GameError.code` values | free strings; show `message` to the player and branch on no codes | C |
+| Session abandoned (prompt 9.2 leaves the event to the backend) | handle a `GameEnded` with `winnerId: null`; add an event at Gate D if the backend defines one | D |
+
+## Integration gates
+
+A gate opens when its backend chunks are DONE in `docs/prompt_plan.md`'s progress table. At each gate,
+in order: merge `main` into `frontend`; settle that gate's rows in **Contract gaps** by reading the
+backend's controllers, DTOs and hub; update `contract.ts`, the F2 fake and any affected tests; then run
+the manual check against the real backend (`npm start` with the API on port 5080).
+
+| Gate | Opens after backend chunks | Manual check |
+|---|---|---|
+| A | 4, 5 | Create a room and join it by code from home (prompt 10.4's click-through) |
+| B | 6 | Two tabs join one lobby, see each other, ready up, and start (prompt 10.5) |
+| C | 7, 8 | A full game in two tabs with real audio; the Network tab shows no `dzcdn.net` URL and no track identity before `RoundResolved` (spec §9.1) |
+| D | 9 | Refreshing mid-game reclaims the seat; a phone with its screen locked through a turn rejoins and resyncs |
+
+Gate D closes the parallel track: merge `frontend` into `main` and tick chunks 10 and 11 in
+`docs/prompt_plan.md`.
