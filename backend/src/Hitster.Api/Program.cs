@@ -1,3 +1,4 @@
+using Hitster.Application.Auth;
 using Hitster.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,6 +7,13 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddHitsterInfrastructure(builder.Configuration);
+builder.Services.AddControllers();
+
+// Read eagerly, like the connection string: a missing or short key stops the host at startup.
+var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
+    ?? throw new InvalidOperationException("The Jwt section is not configured.");
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IJwtTokenService>(sp => new JwtTokenService(jwtOptions, sp.GetRequiredService<TimeProvider>()));
 
 var app = builder.Build();
 
@@ -16,6 +24,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.MapControllers();
 
 var summaries = new[]
 {
@@ -42,3 +51,6 @@ record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
 {
     public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
 }
+
+// Lets WebApplicationFactory<Program> in the tests see the entry point.
+public partial class Program;

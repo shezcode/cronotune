@@ -13,9 +13,9 @@
 
 ## Progress
 
-**20 of 60 steps done (33%).** Last updated 2026-10-07.
+**21 of 60 steps done (35%).** Last updated 2026-10-07.
 
-**Next up: Step 4.1 — Guest token issuance.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 4.2 — Registration and login.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -32,7 +32,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
 | 3 | Seeder CLI | 5/5 | DONE |
-| 4 | Auth API | 0/4 | not started |
+| 4 | Auth API | 1/4 | in progress |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
 | 7 | Round loop completion | 0/4 | not started |
@@ -79,8 +79,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 4 — Auth API**
 
-- [ ] **4.1 Guest token issuance ← next**
-- [ ] 4.2 Registration and login
+- [x] 4.1 Guest token issuance · commit pending
+- [ ] **4.2 Registration and login ← next**
 - [ ] 4.3 Refresh token rotation
 - [ ] 4.4 JWT bearer middleware wiring
 
@@ -154,12 +154,12 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 50 passing, against real Postgres (includes the seeder's `seed` and `verify` commands) |
+| Database integration tests (`Hitster.Api.Tests`) | 54 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the guest-token endpoint through `WebApplicationFactory`) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
-| `Hitster.Application` | repository interfaces only (`Abstractions/`); references Domain, no EF Core |
+| `Hitster.Application` | repository interfaces (`Abstractions/`) and JWT issuing (`Auth/`); references Domain and `Microsoft.IdentityModel.JsonWebTokens`, no EF Core |
 
 Environment facts the remaining steps rely on:
 
@@ -191,6 +191,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 3.4 | `seed` takes `--playlist`; unaccepted rows are stored unplayable and linked, with no Deezer vote; rows without a year are skipped; `decks.source_playlist_id` made unique; seed tests drive the real CLI against Postgres | matched.csv doesn't carry the playlist id; spec §4.1 and step 3.5 expect unplayable tracks in decks; a rejected candidate's date is another recording's |
 | 3.3 | An earlier Spotify year is used and verified; only a Deezer-earlier disagreement or a single source is flagged (ADR-0005; spec §8.3 and CONTEXT.md updated). Policy lives in `Hitster.Domain/Rules` | Deezer gave a reissue year for 4 of 7 sampled tracks; the original rule would send about half a deck to review |
 | 3.2 | Plain `"<artist> <title>"` Deezer search; throttling detected as error code 4 as well as 429; a ×0.8 penalty for an unrequested live/remix/etc. version; `match` fetches `/track/{id}` for the best candidate's date; `matched.csv` keeps rejected candidates with `accepted = false` | Verified against the live API: advanced search returns nothing and throttling is HTTP 200; a live Queen take is within 3 s of the studio cut; search results have no release date |
+| 4.1 | JWT issuing lives in `Hitster.Application/Auth`; `Jwt:Key`/`Jwt:Issuer` are read eagerly in `Program.cs` into a `JwtOptions` (key of 32+ bytes or the host won't start); `appsettings.Development.json` carries a dev-only key; the `typ` claim is a payload claim | No DB dependency; same fail-fast as the connection string; compose files already pass `Jwt__Key`/`Jwt__Issuer` |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
@@ -213,7 +214,7 @@ each is your call:
 ### Prompts amended with notes for later steps
 
 These later prompts gained bullets during implementation, so read them as written:
-3.1, 3.2, 3.4, 3.5, 4.1, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
+3.1, 3.2, 3.4, 3.5, 4.1, 4.2, 4.4, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
 
 ---
 
@@ -859,7 +860,7 @@ questions".)
 
 ### Chunk 4 — Auth API (`backend/src/Hitster.Api`) · not started (0/4)
 
-**Step 4.1 · NEXT UP** · start here
+**Step 4.1 · DONE** · commit pending
 
 ```text
 Step 4.1 — Guest token issuance.
@@ -881,9 +882,14 @@ Implement:
   - Hitster.Api/Controllers/AuthController.cs with the POST /api/auth/guest action
   - DI registration in Program.cs
 Confirm the integration test is green.
+(As built: `IJwtTokenService` has `IssueGuestToken(playerId, displayName)` and lives with `JwtOptions`, `JwtTokenService`
+and `GuestNames` (30 adjectives × 30 nouns) in `Hitster.Application/Auth`. `Program.cs` reads the `Jwt` section
+eagerly and registers `TimeProvider.System`. Tests use `AuthApiFactory`, which passes `Jwt:*` and a dummy
+connection string through `UseSetting` — that works with the eager reads, so no lazy registration was needed.
+`Program` is now `partial` for `WebApplicationFactory<Program>`.)
 ```
 
-**Step 4.2 · to do**
+**Step 4.2 · NEXT UP** · start here
 
 ```text
 Step 4.2 — Registration and login.
@@ -894,6 +900,9 @@ Write integration tests FIRST: POST /api/auth/register with a new email/password
 just assert it exists); wrong credentials return 401.
 Implement using ASP.NET Core Identity's UserManager/SignInManager (ApplicationUser from chunk 2 step
 2.3) inside AuthController. Confirm green tests.
+Step 4.1 built the token side: add the 15-minute access-token method to `IJwtTokenService`
+(`Hitster.Application/Auth`, signed with the same `JwtOptions`) and test through `AuthApiFactory`, giving it a
+`TestDatabase` connection string via `UseSetting`, since the endpoints now touch the database.
 ```
 
 **Step 4.3 · to do**
@@ -923,6 +932,8 @@ a request with an expired token gets 401.
 Implement JWT bearer authentication in Program.cs, validating both guest and registered-user tokens
 issued by IJwtTokenService (they should differ only in claims, not in scheme, so one AddJwtBearer
 configuration handles both). Confirm green tests.
+The signing key, issuer and lifetimes come from `JwtOptions` (read in `Program.cs` since 4.1); validate with the
+same key so tokens from `IJwtTokenService` are accepted.
 
 This closes chunk 4. Every endpoint from here on can assume a working [Authorize] and a way to read the
 caller's identity (guest GUID or user id) out of the JWT claims.
