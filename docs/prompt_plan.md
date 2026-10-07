@@ -75,7 +75,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
 - [x] 3.3 Year-correction policy · `7849054`
 - [x] 3.4 `seed` command · `8637f6a`
-- [x] 3.5 `verify` command · commit pending
+- [x] 3.5 `verify` command · `75e902b`
 
 **Chunk 4 — Auth API**
 
@@ -830,7 +830,7 @@ Hitster.Tools. An end-to-end match → seed of 4 real tracks into the dev databa
 all 4; those rows were then deleted.)
 ```
 
-**Step 3.5 · DONE** · commit pending
+**Step 3.5 · DONE** · commit `75e902b`
 
 ```text
 Step 3.5 — `verify` command.
