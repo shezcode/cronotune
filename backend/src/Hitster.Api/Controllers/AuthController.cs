@@ -2,12 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using Hitster.Application.Abstractions;
 using Hitster.Application.Auth;
 using Hitster.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Hitster.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("api/auth")]
 public sealed class AuthController(
     IJwtTokenService tokens,
