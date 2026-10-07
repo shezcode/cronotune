@@ -82,7 +82,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 4.1 Guest token issuance · `5ecd442`
 - [x] 4.2 Registration and login · `05cd6ac`
 - [x] 4.3 Refresh token rotation · `718fcc6`
-- [x] 4.4 JWT bearer middleware wiring · commit pending
+- [x] 4.4 JWT bearer middleware wiring · `72d82a3`
 
 **Chunk 5 — Decks & Rooms REST**
 
@@ -929,7 +929,7 @@ rotates with Consume then Issue. Tests cover reuse, unknown, expired, logout, an
 token succeeding exactly once.)
 ```
 
-**Step 4.4 · DONE** · commit pending
+**Step 4.4 · DONE** · `72d82a3`
 
 ```text
 Step 4.4 — JWT bearer middleware wiring.
