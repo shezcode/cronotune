@@ -80,7 +80,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 **Chunk 4 — Auth API**
 
 - [x] 4.1 Guest token issuance · `5ecd442`
-- [x] 4.2 Registration and login · commit pending
+- [x] 4.2 Registration and login · `05cd6ac`
 - [ ] **4.3 Refresh token rotation ← next**
 - [ ] 4.4 JWT bearer middleware wiring
 
@@ -890,7 +890,7 @@ connection string through `UseSetting` — that works with the eager reads, so n
 `Program` is now `partial` for `WebApplicationFactory<Program>`.)
 ```
 
-**Step 4.2 · DONE** · commit pending
+**Step 4.2 · DONE** · `05cd6ac`
 
 ```text
 Step 4.2 — Registration and login.
