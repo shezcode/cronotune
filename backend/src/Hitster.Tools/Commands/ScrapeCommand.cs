@@ -1,12 +1,11 @@
 using System.CommandLine;
-using System.Text.RegularExpressions;
 using Hitster.Tools.Csv;
 using Hitster.Tools.Spotify;
 
 namespace Hitster.Tools.Commands;
 
 // scrape <playlists-file>: one sign-in, then <playlist-id>.csv per playlist, next to the file (spec.md §8.1).
-public static partial class ScrapeCommand
+public static class ScrapeCommand
 {
     public static Command Create(SpotifyAuthorizer authorizer, SpotifyPlaylistReader reader)
     {
@@ -65,16 +64,10 @@ public static partial class ScrapeCommand
                 continue;
             }
 
-            var match = PlaylistLink().Match(line);
-            ids.Add(match.Success
-                ? match.Groups["id"].Value
-                : throw new SeederException($"{file.Name} line {index + 1} is not a Spotify playlist link: {line}"));
+            ids.Add(PlaylistLinks.TryParseId(line)
+                ?? throw new SeederException($"{file.Name} line {index + 1} is not a Spotify playlist link: {line}"));
         }
 
         return ids.Count > 0 ? ids : throw new SeederException($"{file.Name} lists no playlists.");
     }
-
-    // https://open.spotify.com/playlist/<id>?si=…, the same with a locale segment (/intl-es/), spotify:playlist:<id>, or a bare id.
-    [GeneratedRegex(@"^(?:https://open\.spotify\.com/(?:intl-[a-z-]+/)?playlist/|spotify:playlist:)?(?<id>[A-Za-z0-9]+)(?:\?.*)?$")]
-    private static partial Regex PlaylistLink();
 }

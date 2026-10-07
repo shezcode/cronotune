@@ -51,6 +51,10 @@ namespace Hitster.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_decks");
 
+                    b.HasIndex("SourcePlaylistId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_decks_source_playlist_id");
+
                     b.ToTable("decks", (string)null);
                 });
 

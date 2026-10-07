@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hitster.Api\Hitster.Api.csproj" />
+    <ProjectReference Include="..\..\src\Hitster.Tools\Hitster.Tools.csproj" />
   </ItemGroup>
 
 </Project>

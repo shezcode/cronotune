@@ -127,7 +127,8 @@ public sealed class MatchCommandTests : IDisposable
             {
                 _delays.Add(wait);
                 return Task.CompletedTask;
-            }));
+            }),
+            () => throw new InvalidOperationException("only seed uses the database"));
         return root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }
 

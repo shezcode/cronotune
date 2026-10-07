@@ -1,6 +1,7 @@
 using Hitster.Api.Tests.TestInfrastructure;
 using Hitster.Application.Abstractions;
 using Hitster.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hitster.Api.Tests.Persistence;
@@ -40,9 +41,44 @@ public class DeckRepositoryTests(TestDatabase database) : IClassFixture<TestData
         Assert.Null(found);
     }
 
-    private async Task<Deck> AddDeckAsync(string name, bool isActive)
+    [Fact]
+    public async Task Upsert_OfAKnownPlaylist_RefreshesTheSameDeckAndReplacesItsTracks()
     {
-        var deck = new Deck { Name = name, Region = Region.ES, SourcePlaylistId = Guid.NewGuid().ToString("N"), IsActive = isActive };
+        var (first, second, third) = (await AddTrackAsync("upsert-a"), await AddTrackAsync("upsert-b"), await AddTrackAsync("upsert-c"));
+        var created = await UsingRepositoryAsync(decks => decks.UpsertAsync(
+            new Deck { Name = "Draft name", Region = Region.EN, SourcePlaylistId = "pl-upsert", IsActive = false }, [first, second]));
+
+        var refreshed = await UsingRepositoryAsync(decks => decks.UpsertAsync(
+            new Deck { Name = "HITSTER Original", Region = Region.ES, SourcePlaylistId = "pl-upsert", IsActive = true }, [second, third]));
+
+        Assert.Equal(created.Id, refreshed.Id);
+        await using var context = database.CreateDbContext();
+        var stored = await context.Decks.SingleAsync(deck => deck.SourcePlaylistId == "pl-upsert");
+        Assert.Equal(("HITSTER Original", Region.ES, true), (stored.Name, stored.Region, stored.IsActive));
+        var linked = await context.DeckTracks.Where(link => link.DeckId == stored.Id).Select(link => link.TrackId).ToListAsync();
+        Assert.Equal(new[] { second, third }.Order(), linked.Order());
+    }
+
+    [Fact]
+    public async Task SourcePlaylistId_IsUnique()
+    {
+        await AddDeckAsync("First", isActive: false, sourcePlaylistId: "pl-twice");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddDeckAsync("Second", isActive: false, sourcePlaylistId: "pl-twice"));
+    }
+
+    private async Task<Guid> AddTrackAsync(string spotifyId)
+    {
+        var track = new Track { SpotifyId = spotifyId, Title = spotifyId, Artist = "Artist", ReleaseYear = 2000, YearSource = YearSource.Deezer };
+        await using var context = database.CreateDbContext();
+        context.Tracks.Add(track);
+        await context.SaveChangesAsync();
+        return track.Id;
+    }
+
+    private async Task<Deck> AddDeckAsync(string name, bool isActive, string? sourcePlaylistId = null)
+    {
+        var deck = new Deck { Name = name, Region = Region.ES, SourcePlaylistId = sourcePlaylistId ?? Guid.NewGuid().ToString("N"), IsActive = isActive };
         await using var context = database.CreateDbContext();
         context.Decks.Add(deck);
         await context.SaveChangesAsync();

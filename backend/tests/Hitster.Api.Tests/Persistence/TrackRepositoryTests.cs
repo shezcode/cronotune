@@ -80,6 +80,18 @@ public class TrackRepositoryTests(TestDatabase database) : IClassFixture<TestDat
     }
 
     [Fact]
+    public async Task GetBySpotifyId_ReturnsTheStoredTrack_OrNull()
+    {
+        var stored = await UsingRepositoryAsync(tracks => tracks.UpsertAsync(NewTrack("by-spotify-id")));
+
+        var found = await UsingRepositoryAsync(tracks => tracks.GetBySpotifyIdAsync("by-spotify-id"));
+        var missing = await UsingRepositoryAsync(tracks => tracks.GetBySpotifyIdAsync("no-such-track"));
+
+        Assert.Equal(stored.Id, found?.Id);
+        Assert.Null(missing);
+    }
+
+    [Fact]
     public async Task GetByDeezerId_ReturnsEveryTrackHoldingThatId()
     {
         await UsingRepositoryAsync(tracks => tracks.UpsertAsync(NewTrack("deezer-single", deezerId: 4242)));

@@ -429,8 +429,9 @@ dotnet run -- match <playlist-id>.csv --out matched.csv
     For each track, find the Deezer track ID. Writes match_confidence and flags
     ambiguous rows for review.
 
-dotnet run -- seed matched.csv --deck "HITSTER Español" --region ES
-    Upsert tracks, create/refresh the deck. Idempotent on spotify_id.
+dotnet run -- seed matched.csv --playlist <link> --deck "HITSTER Español" --region ES
+    Upsert tracks, create/refresh the deck. Idempotent on spotify_id (tracks) and on
+    the playlist (decks.source_playlist_id is unique).
 
 dotnet run -- verify --deck <id>
     Report tracks with unverified years, year disagreements, or missing Deezer IDs.

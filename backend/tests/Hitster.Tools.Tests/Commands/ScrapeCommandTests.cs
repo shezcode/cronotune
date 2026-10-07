@@ -105,7 +105,8 @@ public sealed class ScrapeCommandTests : IDisposable
         var root = SeederCommandLine.Create(
             new SpotifyAuthorizer(http, SpotifyFakes.Options(), new FakeAuthorizationCodeReceiver()),
             new SpotifyPlaylistReader(http),
-            new DeezerClient(http));
+            new DeezerClient(http),
+            () => throw new InvalidOperationException("only seed uses the database"));
         return root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }
 

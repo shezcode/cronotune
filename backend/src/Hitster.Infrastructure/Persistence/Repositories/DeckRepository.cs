@@ -15,4 +15,30 @@ internal sealed class DeckRepository(HitsterDbContext context) : IDeckRepository
 
     public Task<Deck?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         context.Decks.AsNoTracking().SingleOrDefaultAsync(deck => deck.Id == id, cancellationToken);
+
+    // One SaveChanges, so the deck and its links change together or not at all.
+    public async Task<Deck> UpsertAsync(Deck deck, IReadOnlyCollection<Guid> trackIds, CancellationToken cancellationToken = default)
+    {
+        var stored = await context.Decks.SingleOrDefaultAsync(existing => existing.SourcePlaylistId == deck.SourcePlaylistId, cancellationToken);
+        List<DeckTrack> links = [];
+        if (stored is null)
+        {
+            context.Decks.Add(deck);
+            stored = deck;
+        }
+        else
+        {
+            stored.Name = deck.Name;
+            stored.Region = deck.Region;
+            stored.IsActive = deck.IsActive;
+            links = await context.DeckTracks.Where(link => link.DeckId == stored.Id).ToListAsync(cancellationToken);
+        }
+
+        var wanted = trackIds.ToHashSet();
+        context.DeckTracks.RemoveRange(links.Where(link => !wanted.Contains(link.TrackId)));
+        context.DeckTracks.AddRange(wanted.Except(links.Select(link => link.TrackId))
+            .Select(trackId => new DeckTrack { DeckId = stored.Id, TrackId = trackId }));
+        await context.SaveChangesAsync(cancellationToken);
+        return stored;
+    }
 }

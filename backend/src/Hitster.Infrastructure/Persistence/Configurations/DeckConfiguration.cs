@@ -13,6 +13,7 @@ internal sealed class DeckConfiguration : IEntityTypeConfiguration<Deck>
 
         builder.Property(deck => deck.Name).IsRequired();
         builder.Property(deck => deck.SourcePlaylistId).IsRequired();
+        builder.HasIndex(deck => deck.SourcePlaylistId).IsUnique(); // the seeder refreshes a deck by its playlist (§8.1)
 
         // Stored as text so adding a region later (spec.md §4.1 lists US as unused for now) can't renumber rows.
         builder.Property(deck => deck.Region).HasConversion<string>();

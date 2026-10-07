@@ -9,6 +9,9 @@ internal sealed class TrackRepository(HitsterDbContext context) : ITrackReposito
     public async Task<IReadOnlyList<Track>> GetByDeezerIdAsync(long deezerId, CancellationToken cancellationToken = default) =>
         await context.Tracks.AsNoTracking().Where(track => track.DeezerId == deezerId).ToListAsync(cancellationToken);
 
+    public Task<Track?> GetBySpotifyIdAsync(string spotifyId, CancellationToken cancellationToken = default) =>
+        context.Tracks.AsNoTracking().SingleOrDefaultAsync(track => track.SpotifyId == spotifyId, cancellationToken);
+
     // Load-then-save rather than INSERT ... ON CONFLICT, so HitsterDbContext stamps the timestamps. The seeder is the only
     // writer and runs one command at a time, so two upserts of one spotify_id never race.
     public async Task<Track> UpsertAsync(Track track, CancellationToken cancellationToken = default)

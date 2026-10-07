@@ -17,22 +17,55 @@ public static class MatchedTracksCsv
         await csv.WriteRecordsAsync(tracks, cancellationToken);
     }
 
+    public static async Task<List<MatchedTrack>> ReadAsync(string path, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(path))
+        {
+            throw new SeederException($"{path} does not exist.");
+        }
+
+        using var reader = new StreamReader(path);
+        using var csv = new CsvReader(reader, CultureInfo.InvariantCulture);
+        csv.Context.RegisterClassMap<MatchedTrackMap>();
+        try
+        {
+            return await csv.GetRecordsAsync<MatchedTrack>(cancellationToken).ToListAsync(cancellationToken);
+        }
+        catch (CsvHelperException failure)
+        {
+            throw new SeederException($"{path} is not a matched tracks CSV: {failure.InnerException?.Message ?? failure.Message}");
+        }
+    }
+
+    // Maps the properties for writing and the record's constructor parameters for reading, to the same columns.
     private sealed class MatchedTrackMap : ClassMap<MatchedTrack>
     {
+        private static readonly (string Member, string Column)[] Columns =
+        [
+            (nameof(MatchedTrack.SpotifyId), "spotify_id"),
+            (nameof(MatchedTrack.Title), "title"),
+            (nameof(MatchedTrack.Artist), "artist"),
+            (nameof(MatchedTrack.ReleaseDate), "release_date"),
+            (nameof(MatchedTrack.DurationMs), "duration_ms"),
+            (nameof(MatchedTrack.DeezerId), "deezer_id"),
+            (nameof(MatchedTrack.DeezerTitle), "deezer_title"),
+            (nameof(MatchedTrack.DeezerArtist), "deezer_artist"),
+            (nameof(MatchedTrack.DeezerDurationMs), "deezer_duration_ms"),
+            (nameof(MatchedTrack.DeezerReleaseDate), "deezer_release_date"),
+            (nameof(MatchedTrack.MatchConfidence), "match_confidence"),
+            (nameof(MatchedTrack.Accepted), "accepted"),
+        ];
+
         public MatchedTrackMap()
         {
-            Map(track => track.SpotifyId).Name("spotify_id");
-            Map(track => track.Title).Name("title");
-            Map(track => track.Artist).Name("artist");
-            Map(track => track.ReleaseDate).Name("release_date");
-            Map(track => track.DurationMs).Name("duration_ms");
-            Map(track => track.DeezerId).Name("deezer_id");
-            Map(track => track.DeezerTitle).Name("deezer_title");
-            Map(track => track.DeezerArtist).Name("deezer_artist");
-            Map(track => track.DeezerDurationMs).Name("deezer_duration_ms");
-            Map(track => track.DeezerReleaseDate).Name("deezer_release_date");
-            Map(track => track.MatchConfidence).Name("match_confidence");
-            Map(track => track.Accepted).Name("accepted").Convert(args => args.Value.Accepted ? "true" : "false");
+            foreach (var (member, column) in Columns)
+            {
+                Map(typeof(MatchedTrack), typeof(MatchedTrack).GetProperty(member)!).Name(column);
+                Parameter(member).Name(column);
+            }
+
+            // Lowercase, as a reviewer types it when accepting a candidate by hand. Reading accepts either case.
+            Map(track => track.Accepted).Convert(args => args.Value.Accepted ? "true" : "false");
         }
     }
 }

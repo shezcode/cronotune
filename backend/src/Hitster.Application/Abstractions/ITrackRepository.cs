@@ -9,6 +9,8 @@ public interface ITrackRepository
     // so every holder is returned rather than an arbitrary one.
     Task<IReadOnlyList<Track>> GetByDeezerIdAsync(long deezerId, CancellationToken cancellationToken = default);
 
+    Task<Track?> GetBySpotifyIdAsync(string spotifyId, CancellationToken cancellationToken = default);
+
     // Idempotent on spotify_id (spec.md §8.1 seed): inserts the track, or overwrites every catalogue field of the
     // stored one and returns it with its existing Id. updated_at always advances, so it records the last seed.
     Task<Track> UpsertAsync(Track track, CancellationToken cancellationToken = default);

@@ -13,9 +13,9 @@
 
 ## Progress
 
-**18 of 60 steps done (30%).** Last updated 2026-10-07.
+**19 of 60 steps done (32%).** Last updated 2026-10-07.
 
-**Next up: Step 3.4 — `seed` command.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 3.5 — `verify` command.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -31,7 +31,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
-| 3 | Seeder CLI | 3/5 | IN PROGRESS |
+| 3 | Seeder CLI | 4/5 | IN PROGRESS |
 | 4 | Auth API | 0/4 | not started |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
@@ -74,8 +74,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 3.1 CLI scaffolding and `scrape` · `75df839`
 - [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
 - [x] 3.3 Year-correction policy · `7849054`
-- [ ] **3.4 `seed` command ← next**
-- [ ] 3.5 `verify` command
+- [x] 3.4 `seed` command · commit pending
+- [ ] **3.5 `verify` command ← next**
 
 **Chunk 4 — Auth API**
 
@@ -154,9 +154,9 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 38 passing, against real Postgres |
+| Database integration tests (`Hitster.Api.Tests`) | 47 passing, against real Postgres (includes the seeder's `seed` command) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
-| Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit` and `KeyUnverifiedQueueOnPageOrder` applied |
+| Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces only (`Abstractions/`); references Domain, no EF Core |
@@ -188,6 +188,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 2.3 | Identity tables renamed (`users`, `roles`, …); account entities live in Infrastructure | Spec §4.2 names the table `users`; Domain stays framework-free |
 | 2.4 | Persisted seat is `GamePlayerRecord`, session is `GameSessionRecord` (Infrastructure, `Persistence/Audit`); `target_cards` has a `> 0` check and its EF sentinel is moved off 0; `created_at`/`joined_at` default to `now()`; added unique `(session_id, turn_order)` and `(session_id, player_id)` | `GameSession` is the planned live-truth type name (§7.4); an explicit `TargetCards = 0` would otherwise be silently stored as 10; one result per player is "written once". Deleting a session cascades to its seats and results |
 | 3.1 | `scrape` signs in as the developer (PKCE, loopback redirect) and reads a file of playlist links, writing `<playlist-id>.csv` each; 50 per page; spec §8.1 and §11.3 updated, ADR-0004 added | Spotify's February 2026 changes: playlist tracks only for the owner or a collaborator, `/items` replaces `/tracks`, 50-item pages. Client credentials can't read any playlist |
+| 3.4 | `seed` takes `--playlist`; unaccepted rows are stored unplayable and linked, with no Deezer vote; rows without a year are skipped; `decks.source_playlist_id` made unique; seed tests drive the real CLI against Postgres | matched.csv doesn't carry the playlist id; spec §4.1 and step 3.5 expect unplayable tracks in decks; a rejected candidate's date is another recording's |
 | 3.3 | An earlier Spotify year is used and verified; only a Deezer-earlier disagreement or a single source is flagged (ADR-0005; spec §8.3 and CONTEXT.md updated). Policy lives in `Hitster.Domain/Rules` | Deezer gave a reissue year for 4 of 7 sampled tracks; the original rule would send about half a deck to review |
 | 3.2 | Plain `"<artist> <title>"` Deezer search; throttling detected as error code 4 as well as 429; a ×0.8 penalty for an unrequested live/remix/etc. version; `match` fetches `/track/{id}` for the best candidate's date; `matched.csv` keeps rejected candidates with `accepted = false` | Verified against the live API: advanced search returns nothing and throttling is HTTP 200; a live Queen take is within 3 s of the studio cut; search results have no release date |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
@@ -212,7 +213,7 @@ each is your call:
 ### Prompts amended with notes for later steps
 
 These later prompts gained bullets during implementation, so read them as written:
-3.1, 3.2, 3.4, 4.1, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
+3.1, 3.2, 3.4, 3.5, 4.1, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
 
 ---
 
@@ -696,7 +697,7 @@ SaveResultsAsync takes FinalStanding(PlayerId = the seat's game_players.id, Fina
 rejects empty or duplicate standings, a session that already has results, and seats from another session.)
 ```
 
-### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · IN PROGRESS (3/5)
+### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · IN PROGRESS (4/5)
 
 **Step 3.1 · DONE** · commit `75df839` · not yet run against real Spotify (needs your app's client id; see ADR-0004)
 
@@ -784,7 +785,7 @@ home: pure logic over Domain's YearSource. Agreement within 1 year → Deezer, v
 Spotify, verified; Deezer earlier → Deezer, unverified; one source only → that one, unverified; Manual wins.)
 ```
 
-**Step 3.4 · NEXT UP** · start here
+**Step 3.4 · DONE** · commit pending
 
 ```text
 Step 3.4 — `seed` command.
@@ -816,13 +817,29 @@ Implement the seed command wiring CSV → YearCorrectionPolicy → ITrackReposit
 green tests. This is the first point the seeder actually writes to the real schema from chunk 2 — after
 this step, `dotnet run -- seed matched.csv --deck "..." --region ES` against the dev container's db
 should produce rows you can inspect with psql.
+(As built: `seed matched.csv --playlist <link-or-id> --deck <name> --region <EN|ES>`. Every row with a year
+is upserted and linked to the deck; rows match didn't accept are stored with deezer_id null (unplayable)
+and their Deezer date gets no vote, since it belongs to a rejected candidate. Rows with no year are skipped
+and listed. A stored Manual year is passed to YearCorrectionPolicy, so re-seeding keeps it. is_active uses
+MeetsActivationThreshold over playable tracks only. New: ITrackRepository.GetBySpotifyIdAsync,
+IDeckRepository.UpsertAsync(deck, trackIds) (idempotent on source_playlist_id, replaces deck_tracks in one
+SaveChanges), and migration UniqueDeckSourcePlaylist. The database is built only when seed runs (a
+Func<ServiceProvider> passed to SeederCommandLine.Create), so scrape and match need no connection string.
+Tests run the real CLI against a TestDatabase in Hitster.Api.Tests/Seeding, which now references
+Hitster.Tools. An end-to-end match → seed of 4 real tracks into the dev database gave the right year for
+all 4; those rows were then deleted.)
 ```
 
-**Step 3.5 · to do**
+**Step 3.5 · NEXT UP** · start here
 
 ```text
 Step 3.5 — `verify` command.
 Read spec.md §8.1's verify command (report unverified years, disagreements, missing Deezer IDs).
+Step 3.4 links unplayable tracks (deezer_id null) to the deck, so verify can list them from the database.
+The database stores only the chosen year, not both votes, so "year disagreements" means the unverified
+tracks: under docs/adr/0005 a track is unverified exactly when Deezer's year was earlier than Spotify's, or
+only one source had a year. Report those with their year_source; don't re-fetch from Deezer. Run it as the
+seed tests do, through the CLI against a TestDatabase in Hitster.Api.Tests.
 Write a test FIRST: given a deck with a mix of verified/unverified/missing-Deezer-id tracks (seeded via
 the repositories from 3.4, or an in-memory fake), `verify --deck <id>` produces a report containing the
 right counts and lists the offending track ids.
@@ -1571,6 +1588,9 @@ the activation threshold from chunk 1 step 1.3); POST /api/admin/decks/{id}/rebu
 is_active flag.
 ITrackRepository.GetUnverifiedAsync(offset, limit) (step 2.5) throws on a negative offset or a limit below 1
 and sets no maximum: validate the query parameters and cap the page size in the endpoint.
+An admin's year edit or confirmation must set year_source = Manual (and year_verified = true): the seeder's
+re-seed only preserves Manual years (step 3.4), so any other edit would be overwritten on the next seed.
+The rebuild must count playable tracks only, as seed does.
 Implement Hitster.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
 ```
 

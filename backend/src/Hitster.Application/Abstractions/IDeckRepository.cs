@@ -11,4 +11,9 @@ public interface IDeckRepository
 
     // Any deck, active or not, so callers can tell "no such deck" from "not playable yet".
     Task<Deck?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    // Idempotent on source_playlist_id (spec.md §8.1 seed): creates the deck, or overwrites the stored one's name,
+    // region and is_active and returns it with its existing Id. Its deck_tracks become exactly trackIds, in the same
+    // transaction.
+    Task<Deck> UpsertAsync(Deck deck, IReadOnlyCollection<Guid> trackIds, CancellationToken cancellationToken = default);
 }
