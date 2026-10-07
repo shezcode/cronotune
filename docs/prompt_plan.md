@@ -72,7 +72,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 **Chunk 3 — Seeder CLI**
 
 - [x] 3.1 CLI scaffolding and `scrape` · `75df839`
-- [x] 3.2 `match` command and Deezer fuzzy matching · commit pending
+- [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
 - [ ] **3.3 Year-correction policy ← next**
 - [ ] 3.4 `seed` command
 - [ ] 3.5 `verify` command
@@ -730,7 +730,7 @@ skipped and counted. Only Spotify:ClientId is configured — PKCE has no secret,
 stored. Tests in Hitster.Tools.Tests stub HTTP and the browser (FakeAuthorizationCodeReceiver).)
 ```
 
-**Step 3.2 · DONE** · commit pending
+**Step 3.2 · DONE** · commit `bb4438a`
 
 ```text
 Step 3.2 — `match` command and Deezer fuzzy matching.
