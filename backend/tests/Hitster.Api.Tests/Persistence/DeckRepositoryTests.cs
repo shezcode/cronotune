@@ -60,6 +60,22 @@ public class DeckRepositoryTests(TestDatabase database) : IClassFixture<TestData
     }
 
     [Fact]
+    public async Task CountPlayableTracks_CountsOnlyTracksWithADeezerId_PerDeck()
+    {
+        var playable = await AddTrackAsync("count-a", deezerId: 1);
+        var alsoPlayable = await AddTrackAsync("count-b", deezerId: 2);
+        var unplayable = await AddTrackAsync("count-c", deezerId: null);
+        var mixed = await UsingRepositoryAsync(decks => decks.UpsertAsync(
+            new Deck { Name = "Mixed", Region = Region.ES, SourcePlaylistId = "pl-count-mixed", IsActive = true }, [playable, alsoPlayable, unplayable]));
+        var empty = await AddDeckAsync("Empty", isActive: true);
+
+        var counts = await UsingRepositoryAsync(decks => decks.CountPlayableTracksAsync([mixed.Id, empty.Id]));
+
+        Assert.Equal(2, counts[mixed.Id]);
+        Assert.Equal(0, counts[empty.Id]);
+    }
+
+    [Fact]
     public async Task SourcePlaylistId_IsUnique()
     {
         await AddDeckAsync("First", isActive: false, sourcePlaylistId: "pl-twice");
@@ -67,9 +83,9 @@ public class DeckRepositoryTests(TestDatabase database) : IClassFixture<TestData
         await Assert.ThrowsAsync<DbUpdateException>(() => AddDeckAsync("Second", isActive: false, sourcePlaylistId: "pl-twice"));
     }
 
-    private async Task<Guid> AddTrackAsync(string spotifyId)
+    private async Task<Guid> AddTrackAsync(string spotifyId, long? deezerId = null)
     {
-        var track = new Track { SpotifyId = spotifyId, Title = spotifyId, Artist = "Artist", ReleaseYear = 2000, YearSource = YearSource.Deezer };
+        var track = new Track { SpotifyId = spotifyId, DeezerId = deezerId, Title = spotifyId, Artist = "Artist", ReleaseYear = 2000, YearSource = YearSource.Deezer };
         await using var context = database.CreateDbContext();
         context.Tracks.Add(track);
         await context.SaveChangesAsync();

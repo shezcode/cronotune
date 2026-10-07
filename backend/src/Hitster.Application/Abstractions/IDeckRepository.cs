@@ -12,6 +12,10 @@ public interface IDeckRepository
     // Any deck, active or not, so callers can tell "no such deck" from "not playable yet".
     Task<Deck?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    // How many tracks a game could draw from each deck: those with a Deezer id (Track.IsPlayable). Every requested
+    // deck is present in the result, with 0 for an empty one.
+    Task<IReadOnlyDictionary<Guid, int>> CountPlayableTracksAsync(IReadOnlyCollection<Guid> deckIds, CancellationToken cancellationToken = default);
+
     // Idempotent on source_playlist_id (spec.md §8.1 seed): creates the deck, or overwrites the stored one's name,
     // region and is_active and returns it with its existing Id. Its deck_tracks become exactly trackIds, in the same
     // transaction.
