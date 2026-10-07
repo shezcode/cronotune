@@ -13,9 +13,9 @@
 
 ## Progress
 
-**21 of 60 steps done (35%).** Last updated 2026-10-07.
+**22 of 60 steps done (37%).** Last updated 2026-10-07.
 
-**Next up: Step 4.2 — Registration and login.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 4.3 — Refresh token rotation.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -32,7 +32,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 1 | Domain rules engine | 9/9 | DONE |
 | 2 | Persistence | 5/5 | DONE |
 | 3 | Seeder CLI | 5/5 | DONE |
-| 4 | Auth API | 1/4 | in progress |
+| 4 | Auth API | 2/4 | in progress |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
 | 7 | Round loop completion | 0/4 | not started |
@@ -80,8 +80,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 **Chunk 4 — Auth API**
 
 - [x] 4.1 Guest token issuance · `5ecd442`
-- [ ] **4.2 Registration and login ← next**
-- [ ] 4.3 Refresh token rotation
+- [x] 4.2 Registration and login · commit pending
+- [ ] **4.3 Refresh token rotation ← next**
 - [ ] 4.4 JWT bearer middleware wiring
 
 **Chunk 5 — Decks & Rooms REST**
@@ -154,7 +154,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 54 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the guest-token endpoint through `WebApplicationFactory`) |
+| Database integration tests (`Hitster.Api.Tests`) | 62 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the auth endpoints through `WebApplicationFactory`) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -192,6 +192,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 3.3 | An earlier Spotify year is used and verified; only a Deezer-earlier disagreement or a single source is flagged (ADR-0005; spec §8.3 and CONTEXT.md updated). Policy lives in `Hitster.Domain/Rules` | Deezer gave a reissue year for 4 of 7 sampled tracks; the original rule would send about half a deck to review |
 | 3.2 | Plain `"<artist> <title>"` Deezer search; throttling detected as error code 4 as well as 429; a ×0.8 penalty for an unrequested live/remix/etc. version; `match` fetches `/track/{id}` for the best candidate's date; `matched.csv` keeps rejected candidates with `accepted = false` | Verified against the live API: advanced search returns nothing and throttling is HTTP 200; a live Queen take is within 3 s of the studio cut; search results have no release date |
 | 4.1 | JWT issuing lives in `Hitster.Application/Auth`; `Jwt:Key`/`Jwt:Issuer` are read eagerly in `Program.cs` into a `JwtOptions` (key of 32+ bytes or the host won't start); `appsettings.Development.json` carries a dev-only key; the `typ` claim is a payload claim | No DB dependency; same fail-fast as the connection string; compose files already pass `Jwt__Key`/`Jwt__Issuer` |
+| 4.2 | Login also issues the first refresh token (`IRefreshTokenStore.IssueAsync`, hex SHA-256 stored); `UserManager.CheckPasswordAsync` rather than `SignInManager` (no cookies, no lockout); `RequireUniqueEmail` on, passwords 8+ characters with no symbol required; register returns 409 for a taken email and 400 for bad input | The login response needs a refresh token before 4.3 exists; this is a bearer-token API, so SignInManager adds nothing; a symbol rule is hostile in a party game |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
@@ -889,7 +890,7 @@ connection string through `UseSetting` — that works with the eager reads, so n
 `Program` is now `partial` for `WebApplicationFactory<Program>`.)
 ```
 
-**Step 4.2 · NEXT UP** · start here
+**Step 4.2 · DONE** · commit pending
 
 ```text
 Step 4.2 — Registration and login.
@@ -903,9 +904,13 @@ Implement using ASP.NET Core Identity's UserManager/SignInManager (ApplicationUs
 Step 4.1 built the token side: add the 15-minute access-token method to `IJwtTokenService`
 (`Hitster.Application/Auth`, signed with the same `JwtOptions`) and test through `AuthApiFactory`, giving it a
 `TestDatabase` connection string via `UseSetting`, since the endpoints now touch the database.
+(As built: `IJwtTokenService.IssueUserToken` (typ = "user"); register/login in `AuthController` through
+`UserManager`; `AuthApiFactory` takes a `ConnectionString`. Login calls `IRefreshTokenStore.IssueAsync`
+(Application/Abstractions, implemented in Infrastructure/Identity) — step 4.3 extends that store with rotate and
+revoke, and reuses its hash. Validation attributes on records go on the constructor parameters.)
 ```
 
-**Step 4.3 · to do**
+**Step 4.3 · NEXT UP** · start here
 
 ```text
 Step 4.3 — Refresh token rotation.
