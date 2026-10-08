@@ -1,0 +1,28 @@
+.reveal {
+  text-align: center;
+}
+
+.year {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.artist {
+  margin: 0 0 0.5rem;
+}
+
+/* Colour is never the only signal: the text carries the outcome too. */
+.outcome[data-outcome='Correct'] {
+  color: #1b5e20;
+}
+
+.outcome[data-outcome='Incorrect'] {
+  color: #b71c1c;
+}

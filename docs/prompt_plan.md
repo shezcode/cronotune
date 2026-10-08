@@ -1334,6 +1334,9 @@ a full regression pass before starting the frontend chunks.
 
 ### Chunk 10 — Frontend foundations (`frontend/client`) · not started (0/5)
 
+Chunks 10–11 run in parallel with the backend: follow `docs/frontend_plan.md` for their order, extra
+steps, and amendments to the prompts below.
+
 **Step 10.1 · to do**
 
 ```text

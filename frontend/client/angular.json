@@ -24,14 +24,14 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/material-theme.scss", "src/styles.css"],
-            "server": "src/main.server.ts",
-            "outputMode": "server",
+            "styles": [
+              "src/material-theme.scss",
+              "src/styles.css"
+            ],
             "security": {
-              "allowedHosts": ["localhost"]
-            },
-            "ssr": {
-              "entry": "src/server.ts"
+              "allowedHosts": [
+                "localhost"
+              ]
             }
           },
           "configurations": {
@@ -48,12 +48,29 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.production.ts"
+                }
+              ]
             },
             "development": {
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "fake": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/dev-backend.ts",
+                  "with": "src/environments/dev-backend.fake.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -61,7 +78,10 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "allowedHosts": ["localhost"]
+            "allowedHosts": [
+              "localhost"
+            ],
+            "proxyConfig": "proxy.conf.json"
           },
           "configurations": {
             "production": {
@@ -69,6 +89,9 @@
             },
             "development": {
               "buildTarget": "hitster-client:build:development"
+            },
+            "fake": {
+              "buildTarget": "hitster-client:build:fake"
             }
           },
           "defaultConfiguration": "development"

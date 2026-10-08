@@ -1,3 +1,26 @@
 import { Routes } from '@angular/router';
+import { hasSession } from './core/auth/has-session.guard';
 
-export const routes: Routes = [];
+export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/home/home').then((m) => m.Home),
+  },
+  {
+    path: 'lobby/:roomCode',
+    canActivate: [hasSession],
+    loadComponent: () => import('./features/lobby/lobby').then((m) => m.Lobby),
+  },
+  {
+    path: 'game/:roomCode',
+    canActivate: [hasSession],
+    loadComponent: () => import('./features/game/game-board/game-board').then((m) => m.GameBoard),
+  },
+  {
+    path: 'results/:roomCode',
+    canActivate: [hasSession],
+    loadComponent: () => import('./features/game/results/results').then((m) => m.Results),
+  },
+  { path: '**', redirectTo: '' },
+];

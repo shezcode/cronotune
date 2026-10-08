@@ -1,0 +1,345 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { GameStore } from './game.store';
+import { SignalrService } from '../core/realtime/signalr.service';
+import { AuthService } from '../core/auth/auth.service';
+import {
+  Card,
+  GameStartedEvent,
+  GameStateEvent,
+  HubEvent,
+  HubEventMap,
+  HubEventName,
+  PlayerDto,
+  RoundResolvedEvent,
+} from '../core/api/contract';
+
+const ME = 'me';
+const BOT = 'bot';
+
+const card = (releaseYear: number, title = `T${releaseYear}`): Card => ({
+  title,
+  artist: 'A',
+  releaseYear,
+});
+const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> = {}): PlayerDto => ({
+  playerId,
+  displayName: playerId.toUpperCase(),
+  turnOrder,
+  isConnected: true,
+  isReady: false,
+  ...extra,
+});
+
+function setup() {
+  const subjects = new Map<HubEventName, Subject<unknown>>(
+    Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
+  );
+  const hub = {
+    on: (name: HubEventName) => subjects.get(name)!.asObservable(),
+  };
+  const playerId = signal<string | null>(ME);
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: SignalrService, useValue: hub },
+      { provide: AuthService, useValue: { currentPlayerId: playerId } },
+    ],
+  });
+  const store = TestBed.inject(GameStore);
+  const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) =>
+    subjects.get(name)!.next(payload);
+  return { store, emit, playerId };
+}
+
+const started = (): GameStartedEvent => ({
+  players: [player(ME, 0), player(BOT, 1)],
+  turnOrder: [ME, BOT],
+  startingCards: [
+    { playerId: ME, card: card(1990) },
+    { playerId: BOT, card: card(2000) },
+  ],
+});
+
+const turn = (active = ME, roundNumber = 1) => ({
+  roundId: `r${roundNumber}`,
+  activePlayerId: active,
+  roundNumber,
+  deadlineUtc: '2026-01-01T00:00:45Z',
+});
+
+describe('GameStore', () => {
+  it('starts in the lobby with nothing known', () => {
+    const { store } = setup();
+    expect(store.phase()).toBe('lobby');
+    expect(store.players()).toEqual([]);
+    expect(store.myTimeline()).toEqual([]);
+    expect(store.lastReveal()).toBeNull();
+  });
+
+  describe('lobby', () => {
+    it('PlayerJoined adds a connected, not-ready player; players stay ordered by turnOrder', () => {
+      const { store, emit } = setup();
+      emit('PlayerJoined', { playerId: BOT, displayName: 'Bot', turnOrder: 1 });
+      emit('PlayerJoined', { playerId: ME, displayName: 'Me', turnOrder: 0 });
+
+      expect(store.players().map((p) => p.playerId)).toEqual([ME, BOT]);
+      expect(store.players()[1]).toEqual(player(BOT, 1, { displayName: 'Bot' }));
+    });
+
+    it('a repeated PlayerJoined does not duplicate the player', () => {
+      const { store, emit } = setup();
+      emit('PlayerJoined', { playerId: ME, displayName: 'Me', turnOrder: 0 });
+      emit('PlayerJoined', { playerId: ME, displayName: 'Me', turnOrder: 0 });
+      expect(store.players()).toHaveLength(1);
+    });
+
+    it('PlayerLeft removes the player', () => {
+      const { store, emit } = setup();
+      store.applyLobby([player(ME, 0), player(BOT, 1)]);
+      emit('PlayerLeft', { playerId: BOT });
+      expect(store.players().map((p) => p.playerId)).toEqual([ME]);
+    });
+
+    it('PlayerConnectionChanged and PlayerReadyChanged update that player', () => {
+      const { store, emit } = setup();
+      store.applyLobby([player(ME, 0), player(BOT, 1)]);
+
+      emit('PlayerConnectionChanged', { playerId: BOT, isConnected: false });
+      emit('PlayerReadyChanged', { playerId: ME, ready: true });
+
+      expect(store.players().find((p) => p.playerId === BOT)?.isConnected).toBe(false);
+      expect(store.players().find((p) => p.playerId === ME)?.isReady).toBe(true);
+    });
+
+    it('amHost is true for the connected player with the lowest turnOrder', () => {
+      const { store, emit } = setup();
+      store.applyLobby([player(ME, 0), player(BOT, 1)]);
+      expect(store.amHost()).toBe(true);
+
+      emit('PlayerConnectionChanged', { playerId: ME, isConnected: false });
+      expect(store.amHost()).toBe(false);
+    });
+
+    it('amHost is false for everyone else', () => {
+      const { store } = setup();
+      store.applyLobby([player(BOT, 0), player(ME, 1)]);
+      expect(store.amHost()).toBe(false);
+    });
+
+    it('readyCount counts connected ready players', () => {
+      const { store } = setup();
+      store.applyLobby([
+        player(ME, 0, { isReady: true }),
+        player(BOT, 1, { isReady: true, isConnected: false }),
+        player('c', 2),
+      ]);
+      expect(store.readyCount()).toBe(1);
+    });
+  });
+
+  describe('game', () => {
+    it('GameStarted sets players, turn order, starting timelines and zero tokens', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+
+      expect(store.gameStarted()).toBe(true);
+      expect(store.turnOrder()).toEqual([ME, BOT]);
+      expect(store.myTimeline()).toEqual([card(1990)]);
+      expect(store.timelineOf(BOT)).toEqual([card(2000)]);
+      expect(store.myTokens()).toBe(0);
+    });
+
+    it('TurnStarted updates roundState and phase', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn());
+
+      expect(store.roundState()).toEqual({
+        roundId: 'r1',
+        activePlayerId: ME,
+        roundNumber: 1,
+        deadlineUtc: '2026-01-01T00:00:45Z',
+      });
+      expect(store.phase()).toBe('awaitingPlacement');
+      expect(store.isMyTurn()).toBe(true);
+    });
+
+    it("isMyTurn is false on someone else's turn", () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn(BOT));
+      expect(store.isMyTurn()).toBe(false);
+    });
+
+    it('AudioReady stores the token', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('AudioReady', { audioToken: 'tok-1' });
+      expect(store.audioToken()).toBe('tok-1');
+    });
+
+    it('a second AudioReady within one turn means the track was skipped', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('AudioReady', { audioToken: 'tok-1' });
+      expect(store.skippedThisTurn()).toBe(false);
+
+      emit('AudioReady', { audioToken: 'tok-2' });
+
+      expect(store.skippedThisTurn()).toBe(true);
+      expect(store.audioToken()).toBe('tok-2');
+    });
+
+    it('TurnStarted clears the audio token, skip flag, placement and reveal of the previous turn', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('AudioReady', { audioToken: 'a' });
+      emit('AudioReady', { audioToken: 'b' });
+      emit('PlacementLocked', { playerId: ME, lowerBoundYear: 1, upperBoundYear: 2 });
+
+      emit('TurnStarted', turn(BOT, 2));
+
+      expect(store.audioToken()).toBeNull();
+      expect(store.skippedThisTurn()).toBe(false);
+      expect(store.placement()).toBeNull();
+      expect(store.lastReveal()).toBeNull();
+    });
+
+    it('TokensChanged updates that player and exposes mine', () => {
+      const { store, emit } = setup();
+      emit('TokensChanged', { playerId: ME, tokens: 2 });
+      emit('TokensChanged', { playerId: BOT, tokens: 1 });
+      expect(store.myTokens()).toBe(2);
+      expect(store.tokensOf(BOT)).toBe(1);
+    });
+
+    it('PlacementLocked moves to placementLocked and records the claimed interval', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('PlacementLocked', { playerId: ME, lowerBoundYear: 1990, upperBoundYear: 2000 });
+
+      expect(store.phase()).toBe('placementLocked');
+      expect(store.isMyTurn()).toBe(false);
+      expect(store.placement()).toEqual({ playerId: ME, lowerBoundYear: 1990, upperBoundYear: 2000 });
+    });
+
+    it('RoundResolved moves to revealed, keeps the payload, and does not touch any timeline', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn());
+      const resolved: RoundResolvedEvent = {
+        roundId: 'r1',
+        track: card(1995, 'Song'),
+        outcome: 'Correct',
+        awardedToPlayerId: ME,
+        tokenAwarded: true,
+      };
+
+      emit('RoundResolved', resolved);
+
+      expect(store.phase()).toBe('revealed');
+      expect(store.lastReveal()).toEqual(resolved);
+      expect(store.myTimeline()).toEqual([card(1990)]);
+    });
+
+    it('TimelineChanged replaces that player\'s timeline, sorted by year', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TimelineChanged', { playerId: ME, cards: [card(2001), card(1985), card(1990)] });
+
+      expect(store.myTimeline().map((c) => c.releaseYear)).toEqual([1985, 1990, 2001]);
+      expect(store.timelineOf(BOT)).toEqual([card(2000)]);
+    });
+
+    it('GameEnded moves to ended and keeps the standings', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('GameEnded', { winnerId: ME, finalStandings: [{ playerId: ME, cardCount: 10 }] });
+
+      expect(store.phase()).toBe('ended');
+      expect(store.result()?.winnerId).toBe(ME);
+    });
+
+    it('GameError is kept for the UI to show', () => {
+      const { store, emit } = setup();
+      emit('GameError', { code: 'x', message: 'Not your turn' });
+      expect(store.lastError()?.message).toBe('Not your turn');
+      store.clearError();
+      expect(store.lastError()).toBeNull();
+    });
+  });
+
+  describe('GameState snapshot', () => {
+    const snapshot = (): GameStateEvent => ({
+      players: [player(ME, 0), player(BOT, 1, { isConnected: false })],
+      turnOrder: [ME, BOT],
+      tokens: [
+        { playerId: ME, tokens: 3 },
+        { playerId: BOT, tokens: 0 },
+      ],
+      timelines: [
+        { playerId: ME, cards: [card(1980), card(1990)] },
+        { playerId: BOT, cards: [card(2000)] },
+      ],
+      currentRound: { activePlayerId: BOT, roundNumber: 4, deadlineUtc: '2026-01-01T00:01:00Z' },
+      audioToken: 'live',
+    });
+
+    it('replaces the whole projection', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TokensChanged', { playerId: ME, tokens: 1 });
+      emit('RoundResolved', {
+        roundId: 'old',
+        track: card(1),
+        outcome: 'Incorrect',
+        awardedToPlayerId: null,
+        tokenAwarded: false,
+      });
+
+      emit('GameState', snapshot());
+
+      expect(store.gameStarted()).toBe(true);
+      expect(store.players()[1].isConnected).toBe(false);
+      expect(store.myTokens()).toBe(3);
+      expect(store.myTimeline()).toEqual([card(1980), card(1990)]);
+      expect(store.roundState()?.activePlayerId).toBe(BOT);
+      expect(store.roundState()?.roundNumber).toBe(4);
+      expect(store.audioToken()).toBe('live');
+      expect(store.phase()).toBe('awaitingPlacement');
+      expect(store.lastReveal()).toBeNull();
+    });
+
+    it('does not mistake the snapshot token for a skip', () => {
+      const { store, emit } = setup();
+      emit('GameState', snapshot());
+      emit('AudioReady', { audioToken: 'live' });
+      expect(store.skippedThisTurn()).toBe(false);
+    });
+  });
+
+  describe('identity', () => {
+    it('recognises "me" from the auth service', () => {
+      const { store, emit, playerId } = setup();
+      emit('GameStarted', started());
+      playerId.set(BOT);
+      expect(store.myTimeline()).toEqual([card(2000)]);
+    });
+  });
+
+  describe('reset', () => {
+    it('forgets everything', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn());
+
+      store.reset();
+
+      expect(store.phase()).toBe('lobby');
+      expect(store.players()).toEqual([]);
+      expect(store.gameStarted()).toBe(false);
+      expect(store.roundState()).toBeNull();
+    });
+  });
+});

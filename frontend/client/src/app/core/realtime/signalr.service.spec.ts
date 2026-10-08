@@ -1,0 +1,152 @@
+import { TestBed } from '@angular/core/testing';
+import { SignalrService } from './signalr.service';
+import { HUB_CONNECTION_FACTORY, HubConnectionOptions } from './hub-connection';
+import { FakeHubConnection } from './fake-hub-connection';
+import { AuthService } from '../auth/auth.service';
+import { API_BASE } from '../api/api-base';
+import { HubEvent, HubEventName } from '../api/contract';
+import { signal } from '@angular/core';
+
+function setup(apiBase = '') {
+  const connection = new FakeHubConnection();
+  const created: HubConnectionOptions[] = [];
+  const token = signal<string | null>('tok-1');
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: API_BASE, useValue: apiBase },
+      { provide: AuthService, useValue: { currentToken: token } },
+      {
+        provide: HUB_CONNECTION_FACTORY,
+        useValue: (options: HubConnectionOptions) => {
+          created.push(options);
+          return connection;
+        },
+      },
+    ],
+  });
+  return { service: TestBed.inject(SignalrService), connection, created, token };
+}
+
+describe('SignalrService', () => {
+  it('connect() builds a connection to API_BASE + /hubs/game with the current auth token', async () => {
+    const { service, connection, created, token } = setup('https://api.example.com');
+
+    await service.connect();
+
+    expect(created).toHaveLength(1);
+    expect(created[0].url).toBe('https://api.example.com/hubs/game');
+    expect(created[0].accessTokenFactory()).toBe('tok-1');
+    token.set('tok-2');
+    expect(created[0].accessTokenFactory()).toBe('tok-2');
+    expect(connection.started).toBe(true);
+    expect(service.connectionState()).toBe('connected');
+  });
+
+  it('connect() is idempotent', async () => {
+    const { service, created } = setup();
+    await service.connect();
+    await service.connect();
+    expect(created).toHaveLength(1);
+  });
+
+  it('stays disconnected when start fails, and the error propagates', async () => {
+    const { service, connection } = setup();
+    connection.startError = new Error('no route');
+
+    await expect(service.connect()).rejects.toThrow('no route');
+    expect(service.connectionState()).toBe('disconnected');
+  });
+
+  it.each(Object.values(HubEvent))('exposes %s as a typed observable', async (name) => {
+    const { service, connection } = setup();
+    await service.connect();
+    const received: unknown[] = [];
+    service.on(name as HubEventName).subscribe((p) => received.push(p));
+
+    connection.emit(name, { sample: 1 });
+
+    expect(received).toEqual([{ sample: 1 }]);
+  });
+
+  it('delivers events to subscribers made before connect()', async () => {
+    const { service, connection } = setup();
+    const received: unknown[] = [];
+    service.on('PlayerLeft').subscribe((p) => received.push(p));
+
+    await service.connect();
+    connection.emit('PlayerLeft', { playerId: 'p2' });
+
+    expect(received).toEqual([{ playerId: 'p2' }]);
+  });
+
+  it('tracks reconnecting, reconnected and closed in connectionState', async () => {
+    const { service, connection } = setup();
+    await service.connect();
+
+    connection.simulateReconnecting();
+    expect(service.connectionState()).toBe('reconnecting');
+    connection.simulateReconnected();
+    expect(service.connectionState()).toBe('connected');
+    connection.simulateClosed();
+    expect(service.connectionState()).toBe('disconnected');
+  });
+
+  it('wraps the client->server methods with one object argument each', async () => {
+    const { service, connection } = setup();
+    await service.connect();
+
+    await service.joinRoom('ABC123');
+    await service.setReady(true);
+    await service.startGame();
+    await service.submitGuess({ title: 'T', artist: 'A' });
+    await service.submitPlacement({ lowerBoundYear: 1985, upperBoundYear: 1992 });
+    await service.useSkipToken();
+    await service.leaveRoom();
+
+    expect(connection.invocations).toEqual([
+      { method: 'JoinRoom', args: [{ roomCode: 'ABC123' }] },
+      { method: 'SetReady', args: [{ ready: true }] },
+      { method: 'StartGame', args: [] },
+      { method: 'SubmitGuess', args: [{ title: 'T', artist: 'A' }] },
+      { method: 'SubmitPlacement', args: [{ lowerBoundYear: 1985, upperBoundYear: 1992 }] },
+      { method: 'UseSkipToken', args: [] },
+      { method: 'LeaveRoom', args: [] },
+    ]);
+  });
+
+  it('rejoins the current room after an automatic reconnect', async () => {
+    const { service, connection } = setup();
+    await service.connect();
+    await service.joinRoom('ABC123');
+    connection.invocations.length = 0;
+
+    connection.simulateReconnecting();
+    connection.simulateReconnected();
+
+    expect(connection.invocations).toEqual([{ method: 'JoinRoom', args: [{ roomCode: 'ABC123' }] }]);
+  });
+
+  it('does not rejoin after leaving the room', async () => {
+    const { service, connection } = setup();
+    await service.connect();
+    await service.joinRoom('ABC123');
+    await service.leaveRoom();
+    connection.invocations.length = 0;
+
+    connection.simulateReconnected();
+
+    expect(connection.invocations).toEqual([]);
+  });
+
+  it('disconnect() stops the connection and allows a fresh connect()', async () => {
+    const { service, connection, created } = setup();
+    await service.connect();
+
+    await service.disconnect();
+    expect(connection.stopped).toBe(true);
+    expect(service.connectionState()).toBe('disconnected');
+
+    await service.connect();
+    expect(created).toHaveLength(2);
+  });
+});
