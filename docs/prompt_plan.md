@@ -87,7 +87,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 **Chunk 5 — Decks & Rooms REST**
 
 - [x] 5.1 Deck listing · `d3e7bd3`
-- [x] 5.2 Room creation · commit pending
+- [x] 5.2 Room creation · `89b9db6`
 - [ ] **5.3 Room join and lobby state ← next**
 
 **Chunk 6 — SignalR hub skeleton + live-truth registry**
@@ -975,7 +975,7 @@ green tests.
 `{ id, name, region, trackCount }` only; a test asserts the exact property set. Tests: `Decks/DecksApiTests.cs`.)
 ```
 
-**Step 5.2 · DONE** · commit pending
+**Step 5.2 · DONE** · `89b9db6`
 
 ```text
 Step 5.2 — Room creation.
