@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ITrackRepository, TrackRepository>();
         services.AddScoped<IDeckRepository, DeckRepository>();
         services.AddScoped<IGameResultRepository, GameResultRepository>();
+        services.AddScoped<IGameSessionRepository, GameSessionRepository>();
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.TryAddSingleton(TimeProvider.System);
 

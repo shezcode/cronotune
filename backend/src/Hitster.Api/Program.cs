@@ -1,5 +1,6 @@
 using System.Text;
 using Hitster.Application.Auth;
+using Hitster.Application.Game;
 using Hitster.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddHitsterInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
+builder.Services.AddSingleton<GameSessionRegistry>();
 
 // Read eagerly, like the connection string: a missing or short key stops the host at startup.
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
