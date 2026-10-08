@@ -13,9 +13,9 @@
 
 ## Progress
 
-**13 of 60 steps done (22%).** Last updated 2026-09-15.
+**21 of 60 steps done (35%).** Last updated 2026-10-07.
 
-**Next up: Step 2.4 — Game audit tables (game_sessions, game_players, game_results).** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 4.2 — Registration and login.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -30,9 +30,9 @@ When a step lands: tick it in the checklist with its commit, change its status l
 |---|---|---|---|
 | 0 | Repo, CI, and Docker consolidation | 1/1 | DONE |
 | 1 | Domain rules engine | 9/9 | DONE |
-| 2 | Persistence | 3/5 | IN PROGRESS |
-| 3 | Seeder CLI | 0/5 | not started |
-| 4 | Auth API | 0/4 | not started |
+| 2 | Persistence | 5/5 | DONE |
+| 3 | Seeder CLI | 5/5 | DONE |
+| 4 | Auth API | 1/4 | in progress |
 | 5 | Decks & Rooms REST | 0/3 | not started |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
 | 7 | Round loop completion | 0/4 | not started |
@@ -66,21 +66,21 @@ When a step lands: tick it in the checklist with its commit, change its status l
 - [x] 2.1 DbContext skeleton and connectivity proof · `ae505a6`
 - [x] 2.2 Catalogue tables (tracks, decks, deck_tracks) · `184d42a`
 - [x] 2.3 Account tables (users, user_stats, refresh_tokens) · `4f7b9ca`
-- [ ] **2.4 Game audit tables (game_sessions, game_players, game_results) ← next**
-- [ ] 2.5 Repository interfaces and implementations
+- [x] 2.4 Game audit tables (game_sessions, game_players, game_results) · `b0f960f`
+- [x] 2.5 Repository interfaces and implementations · `d09b63f`
 
 **Chunk 3 — Seeder CLI**
 
-- [ ] 3.1 CLI scaffolding and `scrape`
-- [ ] 3.2 `match` command and Deezer fuzzy matching
-- [ ] 3.3 Year-correction policy
-- [ ] 3.4 `seed` command
-- [ ] 3.5 `verify` command
+- [x] 3.1 CLI scaffolding and `scrape` · `75df839`
+- [x] 3.2 `match` command and Deezer fuzzy matching · `bb4438a`
+- [x] 3.3 Year-correction policy · `7849054`
+- [x] 3.4 `seed` command · `8637f6a`
+- [x] 3.5 `verify` command · `75e902b`
 
 **Chunk 4 — Auth API**
 
-- [ ] 4.1 Guest token issuance
-- [ ] 4.2 Registration and login
+- [x] 4.1 Guest token issuance · `5ecd442`
+- [ ] **4.2 Registration and login ← next**
 - [ ] 4.3 Refresh token rotation
 - [ ] 4.4 JWT bearer middleware wiring
 
@@ -152,19 +152,21 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Check | Result |
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
-| Domain unit tests (`Hitster.Domain.Tests`) | 135 passing |
-| Database integration tests (`Hitster.Api.Tests`) | 15 passing, against real Postgres |
+| Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
+| Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
+| Database integration tests (`Hitster.Api.Tests`) | 54 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the guest-token endpoint through `WebApplicationFactory`) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
-| Dev database (`db` service) | migrations `AddCatalogue` and `AddAccounts` applied |
+| Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
+| `Hitster.Application` | repository interfaces (`Abstractions/`) and JWT issuing (`Auth/`); references Domain and `Microsoft.IdentityModel.JsonWebTokens`, no EF Core |
 
 Environment facts the remaining steps rely on:
 
 - The dev container has **no Docker** by design. Integration tests create and drop their own
   `hitster_test_<guid>` databases on the server in `ConnectionStrings__Default`; CI runs a Postgres
   service container for the same tests. See `docs/adr/0003-integration-tests-on-throwaway-databases.md`.
-- `dotnet-ef` 10.0.12 is installed globally. Because the dev database is already migrated, **schema
+- `dotnet-ef` 10.0.12 is installed globally (in `~/.dotnet/tools`, which may need adding to `PATH`). Because the dev database is already migrated (Docker `postgres:16-alpine` on host port 5433; set `DOTNET_ROOT=/usr/lib/dotnet` so the .NET 10 SDK is used), **schema
   changes must be new migrations**, never edits to existing ones.
 
 ### Decisions made during implementation
@@ -184,6 +186,13 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 2.1 | No Testcontainers: throwaway databases on real Postgres, plus a CI Postgres service | The dev container forbids Docker (ADR-0003; spec §5 updated) |
 | 2.2 | Enums stored as text; `match_confidence` 0–1 check; timestamps are shadow properties stamped in `SaveChanges`; EF Core pinned to 10.0.12 | New enum members can't renumber rows; bulk or raw-SQL updates must set `updated_at` themselves |
 | 2.3 | Identity tables renamed (`users`, `roles`, …); account entities live in Infrastructure | Spec §4.2 names the table `users`; Domain stays framework-free |
+| 2.4 | Persisted seat is `GamePlayerRecord`, session is `GameSessionRecord` (Infrastructure, `Persistence/Audit`); `target_cards` has a `> 0` check and its EF sentinel is moved off 0; `created_at`/`joined_at` default to `now()`; added unique `(session_id, turn_order)` and `(session_id, player_id)` | `GameSession` is the planned live-truth type name (§7.4); an explicit `TargetCards = 0` would otherwise be silently stored as 10; one result per player is "written once". Deleting a session cascades to its seats and results |
+| 3.1 | `scrape` signs in as the developer (PKCE, loopback redirect) and reads a file of playlist links, writing `<playlist-id>.csv` each; 50 per page; spec §8.1 and §11.3 updated, ADR-0004 added | Spotify's February 2026 changes: playlist tracks only for the owner or a collaborator, `/items` replaces `/tracks`, 50-item pages. Client credentials can't read any playlist |
+| 3.4 | `seed` takes `--playlist`; unaccepted rows are stored unplayable and linked, with no Deezer vote; rows without a year are skipped; `decks.source_playlist_id` made unique; seed tests drive the real CLI against Postgres | matched.csv doesn't carry the playlist id; spec §4.1 and step 3.5 expect unplayable tracks in decks; a rejected candidate's date is another recording's |
+| 3.3 | An earlier Spotify year is used and verified; only a Deezer-earlier disagreement or a single source is flagged (ADR-0005; spec §8.3 and CONTEXT.md updated). Policy lives in `Hitster.Domain/Rules` | Deezer gave a reissue year for 4 of 7 sampled tracks; the original rule would send about half a deck to review |
+| 3.2 | Plain `"<artist> <title>"` Deezer search; throttling detected as error code 4 as well as 429; a ×0.8 penalty for an unrequested live/remix/etc. version; `match` fetches `/track/{id}` for the best candidate's date; `matched.csv` keeps rejected candidates with `accepted = false` | Verified against the live API: advanced search returns nothing and throttling is HTTP 200; a live Queen take is within 3 s of the studio cut; search results have no release date |
+| 4.1 | JWT issuing lives in `Hitster.Application/Auth`; `Jwt:Key`/`Jwt:Issuer` are read eagerly in `Program.cs` into a `JwtOptions` (key of 32+ bytes or the host won't start); `appsettings.Development.json` carries a dev-only key; the `typ` claim is a payload claim | No DB dependency; same fail-fast as the connection string; compose files already pass `Jwt__Key`/`Jwt__Issuer` |
+| 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
 
@@ -195,13 +204,17 @@ each is your call:
 - [ ] **`targetCards` range** (step 5.2): suggested 2–20, default 10.
 - [ ] **Token at the cap** (step 7.1): recommended that `RoundResolved.tokenAwarded` is `false` when the
   player already holds 3 tokens.
+- [ ] **First real scrape** (step 3.1): create the Spotify app (redirect URI `http://127.0.0.1:8888/callback`),
+  set `Spotify:ClientId` with user-secrets, paste your playlist links into
+  `backend/src/Hitster.Tools/catalogue/playlists.txt`, and run `scrape`. Also decide whether the scraped CSVs
+  are committed.
 - [ ] Still open from spec §14: check the printed rulebook against §2, check the San Valero TFG rubric,
   and measure the manual year-correction rate once the first deck is seeded.
 
 ### Prompts amended with notes for later steps
 
 These later prompts gained bullets during implementation, so read them as written:
-3.1, 3.4, 4.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1.
+3.1, 3.2, 3.4, 3.5, 4.1, 4.2, 4.4, 5.1, 5.2, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
 
 ---
 
@@ -558,7 +571,7 @@ This closes chunk 1. Run the full Hitster.Domain.Tests suite once more and confi
 before starting chunk 2 — this is the code a tribunal/reviewer will read first, so leave it clean.
 ```
 
-### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`) · IN PROGRESS (3/5)
+### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`) · DONE (5/5)
 
 **Step 2.1 · DONE** · commit `ae505a6`
 
@@ -629,7 +642,7 @@ Implement:
   - migration `AddAccounts`, applied and tested green
 ```
 
-**Step 2.4 · NEXT UP** · start here
+**Step 2.4 · DONE** · commit `b0f960f`
 
 ```text
 Step 2.4 — Game audit tables (game_sessions, game_players, game_results).
@@ -649,7 +662,7 @@ constraint for exactly-one-of via .HasCheckConstraint() in the configuration. Mi
 applied and tested green.
 ```
 
-**Step 2.5 · to do**
+**Step 2.5 · DONE** · commit `d09b63f`
 
 ```text
 Step 2.5 — Repository interfaces and implementations.
@@ -675,11 +688,19 @@ extension from step 2.1. Confirm all tests green.
 This closes chunk 2. The seeder (chunk 3) and the API (chunks 4+) both build on ITrackRepository/
 IDeckRepository from this step — nothing further to wire yet, but confirm `dotnet build` across the whole
 backend/HitsterOnline.slnx solution succeeds now that Application has real content.
+(As built: interfaces in Hitster.Application/Abstractions/, internal implementations in
+Persistence/Repositories/, registered scoped. GetByDeezerIdAsync returns every holder, since deezer_id isn't
+unique. UpsertAsync loads by spotify_id, overwrites every catalogue field, returns the stored track (with its
+existing Id) and marks updated_at modified so SaveChanges stamps it even when nothing changed.
+GetUnverifiedAsync(offset, limit) orders by created_at, then id; migration KeyUnverifiedQueueOnPageOrder
+re-keys ix_tracks_unverified_year on (created_at, id). GetActiveDecksAsync reads is_active, ordered by name.
+SaveResultsAsync takes FinalStanding(PlayerId = the seat's game_players.id, FinalRank, CardsAtEnd, Won), and
+rejects empty or duplicate standings, a session that already has results, and seats from another session.)
 ```
 
-### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · not started (0/5)
+### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · DONE (5/5)
 
-**Step 3.1 · to do**
+**Step 3.1 · DONE** · commit `75df839` · not yet run against real Spotify (needs your app's client id; see ADR-0004)
 
 ```text
 Step 3.1 — CLI scaffolding and `scrape`.
@@ -696,9 +717,17 @@ currently a bare stub, replace it). Write a test project if one doesn't exist ye
     cursor across two mocked pages)
 Implement the scrape command, reading Spotify credentials via dotnet user-secrets (spec §8.1). Confirm
 the test is green. Nothing downstream consumes tracks.csv yet — that's step 3.2.
+(As built: client credentials can no longer read playlist tracks — Spotify's February 2026 changes — so
+scrape signs in as the developer with Authorization Code + PKCE on http://127.0.0.1:8888/callback; see
+docs/adr/0004-seeder-reads-spotify-as-the-signed-in-user.md. The command is `scrape <playlists-file>`: one
+playlist link per line (src/Hitster.Tools/catalogue/playlists.txt), one sign-in per run, one
+<playlist-id>.csv per playlist next to the file. Pages are 50 (the new maximum) from
+GET /playlists/{id}/items, reading each entry's `item`; local files, episodes and unavailable entries are
+skipped and counted. Only Spotify:ClientId is configured — PKCE has no secret, and no refresh token is
+stored. Tests in Hitster.Tools.Tests stub HTTP and the browser (FakeAuthorizationCodeReceiver).)
 ```
 
-**Step 3.2 · to do**
+**Step 3.2 · DONE** · commit `bb4438a`
 
 ```text
 Step 3.2 — `match` command and Deezer fuzzy matching.
@@ -712,16 +741,36 @@ Write tests FIRST in Hitster.Tools.Tests:
     good one and flags the ambiguous row (when run against a track with no strong candidate) with a
     match_confidence rather than silently accepting a weak match
   - a mocked 429 response triggers a retry with backoff rather than failing the whole run
+The input is a CSV written by step 3.1's scrape (<playlist-id>.csv, columns id,title,artist,release_date,
+duration_ms); read it with the same CsvHelper column names (ScrapeCommand's ScrapedTrackMap). release_date
+can be "1975", "1975-10" or "1975-10-31" (Spotify's album precision), so take the year from the first four
+characters.
 Implement DeezerMatchScorer (reusing TextNormaliser from 3.1) and the match command, writing
 matched.csv with match_confidence per spec's format. Confirm green tests.
+(As built: search uses the plain normalised "<artist> <title>" query, since Deezer's advanced syntax now
+returns nothing; Deezer throttles with HTTP 200 + error code 4, so DeezerClient retries on that and on 429,
+backing off 1–16 s over 6 attempts, and paces requests 200 ms apart. Duration proximity falls linearly to 0
+at 30 s apart. A Deezer title naming a version the Spotify title doesn't (live, remix, acoustic,
+instrumental, karaoke, demo, unplugged, cover) scores ×0.8, because TextNormaliser strips the bracket and a
+real live take — Queen at Wembley — runs within 3 s of the studio cut. Ties go to the higher Deezer rank.
+matched.csv columns: spotify_id,title,artist,release_date,duration_ms (Spotify's), deezer_id,deezer_title,
+deezer_artist,deezer_duration_ms,deezer_release_date (best candidate, fetched from /track/{id}; Deezer's
+"0000-00-00" is dropped), match_confidence (3 decimals, 0 with no candidate), accepted (true/false). The best
+candidate is kept even when not accepted, so a reviewer can set accepted=true by hand. A live smoke run
+matched 7 of 7 well-known tracks.)
 ```
 
-**Step 3.3 · to do**
+**Step 3.3 · DONE** · commit `7849054`
 
 ```text
 Step 3.3 — Year-correction policy.
 Read spec.md §8.3 fully — this is the one piece of real business logic in the seeder and deserves its own
 isolated unit, separate from any HTTP or CSV concerns.
+Real data from step 3.2's smoke run: Deezer's release_date was a reissue year for 4 of 7 well-known tracks
+(Smells Like Teen Spirit 2011, Billie Jean 2009, Despacito 2019, Mr. Brightside 2007), while Spotify's was
+the original each time. Deezer often only carries the remaster, so taking the earliest candidate doesn't
+help. With the spec's rule (Deezer primary, earlier year on a > 1-year disagreement, year_verified = false)
+those tracks still get the right year but all land in the admin queue. Resolved by docs/adr/0005.
 Write Hitster.Tools.Tests (or, if you conclude this is general enough, Hitster.Domain.Tests — it's pure
 logic, so Domain is a defensible home; pick one and note why) FIRST:
   - Deezer year vs Spotify year agreeing (or within 1 year) marks year_verified true, uses the Deezer
@@ -731,9 +780,13 @@ logic, so Domain is a defensible home; pick one and note why) FIRST:
   - a Manual override always wins regardless of what Deezer/Spotify say
 Implement YearCorrectionPolicy as a pure function/class. Confirm green tests. This has no caller wired in
 yet.
+(As built, per docs/adr/0005: Hitster.Domain/Rules/YearCorrectionPolicy.Decide(deezerYear, spotifyYear,
+manualYear) returns YearDecision(Year, Source, Verified), or null when no source has a year. Domain is the
+home: pure logic over Domain's YearSource. Agreement within 1 year → Deezer, verified; Spotify earlier →
+Spotify, verified; Deezer earlier → Deezer, unverified; one source only → that one, unverified; Manual wins.)
 ```
 
-**Step 3.4 · to do**
+**Step 3.4 · DONE** · commit `8637f6a`
 
 ```text
 Step 3.4 — `seed` command.
@@ -745,23 +798,49 @@ Postgres path):
   - seeding the same matched.csv twice does not create duplicate track rows (idempotent on spotify_id —
     the second run only updates), and the second run advances tracks.updated_at (see the step 2.5 note:
     bulk or raw-SQL upserts bypass the SaveChanges stamp)
-  - seeding computes and applies YearCorrectionPolicy (from 3.3) per row before upsert
+  - seeding computes and applies YearCorrectionPolicy (from 3.3) per row before upsert. A row with no year
+    from either source (Decide returns null) can't become a track: skip it and report it
   - after seeding, Deck.is_active reflects the >= 95% threshold correctly (test both a deck that clears
     it and one that doesn't)
   - the threshold's totalCount counts only PLAYABLE tracks (Track.IsPlayable(), i.e. deezer_id not
     null): §4.1 excludes unplayable tracks from decks, and nothing upstream enforces that. Test a deck
     whose unplayable tracks would otherwise drag it below (or falsely lift it above) 95%
+  - a re-seed must not undo an admin's correction: ITrackRepository.UpsertAsync (step 2.5) overwrites every
+    catalogue field, so read the stored track first and feed its year to YearCorrectionPolicy (3.3), where a
+    Manual year wins. Test that re-seeding keeps a Manual year and its year_verified
+  - read matched.csv (step 3.2's columns): only accepted = true rows get a deezer_id; others are stored
+    unplayable or skipped. Dates are raw ("1975", "1975-10", "1975-10-31", or empty), so take the year from
+    the first four characters and treat an empty date as no vote
+  - IDeckRepository has only reads so far: add what seeding needs (create or refresh a deck by
+    source_playlist_id, replace its deck_tracks, set is_active). UpsertAsync returns the stored track, whose
+    Id is what deck_tracks needs
 Implement the seed command wiring CSV → YearCorrectionPolicy → ITrackRepository/IDeckRepository. Confirm
 green tests. This is the first point the seeder actually writes to the real schema from chunk 2 — after
 this step, `dotnet run -- seed matched.csv --deck "..." --region ES` against the dev container's db
 should produce rows you can inspect with psql.
+(As built: `seed matched.csv --playlist <link-or-id> --deck <name> --region <EN|ES>`. Every row with a year
+is upserted and linked to the deck; rows match didn't accept are stored with deezer_id null (unplayable)
+and their Deezer date gets no vote, since it belongs to a rejected candidate. Rows with no year are skipped
+and listed. A stored Manual year is passed to YearCorrectionPolicy, so re-seeding keeps it. is_active uses
+MeetsActivationThreshold over playable tracks only. New: ITrackRepository.GetBySpotifyIdAsync,
+IDeckRepository.UpsertAsync(deck, trackIds) (idempotent on source_playlist_id, replaces deck_tracks in one
+SaveChanges), and migration UniqueDeckSourcePlaylist. The database is built only when seed runs (a
+Func<ServiceProvider> passed to SeederCommandLine.Create), so scrape and match need no connection string.
+Tests run the real CLI against a TestDatabase in Hitster.Api.Tests/Seeding, which now references
+Hitster.Tools. An end-to-end match → seed of 4 real tracks into the dev database gave the right year for
+all 4; those rows were then deleted.)
 ```
 
-**Step 3.5 · to do**
+**Step 3.5 · DONE** · commit `75e902b`
 
 ```text
 Step 3.5 — `verify` command.
 Read spec.md §8.1's verify command (report unverified years, disagreements, missing Deezer IDs).
+Step 3.4 links unplayable tracks (deezer_id null) to the deck, so verify can list them from the database.
+The database stores only the chosen year, not both votes, so "year disagreements" means the unverified
+tracks: under docs/adr/0005 a track is unverified exactly when Deezer's year was earlier than Spotify's, or
+only one source had a year. Report those with their year_source; don't re-fetch from Deezer. Run it as the
+seed tests do, through the CLI against a TestDatabase in Hitster.Api.Tests.
 Write a test FIRST: given a deck with a mix of verified/unverified/missing-Deezer-id tracks (seeded via
 the repositories from 3.4, or an in-memory fake), `verify --deck <id>` produces a report containing the
 right counts and lists the offending track ids.
@@ -771,11 +850,17 @@ This closes chunk 3. Run the seeder end-to-end once against a small real or fixt
 the whole pipeline (scrape → match → seed → verify) works against the dev container's Postgres before
 moving on — this is also the moment to start the real "measure the manual-correction rate" open item from
 spec.md §14.
+(As built: `verify --deck <id>` prints the deck's track and playable counts, the verified share of playable
+tracks against the 95% threshold, the stored is_active, then the playable tracks with unverified years
+(with year_source) and the tracks missing a Deezer id. New: ITrackRepository.GetByDeckAsync. The
+end-to-end run covered match → seed → verify on a 3-track fixture against the dev database (rows deleted
+afterwards); scrape, and so the real manual-correction rate, wait on the first real scrape in "Open
+questions".)
 ```
 
 ### Chunk 4 — Auth API (`backend/src/Hitster.Api`) · not started (0/4)
 
-**Step 4.1 · to do**
+**Step 4.1 · DONE** · `5ecd442`
 
 ```text
 Step 4.1 — Guest token issuance.
@@ -797,9 +882,14 @@ Implement:
   - Hitster.Api/Controllers/AuthController.cs with the POST /api/auth/guest action
   - DI registration in Program.cs
 Confirm the integration test is green.
+(As built: `IJwtTokenService` has `IssueGuestToken(playerId, displayName)` and lives with `JwtOptions`, `JwtTokenService`
+and `GuestNames` (30 adjectives × 30 nouns) in `Hitster.Application/Auth`. `Program.cs` reads the `Jwt` section
+eagerly and registers `TimeProvider.System`. Tests use `AuthApiFactory`, which passes `Jwt:*` and a dummy
+connection string through `UseSetting` — that works with the eager reads, so no lazy registration was needed.
+`Program` is now `partial` for `WebApplicationFactory<Program>`.)
 ```
 
-**Step 4.2 · to do**
+**Step 4.2 · NEXT UP** · start here
 
 ```text
 Step 4.2 — Registration and login.
@@ -810,6 +900,9 @@ Write integration tests FIRST: POST /api/auth/register with a new email/password
 just assert it exists); wrong credentials return 401.
 Implement using ASP.NET Core Identity's UserManager/SignInManager (ApplicationUser from chunk 2 step
 2.3) inside AuthController. Confirm green tests.
+Step 4.1 built the token side: add the 15-minute access-token method to `IJwtTokenService`
+(`Hitster.Application/Auth`, signed with the same `JwtOptions`) and test through `AuthApiFactory`, giving it a
+`TestDatabase` connection string via `UseSetting`, since the endpoints now touch the database.
 ```
 
 **Step 4.3 · to do**
@@ -839,6 +932,8 @@ a request with an expired token gets 401.
 Implement JWT bearer authentication in Program.cs, validating both guest and registered-user tokens
 issued by IJwtTokenService (they should differ only in claims, not in scheme, so one AddJwtBearer
 configuration handles both). Confirm green tests.
+The signing key, issuer and lifetimes come from `JwtOptions` (read in `Program.cs` since 4.1); validate with the
+same key so tokens from `IJwtTokenService` are accepted.
 
 This closes chunk 4. Every endpoint from here on can assume a working [Authorize] and a way to read the
 caller's identity (guest GUID or user id) out of the JWT claims.
@@ -854,6 +949,8 @@ Read spec.md §6's Decks section — "Never expose deck track listings to client
 Write integration tests FIRST: GET /api/decks (authorized) returns only active decks (per is_active from
 chunk 1/3.4) with { id, name, region, trackCount } — assert the response shape does NOT include a track
 list or any track-identifying field; GET /api/decks/{id} returns one deck or 404.
+IDeckRepository (step 2.5) returns Deck entities with no count: add one for trackCount, counting only
+playable tracks (deezer_id not null, as in step 3.4's threshold) so the number matches what a game can draw.
 Implement Hitster.Api/Controllers/DecksController.cs using IDeckRepository (chunk 2 step 2.5). Confirm
 green tests.
 ```
@@ -1089,6 +1186,8 @@ Write hub integration tests FIRST:
     remain (wrong cards are discarded, so a long game can drain a deck). Default chosen here, pending
     confirmation: end the game with GameEnded; winnerId is the player with the most cards if unique,
     otherwise null; standings use the same ranking rule as above. Test it
+IGameResultRepository.SaveResultsAsync (step 2.5) takes FinalStanding records whose PlayerId is the seat's
+game_players.id (not a user or guest id), so the game_players rows must already exist when the game ends.
 Implement the GameEnded path. Confirm green tests.
 
 This closes chunk 7 — spec §12's Week 6/7 milestone ("first playable round end-to-end" / "full game
@@ -1504,6 +1603,11 @@ admins returns the paged unverified-tracks query from chunk 2 step 2.5's ITrackR
 /api/admin/tracks/{id} updates releaseYear/yearVerified (and re-checks whether the owning deck now clears
 the activation threshold from chunk 1 step 1.3); POST /api/admin/decks/{id}/rebuild re-evaluates a deck's
 is_active flag.
+ITrackRepository.GetUnverifiedAsync(offset, limit) (step 2.5) throws on a negative offset or a limit below 1
+and sets no maximum: validate the query parameters and cap the page size in the endpoint.
+An admin's year edit or confirmation must set year_source = Manual (and year_verified = true): the seeder's
+re-seed only preserves Manual years (step 3.4), so any other edit would be overwritten on the next seed.
+The rebuild must count playable tracks only, as seed does.
 Implement Hitster.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
 ```
 

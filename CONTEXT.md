@@ -20,8 +20,9 @@ The quality bar a Deck must clear before it can be played: at least 95% of its T
 A Deck below the bar is not offered to players.
 
 **Year provenance**:
-Where a Track's release year came from — Deezer (primary), Spotify (cross-check vote only), or Manual
-(a human override, which wins over everything). On disagreement, prefer the earlier year.
+Where a Track's release year came from — Deezer (primary), Spotify (cross-check vote), or Manual
+(a human override, which wins over everything). On disagreement, prefer the earlier year; an earlier
+Spotify year is trusted as the original release, since Deezer often holds only a reissue (ADR-0005).
 
 **Spotify**:
 A build-time-only, single-user curation source. Used offline by the seeder to obtain playlist track

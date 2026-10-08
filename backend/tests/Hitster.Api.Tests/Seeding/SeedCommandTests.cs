@@ -1,0 +1,149 @@
+using System.CommandLine;
+using Hitster.Api.Tests.TestInfrastructure;
+using Hitster.Domain.Entities;
+using Hitster.Tools;
+using Hitster.Tools.Csv;
+using Hitster.Tools.Deezer;
+using Hitster.Tools.Spotify;
+using Microsoft.EntityFrameworkCore;
+
+namespace Hitster.Api.Tests.Seeding;
+
+// Runs the seeder's real command line against a throwaway database (spec.md §8.1 seed).
+public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<TestDatabase>, IDisposable
+{
+    private readonly string _directory = Directory.CreateTempSubdirectory("hitster-seed-").FullName;
+    private readonly StringWriter _output = new();
+    private readonly StringWriter _error = new();
+
+    [Fact]
+    public async Task Seed_StoresEachRowWithThePolicyYear_LinksItToTheDeck_AndSkipsRowsWithNoYear()
+    {
+        var matched = await WriteMatchedAsync(
+            Row("billie-jean", deezerReleaseDate: "2009-10-26", spotifyReleaseDate: "1982-11-30"), // Deezer's is a reissue
+            Row("agreeing", deezerReleaseDate: "1975-11-21", spotifyReleaseDate: "1975"),
+            Row("not-accepted", deezerReleaseDate: "1960-01-01", spotifyReleaseDate: "1999-05", accepted: false),
+            Row("no-year", deezerReleaseDate: null, spotifyReleaseDate: ""));
+
+        var exitCode = await SeedAsync(matched, "plSeed1", "HITSTER Original", "EN");
+
+        Assert.True(exitCode == 0, _error.ToString());
+        await using var context = database.CreateDbContext();
+        var tracks = await context.Tracks.Where(t => t.SpotifyId == "billie-jean" || t.SpotifyId == "agreeing" || t.SpotifyId == "not-accepted")
+            .ToDictionaryAsync(t => t.SpotifyId);
+        Assert.Equal((1982, YearSource.Spotify, true, 1000L), Summary(tracks["billie-jean"]));
+        Assert.Equal((1975, YearSource.Deezer, true, 1000L), Summary(tracks["agreeing"]));
+        // A rejected candidate's id and date are not trusted: unplayable, and Spotify's year stands alone.
+        Assert.Equal((1999, YearSource.Spotify, false, (long?)null), Summary(tracks["not-accepted"]));
+        Assert.False(await context.Tracks.AnyAsync(t => t.SpotifyId == "no-year"));
+
+        var deck = await context.Decks.SingleAsync(d => d.SourcePlaylistId == "plSeed1");
+        Assert.Equal(("HITSTER Original", Region.EN), (deck.Name, deck.Region));
+        var linked = await context.DeckTracks.Where(link => link.DeckId == deck.Id).Select(link => link.TrackId).ToListAsync();
+        Assert.Equal(tracks.Values.Select(t => t.Id).Order(), linked.Order());
+        Assert.Contains("no-year", _output.ToString());
+    }
+
+    [Fact]
+    public async Task Seed_Twice_UpdatesTheSameRows_AdvancesUpdatedAt_AndDropsTracksNoLongerInTheFile()
+    {
+        var kept = Row("reseed-kept", "2001-01-01", "2001");
+        var matched = await WriteMatchedAsync(kept, Row("reseed-dropped", "2002-01-01", "2002"));
+        await SeedAsync(matched, "plSeed2", "First name", "ES");
+        var (keptId, firstUpdatedAt) = await ReadIdAndUpdatedAtAsync("reseed-kept");
+
+        await SeedAsync(await WriteMatchedAsync(kept with { Title = "Retitled" }), "plSeed2", "Second name", "ES");
+
+        var (keptIdAfter, updatedAt) = await ReadIdAndUpdatedAtAsync("reseed-kept");
+        Assert.Equal(keptId, keptIdAfter);
+        Assert.True(updatedAt > firstUpdatedAt, $"updated_at should advance: {firstUpdatedAt:O} -> {updatedAt:O}");
+
+        await using var context = database.CreateDbContext();
+        Assert.Equal(1, await context.Tracks.CountAsync(t => t.SpotifyId == "reseed-kept"));
+        Assert.Equal("Retitled", (await context.Tracks.SingleAsync(t => t.SpotifyId == "reseed-kept")).Title);
+        var deck = await context.Decks.SingleAsync(d => d.SourcePlaylistId == "plSeed2");
+        Assert.Equal("Second name", deck.Name);
+        Assert.Equal([keptId], await context.DeckTracks.Where(link => link.DeckId == deck.Id).Select(link => link.TrackId).ToListAsync());
+    }
+
+    [Fact]
+    public async Task Seed_KeepsAnAdminsManualYear()
+    {
+        await using (var context = database.CreateDbContext())
+        {
+            context.Tracks.Add(new Track
+            {
+                SpotifyId = "manual-year", Title = "Compilation Hit", Artist = "Someone", ReleaseYear = 1975,
+                YearSource = YearSource.Manual, YearVerified = true,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await SeedAsync(await WriteMatchedAsync(Row("manual-year", "2004-01-01", "2004")), "plSeed3", "Deck", "EN");
+
+        await using var check = database.CreateDbContext();
+        Assert.Equal((1975, YearSource.Manual, true, 1000L), Summary(await check.Tracks.SingleAsync(t => t.SpotifyId == "manual-year")));
+    }
+
+    [Theory]
+    [InlineData(19, 1, 0, true)] // exactly 95% of playable tracks verified
+    [InlineData(18, 2, 0, false)] // 90%
+    [InlineData(19, 1, 5, true)] // unplayable (and unverified) rows must not drag it to 76%
+    public async Task Seed_ActivatesTheDeckOnlyPastTheThreshold_CountingPlayableTracks(
+        int verified, int unverified, int unplayable, bool expectedActive)
+    {
+        var playlist = $"plThreshold{verified}x{unverified}x{unplayable}";
+        var rows = Enumerable.Range(0, verified).Select(i => Row($"{playlist}-v{i}", "2000-01-01", "2000"))
+            .Concat(Enumerable.Range(0, unverified).Select(i => Row($"{playlist}-u{i}", "1990-01-01", "2000"))) // Deezer earlier: flagged
+            .Concat(Enumerable.Range(0, unplayable).Select(i => Row($"{playlist}-x{i}", null, "2000", accepted: false)))
+            .ToArray();
+
+        await SeedAsync(await WriteMatchedAsync(rows), playlist, "Threshold deck", "EN");
+
+        await using var context = database.CreateDbContext();
+        Assert.Equal(expectedActive, (await context.Decks.SingleAsync(d => d.SourcePlaylistId == playlist)).IsActive);
+    }
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    private static MatchedTrack Row(string spotifyId, string? deezerReleaseDate, string? spotifyReleaseDate, bool accepted = true) =>
+        new(spotifyId, Title: "Title", Artist: "Artist", spotifyReleaseDate, DurationMs: 200_000,
+            DeezerId: 1000, DeezerTitle: "Title", DeezerArtist: "Artist", DeezerDurationMs: 200_000, deezerReleaseDate,
+            MatchConfidence: accepted ? 0.97 : 0.4, accepted);
+
+    private static (int, YearSource, bool, long?) Summary(Track track) => (track.ReleaseYear, track.YearSource, track.YearVerified, track.DeezerId);
+
+    private async Task<string> WriteMatchedAsync(params MatchedTrack[] rows)
+    {
+        var path = Path.Combine(_directory, $"matched-{Guid.NewGuid():N}.csv");
+        await MatchedTracksCsv.WriteAsync(path, rows, CancellationToken.None);
+        return path;
+    }
+
+    private Task<int> SeedAsync(string matchedPath, string playlist, string deckName, string region)
+    {
+        var http = new HttpClient();
+        var root = SeederCommandLine.Create(
+            new SpotifyAuthorizer(http, new SpotifyOptions(), new UnusedReceiver()),
+            new SpotifyPlaylistReader(http),
+            new DeezerClient(http),
+            database.CreateServices);
+        return root.Parse(["seed", matchedPath, "--playlist", playlist, "--deck", deckName, "--region", region])
+            .InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
+    }
+
+    private async Task<(Guid Id, DateTime UpdatedAt)> ReadIdAndUpdatedAtAsync(string spotifyId)
+    {
+        await using var context = database.CreateDbContext();
+        var id = await context.Tracks.Where(t => t.SpotifyId == spotifyId).Select(t => t.Id).SingleAsync();
+        var updatedAt = await context.Database
+            .SqlQuery<DateTime>($"SELECT updated_at AS \"Value\" FROM tracks WHERE id = {id}").SingleAsync();
+        return (id, updatedAt);
+    }
+
+    private sealed class UnusedReceiver : IAuthorizationCodeReceiver
+    {
+        public Task<AuthorizationCallback> ReceiveAsync(Uri authorizeUrl, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("seed never signs in to Spotify");
+    }
+}

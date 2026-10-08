@@ -9,5 +9,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Hitster.Api.Tests/Hitster.Api.Tests.csproj" />
     <Project Path="tests/Hitster.Domain.Tests/Hitster.Domain.Tests.csproj" />
+    <Project Path="tests/Hitster.Tools.Tests/Hitster.Tools.Tests.csproj" />
   </Folder>
 </Solution>

@@ -16,11 +16,13 @@ public class CatalogueSchemaTests(TestDatabase database) : IClassFixture<TestDat
     }
 
     [Fact]
-    public async Task Tracks_HaveAPartialIndexForTheUnverifiedYearQueue()
+    public async Task Tracks_HaveAPartialIndexForTheUnverifiedYearQueue_KeyedOnItsPageOrder()
     {
         var definitions = await IndexDefinitionsAsync("tracks");
 
-        Assert.Contains(definitions, definition => definition.Contains("WHERE (year_verified = false)"));
+        // Keyed on the queue's ORDER BY: year_verified is constant inside the filter, so keying on it would not help.
+        Assert.Contains(definitions, definition =>
+            definition.Contains("(created_at, id)") && definition.Contains("WHERE (year_verified = false)"));
     }
 
     [Theory]

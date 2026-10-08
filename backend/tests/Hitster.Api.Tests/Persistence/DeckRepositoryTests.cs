@@ -1,0 +1,94 @@
+using Hitster.Api.Tests.TestInfrastructure;
+using Hitster.Application.Abstractions;
+using Hitster.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hitster.Api.Tests.Persistence;
+
+public class DeckRepositoryTests(TestDatabase database) : IClassFixture<TestDatabase>
+{
+    [Fact]
+    public async Task GetActiveDecks_ReturnsOnlyActiveDecks_ByName()
+    {
+        var spanish = await AddDeckAsync("HITSTER Español", isActive: true);
+        var draft = await AddDeckAsync("A draft deck below the threshold", isActive: false);
+        var english = await AddDeckAsync("HITSTER Original", isActive: true);
+
+        var active = await UsingRepositoryAsync(decks => decks.GetActiveDecksAsync());
+
+        Assert.All(active, deck => Assert.True(deck.IsActive));
+        Assert.DoesNotContain(active, deck => deck.Id == draft.Id);
+        Assert.Equal([spanish.Id, english.Id], active.Select(deck => deck.Id).Where(id => id == spanish.Id || id == english.Id));
+    }
+
+    [Fact]
+    public async Task GetById_ReturnsTheDeckEvenWhenInactive()
+    {
+        var inactive = await AddDeckAsync("Not playable yet", isActive: false);
+
+        var found = await UsingRepositoryAsync(decks => decks.GetByIdAsync(inactive.Id));
+
+        Assert.NotNull(found);
+        Assert.Equal(("Not playable yet", Region.ES, false), (found.Name, found.Region, found.IsActive));
+    }
+
+    [Fact]
+    public async Task GetById_OfAnUnknownDeck_ReturnsNull()
+    {
+        var found = await UsingRepositoryAsync(decks => decks.GetByIdAsync(Guid.NewGuid()));
+
+        Assert.Null(found);
+    }
+
+    [Fact]
+    public async Task Upsert_OfAKnownPlaylist_RefreshesTheSameDeckAndReplacesItsTracks()
+    {
+        var (first, second, third) = (await AddTrackAsync("upsert-a"), await AddTrackAsync("upsert-b"), await AddTrackAsync("upsert-c"));
+        var created = await UsingRepositoryAsync(decks => decks.UpsertAsync(
+            new Deck { Name = "Draft name", Region = Region.EN, SourcePlaylistId = "pl-upsert", IsActive = false }, [first, second]));
+
+        var refreshed = await UsingRepositoryAsync(decks => decks.UpsertAsync(
+            new Deck { Name = "HITSTER Original", Region = Region.ES, SourcePlaylistId = "pl-upsert", IsActive = true }, [second, third]));
+
+        Assert.Equal(created.Id, refreshed.Id);
+        await using var context = database.CreateDbContext();
+        var stored = await context.Decks.SingleAsync(deck => deck.SourcePlaylistId == "pl-upsert");
+        Assert.Equal(("HITSTER Original", Region.ES, true), (stored.Name, stored.Region, stored.IsActive));
+        var linked = await context.DeckTracks.Where(link => link.DeckId == stored.Id).Select(link => link.TrackId).ToListAsync();
+        Assert.Equal(new[] { second, third }.Order(), linked.Order());
+    }
+
+    [Fact]
+    public async Task SourcePlaylistId_IsUnique()
+    {
+        await AddDeckAsync("First", isActive: false, sourcePlaylistId: "pl-twice");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddDeckAsync("Second", isActive: false, sourcePlaylistId: "pl-twice"));
+    }
+
+    private async Task<Guid> AddTrackAsync(string spotifyId)
+    {
+        var track = new Track { SpotifyId = spotifyId, Title = spotifyId, Artist = "Artist", ReleaseYear = 2000, YearSource = YearSource.Deezer };
+        await using var context = database.CreateDbContext();
+        context.Tracks.Add(track);
+        await context.SaveChangesAsync();
+        return track.Id;
+    }
+
+    private async Task<Deck> AddDeckAsync(string name, bool isActive, string? sourcePlaylistId = null)
+    {
+        var deck = new Deck { Name = name, Region = Region.ES, SourcePlaylistId = sourcePlaylistId ?? Guid.NewGuid().ToString("N"), IsActive = isActive };
+        await using var context = database.CreateDbContext();
+        context.Decks.Add(deck);
+        await context.SaveChangesAsync();
+        return deck;
+    }
+
+    private async Task<T> UsingRepositoryAsync<T>(Func<IDeckRepository, Task<T>> action)
+    {
+        await using var services = database.CreateServices();
+        await using var scope = services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<IDeckRepository>());
+    }
+}

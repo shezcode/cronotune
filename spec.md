@@ -419,16 +419,19 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
 ### 8.1 Commands
 
 ```
-dotnet run -- scrape <playlist-id> --out tracks.csv
-    Pull Spotify playlist metadata (id, title, artist, release_date, duration_ms).
-    Paginates at 100/page. Client-credentials flow, secrets via dotnet user-secrets.
+dotnet run -- scrape playlists.txt
+    Pull Spotify playlist metadata (id, title, artist, release_date, duration_ms) for each
+    playlist link in the file, into <playlist-id>.csv next to it. Paginates at 50/page.
+    Signs in once as the developer (Authorization Code + PKCE, loopback redirect); each
+    playlist must be owned by that account (ADR-0004). Client id via dotnet user-secrets.
 
-dotnet run -- match tracks.csv --out matched.csv
+dotnet run -- match <playlist-id>.csv --out matched.csv
     For each track, find the Deezer track ID. Writes match_confidence and flags
     ambiguous rows for review.
 
-dotnet run -- seed matched.csv --deck "HITSTER Español" --region ES
-    Upsert tracks, create/refresh the deck. Idempotent on spotify_id.
+dotnet run -- seed matched.csv --playlist <link> --deck "HITSTER Español" --region ES
+    Upsert tracks, create/refresh the deck. Idempotent on spotify_id (tracks) and on
+    the playlist (decks.source_playlist_id is unique).
 
 dotnet run -- verify --deck <id>
     Report tracks with unverified years, year disagreements, or missing Deezer IDs.
@@ -440,11 +443,15 @@ Spotify → Deezer has no shared identifier, so this is fuzzy matching. Be syste
 
 1. Normalise both sides: lowercase, strip accents, remove `(feat. X)`, `- Remastered YYYY`, `(Live)`,
    bracketed suffixes, and punctuation.
-2. Query Deezer search with `artist:"X" track:"Y"`.
+2. Query Deezer search with the normalised `"<artist> <title>"`. **[VERIFIED 2026-10]** the advanced
+   `artist:"X" track:"Y"` syntax returns no results (and `artist:` alone returns unrelated tracks).
 3. Score each candidate: title similarity (Jaro-Winkler) × artist similarity × duration proximity.
 4. Accept if score ≥ 0.85 **and** duration within ±3s. Otherwise write `match_confidence` and leave it
    for manual review.
-5. Rate-limit to ~5 req/s and retry on 429 with backoff. A 308-track playlist takes about a minute.
+5. Rate-limit to ~5 req/s and retry with backoff when throttled. **[VERIFIED 2026-10]** Deezer throttles
+   with HTTP 200 and `{"error":{"code":4,"message":"Quota limit exceeded"}}`, not a 429, and sends no
+   Retry-After. Search results carry no release date, so `match` also fetches `/track/{id}` for the chosen
+   candidate: two requests per track, about two minutes for a 308-track playlist.
 
 **[VERIFIED 2026-09]** Deezer's public API rate limit is **50 requests per 5 seconds** (~10/s), and the
 public catalogue needs no API key. Staying at ~5/s leaves comfortable headroom.
@@ -455,9 +462,13 @@ This is the quality problem that silently ruins the game, and it's also free TFG
 
 - **[DECIDED]** Deezer's `release_date` year is the **primary** source; Spotify's `album.release_date` is
   a cross-check vote only, and a `Manual` override wins over both. Compare the two.
-- If they disagree by more than 1 year, set `year_verified = false` and flag it.
+- If they agree within 1 year, use Deezer's year and set `year_verified = true`.
 - **[DECIDED]** When they disagree, prefer the **earlier** year. Remasters and reissues always report
   later, never earlier, so the earlier value is nearly always the original release.
+- **[DECIDED 2026-10, ADR-0005]** If Spotify's year is the earlier one, it is trusted: `year_source =
+  Spotify`, `year_verified = true`. Deezer often carries only the reissue (4 of 7 in a live sample).
+  If Deezer's is the earlier one, use it but set `year_verified = false` and flag it, since no reissue
+  explains that. A track with only one source's year is also unverified.
 - Compilations are the worst offender: a 1975 song on a 2004 greatest-hits album reports 2004 from both
   APIs. There is no automated fix. The admin verification queue exists for exactly this.
 
@@ -638,7 +649,7 @@ Also raise the proxy read timeout; the default will kill idle hub connections be
 | Setting | Where |
 |---|---|
 | `ConnectionStrings__Default` | compose env / `.env`, not committed |
-| `Spotify__ClientId` / `Secret` | seeder only, user-secrets locally, env on server |
+| `Spotify__ClientId` | seeder only, user-secrets locally; PKCE needs no secret (ADR-0004) |
 | `Jwt__Key`, `Jwt__Issuer` | env |
 | `Cors__AllowedOrigins` | env, exact origin — never `*` in production, it breaks credentialed SignalR |
 
