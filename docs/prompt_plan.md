@@ -104,7 +104,7 @@ self-contained work.
 
 **Chunk 7 — Round loop completion**
 
-- [x] 7.1 SubmitGuess and token award
+- [x] 7.1 SubmitGuess and token award · `1e40d7d`
 - [ ] **7.2 SubmitPlacement, resolution, and the anti-cheat invariant ← next** `[opus]`
 - [ ] 7.3 UseSkipToken `[sonnet]`
 - [ ] 7.4 Win condition and audit persistence `[opus]`
@@ -1233,7 +1233,7 @@ a room, ready up, start a game, and see a TurnStarted — this is spec §12's We
 
 ### Chunk 7 — Round loop completion · in progress (1/4)
 
-**Step 7.1 · DONE** `[sonnet]`
+**Step 7.1 · DONE** `[sonnet]` · commit `1e40d7d`
 
 ```text
 Step 7.1 — SubmitGuess and token award.
