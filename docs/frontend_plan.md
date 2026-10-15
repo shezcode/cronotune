@@ -44,9 +44,9 @@ Ground rules for working alongside the backend agent:
 - [x] Gate A
 - [x] Gate B
 - [x] Gate C
-- [ ] Gate D
+- [x] Gate D
 
-(Each gate opens when its backend chunks land.)
+(Each gate opens when its backend chunks land. All four have; the parallel track is closed, see "Integration gates".)
 
 Not on this track: login/registration (cut-list item 4, spec §13) and the profile and admin screens
 (13.3, 13.4), whose response shapes the spec doesn't define. Build them after the backend endpoints exist.
@@ -208,11 +208,12 @@ the gate shown, against the backend's C# DTOs and hub.
 | Hub method arguments | one object per call, as §7.1's payload column shows: `invoke('JoinRoom', { roomCode })` | B → **settled:** the default is exact. `JoinRoom(JoinRoomRequest)`, `SetReady`, `SubmitGuess`, `SubmitPlacement` each take one camelCase object; `LeaveRoom`, `StartGame`, `UseSkipToken` take none. A positional argument makes the server throw "an error on the server" |
 | Ready-state broadcast (§7.2 names none; prompt 6.2 leaves it to the backend) | a `PlayerReadyChanged { playerId, ready }` event (adopted by the backend, now in spec §7.2) | B → **settled:** the default is exact, sent to the whole room (sender included). The host is ready from seating, so the host's `SetReady` is a silent no-op with no event; the lobby hides the host's ready toggle |
 | Two live connections for one seat (two tabs, or a stale socket) | the newer `JoinRoom` wins; the old connection receives `GameError` code `SeatTakenOver` and must not reconnect on its own | B → **settled:** the newer `JoinRoom` wins as defaulted (lobby and game). The old connection gets `GameError { code: "SeatTakenOver" }`, leaves the room group (no more room events) and stays **open**; its later calls get the same error. The newer connection gets `PlayerJoined` in the lobby, or `GameState` in a game. `SignalrService` stops the old socket and forgets the room on that code |
-| Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule). **Backend decision (grill, chunk 5–6):** the server sends an explicit `hostPlayerId: PlayerId \| null` on the join response, the lobby state, `GameStarted` and `GameState`, and step 9.4 adds `HostChanged { playerId }`. At Gate A, replace the derivation with that field | A (field), D (`HostChanged`) → **field settled at A:** the store holds `hostPlayerId` from `applyJoin` / `GameStarted` / `GameState`; `HostChanged` (payload `{ playerId: Guid? }`) is still Gate D |
+| Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule). **Backend decision (grill, chunk 5–6):** the server sends an explicit `hostPlayerId: PlayerId \| null` on the join response, the lobby state, `GameStarted` and `GameState`, and step 9.4 adds `HostChanged { playerId }`. At Gate A, replace the derivation with that field | A (field), D (`HostChanged`) → **field settled at A:** the store holds `hostPlayerId` from `applyJoin` / `GameStarted` / `GameState`. **`HostChanged` settled at D:** `{ playerId: Guid? }` as typed, now in `HubEvent` and the store, which sets the host from it. It follows a host's `PlayerLeft` or disconnect in the same batch, and a kept in-game host's handover when someone attaches; `null` only for a lobby host who left with nobody connected. The old host does not get the role back on return (seen live: no second event, and the snapshot names the new host) |
 | Card shape (`startingCards[]`, `TimelineChanged.cards[]`, `GameState.timelines[]`) | `{ title, artist, releaseYear }`; `startingCards` as `{ playerId, card }[]` | B → **settled:** the default is exact, in all four places; `turnOrder` is `PlayerId[]`, `timelines` is `{ playerId, cards }[]`, and open placement ends are JSON `null` in `SubmitPlacement` and `PlacementLocked` |
 | `GameState.tokens` | `{ playerId, tokens }[]` | D (seen at A) → **settled early at B** (the store threw on the real snapshot): `tokens` is an object keyed by seat id, `{ "<id>": 0 }`, and `currentRound` is `null` between turns and before the first turn (the store keeps no round and phase `revealed`) |
 | `GameError.code` values | free strings; show `message` to the player and branch on no codes | C → **settled:** 15 fixed codes, now `GameErrorCode` in `contract.ts`: `SkipNotAllowed`, `PlacementNotAllowed`, `InvalidPlacement`, `InvalidGuess`, `GuessNotAllowed`, `GuessAlreadySubmitted`, `NotYourTurn`, `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`. Sent to the calling connection only (the takeover notice to the evicted one). The client still shows `message` and branches only on `SeatTakenOver`. `RoomFull` is a REST 409, never a hub code |
-| Session abandoned (prompt 9.2 leaves the event to the backend) | handle a `GameEnded` with `winnerId: null`; add an event at Gate D if the backend defines one | D → **shape read from the C# at C:** the server sends `GameEnded { winnerId: null, finalStandings: [] }` (no separate event); the results view already handles it. Gate D still has to run it for real |
+| Session abandoned (prompt 9.2 leaves the event to the backend) | handle a `GameEnded` with `winnerId: null`; add an event at Gate D if the backend defines one | D → **settled:** read at C and seen live at D. After the 2-minute grace the server sends `PlayerLeft` for each removed seat and then `GameEnded { winnerId: null, finalStandings: [] }` (no separate event), and `GET /api/rooms/{code}` answers `status: "Abandoned"`. The store exposes it as `abandoned` and the results view says the game was abandoned, not that it ended in a tie |
+| What a `GameState` snapshot can say: `currentRound` fields, and whether the caller already guessed, skipped or placed (§7.2 lists none of the last three) | `currentRound: { activePlayerId, roundNumber, deadlineUtc }` plus an optional `audioToken`; the client resets its guess and skip memory on a snapshot (provisional store markers) | D → **settled:** exactly those three round fields, **no `roundId`** (dropped from the store's `RoundState`; nothing used it), and `audioToken` is the key with `null` between turns. A placement cannot be pending (a placement locks and resolves in one batch, so a non-null round is always open). A guess and a skip are **not** in the snapshot and the server will not add them; it answers a repeat with `GuessAlreadySubmitted` / `SkipNotAllowed`, which the store reads. See "Found at Gate D" |
 
 ### Found at Gate A (beyond the table)
 
@@ -295,6 +296,70 @@ the gate shown, against the backend's C# DTOs and hub.
   whether a guess, skip or placement already happened; the two `PROVISIONAL (Gate D)` markers in the
   store).
 
+### Found at Gate D (beyond the table)
+
+- **A snapshot is for any non-lobby phase and has no phase.** `JoinRoom` answers a seated caller with
+  `GameState` whenever the session is not a lobby: mid-turn, between turns, and also after the game ended or
+  was abandoned (the session stays in the registry). Order on the wire for a returning seat:
+  `PlayerConnectionChanged { isConnected: true }` (if it was marked offline), a `HostChanged` handover if the
+  host had kept the role with nobody else connected, then `GameState` to the caller only. The snapshot's
+  `currentRound` carries the live deadline, so a countdown resumes where it was, and `audioToken` is the same
+  GUID `AudioReady` sent. No track identity appears outside `timelines` (a sweep for every seeded title and
+  artist, `track`, `releaseYear` and `dzcdn`; the timelines held only the dealt starting cards).
+- **Guess and skip memory.** The snapshot cannot say whether the caller already guessed or skipped, and a
+  server change was not warranted: the server stays authoritative and answers a repeat with
+  `GuessAlreadySubmitted` or `SkipNotAllowed` (both seen live after a reconnect). The store now owns the
+  guess lock (`guessSubmitted`, it moved out of the guess panel): it survives a reconnect inside the same
+  tab on the same turn (a snapshot of the same `activePlayerId` and `roundNumber` keeps `skippedThisTurn` and
+  `guessSubmitted`; another turn clears them), a refreshed tab learns it from the refusal, and
+  `InvalidGuess` reopens it. `SkipNotAllowed` on my open turn while I hold a token marks the skip as spent.
+  Known cost: a refreshed tab shows the guess and skip open until the player tries once.
+- **Grace removal.** The scanner removes a seat 120 s after its disconnect (seen at 121 s). `PlayerLeft`
+  makes the store drop the player, its timeline, tokens and place in the turn order. If it was the active
+  player's seat there is no `RoundResolved`: the server drops the track and starts the next turn after the
+  usual pause (the next `TurnStarted` skipped the removed seat), so the store clears the round and the audio
+  token and waits. A removed seat cannot come back: REST join answers 409 and a hub `JoinRoom` answers
+  `GameError NoSuchSeat`. With fewer than two connected seats left, the same batch ends with `GameEnded
+  { winnerId: null, finalStandings: [] }`.
+- **A reconnect into a game that already ended.** The snapshot cannot tell (no phase) and the server resends
+  no result, so a returning tab would sit on a between-turns board forever. The board now asks `GET
+  /api/rooms/{code}` after a snapshot taken between turns with no live reveal behind it; `Finished` or
+  `Abandoned` sends the store to `ended` (abandoned: the known result; finished: no standings, the results
+  view says they are not available). A snapshot or that lookup never overwrites a result `GameEnded` already
+  delivered.
+- **Reconnect flow in the client.** SignalR's automatic reconnect (about 2 minutes of retries, matching the
+  grace window) re-calls `JoinRoom` for the current room. New: when the retries give up (a phone locked
+  through the whole window), the service opens a fresh connection and re-joins when the tab becomes visible
+  again, and tries once more at the next visibility change if the server is still unreachable. A deliberate
+  disconnect, leaving the room or a `SeatTakenOver` cancels it. A refreshed `/game/:roomCode` tab re-joins
+  over REST (idempotent: same seat id, same host) for its seat, then `JoinRoom`, then rebuilds from
+  `GameState`; its old socket, if still open, gets `SeatTakenOver`. Not covered: a tab that stays visible
+  while the retries give up is not retried on a timer (by then the seat has usually been removed anyway).
+- **F2 fake aligned:** `audioToken: null` between turns, `PlayerConnectionChanged` before the snapshot on a
+  returning seat, a dropped connection marks the human offline, and `expireGrace(playerId)` plays the
+  server's grace expiry in its order (`PlayerLeft`, `HostChanged` when the host went, then the abandoned
+  `GameEnded`). It is a test and dev trigger only; the single human plus bot room cannot lose a seat and
+  continue, so the "turn dropped" branch is covered by the store tests alone.
+- **Automated smoke run** (substitute for the manual check; scripts kept out of the repo): API on port 5080
+  over a throwaway database seeded with 15 real tracks (dropped afterwards; the dev database was not
+  touched), three guests through the SignalR client. Reconnect scenario, 23 checks: a non-active seat
+  dropped and came back with `PlayerConnectionChanged` false then true and a `GameState` matching
+  `contract.ts` key for key (same seat id, the live deadline and `audioToken`, three dealt cards, tokens a
+  keyed object, no `roundId`, no track identity); a refreshed active player (REST re-join idempotent, stale
+  socket got `SeatTakenOver`, a second guess refused `GuessAlreadySubmitted`, a skip with no token
+  `SkipNotAllowed`); the host dropped and `HostChanged { playerId }` named the next seat, and the returning
+  host did not reclaim it; a snapshot between turns had `currentRound: null` and `audioToken: null`, and the
+  next `TurnStarted` still followed. Grace scenarios, 9 checks, run with real 2-minute waits: one seat dropped
+  while the others idled (`PlayerLeft` at 121 s while it was that seat's turn, no `RoundResolved`, the next
+  `TurnStarted` named a remaining seat, a later snapshot had no trace of it, REST join 409, hub `NoSuchSeat`);
+  two seats dropped (both `PlayerLeft`, then `GameEnded { winnerId: null, finalStandings: [] }`, room status
+  `Abandoned`). Not exercised: `HostChanged { playerId: null }` (a lobby host leaving with nobody connected)
+  and the lobby handover with its `PlayerReadyChanged`.
+- **Backend untouched.** No contract bug turned up; every Gate D row was a client-side gap.
+- **Outstanding, human-only** (not done here): the phone check (a real phone with its screen locked through
+  a turn, rejoining and resyncing), the real-device drag-drop and tap check of 11.1 (spec §10.4, §14), and one
+  human click-through of a full game in two browser tabs.
+
 ## Integration gates
 
 A gate opens when its backend chunks are DONE in `docs/prompt_plan.md`'s progress table. At each gate,
@@ -309,5 +374,7 @@ the manual check against the real backend (`npm start` with the API on port 5080
 | C | 7, 8 | A full game in two tabs with real audio; the Network tab shows no `dzcdn.net` URL and no track identity before `RoundResolved` (spec §9.1) |
 | D | 9 | Refreshing mid-game reclaims the seat; a phone with its screen locked through a turn rejoins and resyncs |
 
-Gate D closes the parallel track: merge `frontend` into `main` and tick chunks 10 and 11 in
-`docs/prompt_plan.md`.
+Gate D closes the parallel track. **Closed:** `frontend` was merged into `main` earlier (PR #7, commit
+`15cb0b3`), and Gates A to D were then done on `main` directly, one settle commit and one record commit each.
+Chunks 10 and 11 are ticked in `docs/prompt_plan.md`. What is left is the human-only manual checks listed
+under "Found at Gate D".

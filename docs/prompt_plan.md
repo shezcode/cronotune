@@ -13,9 +13,9 @@
 
 ## Progress
 
-**42 of 60 steps done (70%).** Last updated 2026-10-15.
+**52 of 60 steps done (87%).** Last updated 2026-10-15.
 
-**Next up: frontend integration Gate D (`docs/frontend_plan.md`; Gates A, B and C are done).** The backend MVP (chunks 0–9) is complete.
+**Next up: Step 12.1 (CI correctness re-check).** The backend (chunks 0–9) and the frontend (chunks 10–11, with integration Gates A–D in `docs/frontend_plan.md`) are complete: the MVP is feature-complete on both ends. Human-only manual checks remain (listed under "Found at Gate D" in `docs/frontend_plan.md`).
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -43,8 +43,8 @@ self-contained work.
 | 7 | Round loop completion | 4/4 | DONE |
 | 8 | Audio proxy & anti-cheat | 3/3 | DONE |
 | 9 | Reconnect & disconnect handling | 4/4 | DONE |
-| 10 | Frontend foundations | 0/5 | not started |
-| 11 | Frontend game board | 0/5 | not started |
+| 10 | Frontend foundations | 5/5 | DONE |
+| 11 | Frontend game board | 5/5 | DONE |
 | 12 | Deployment & CI hardening | 0/4 | not started |
 | 13 | Stats, history, admin (post-MVP; cut per spec §13 if behind schedule) | 0/4 | not started |
 
@@ -124,19 +124,21 @@ self-contained work.
 
 **Chunk 10 — Frontend foundations**
 
-- [ ] 10.1 Auth service, token storage, HTTP interceptor `[sonnet]`
-- [ ] 10.2 SignalR service `[sonnet]`
-- [ ] 10.3 game.store `[sonnet]`
-- [ ] 10.4 Home feature `[sonnet]`
-- [ ] 10.5 Lobby feature `[sonnet]`
+- [x] 10.1 Auth service, token storage, HTTP interceptor · `54b5cef`
+- [x] 10.2 SignalR service · `bac4ca7`
+- [x] 10.3 game.store · `6254253`
+- [x] 10.4 Home feature · `3ba9ec0`
+- [x] 10.5 Lobby feature · `1e18f89`
 
 **Chunk 11 — Frontend game board**
 
-- [ ] 11.1 Timeline component (CDK drag-drop) `[sonnet]`
-- [ ] 11.2 Audio player component `[sonnet]`
-- [ ] 11.3 Guess panel `[sonnet]`
-- [ ] 11.4 Reveal component `[sonnet]`
-- [ ] 11.5 Game board orchestrator (the integration step) `[opus]`
+- [x] 11.1 Timeline component (CDK drag-drop) · `2d613c9`
+- [x] 11.2 Audio player component · `910425c`
+- [x] 11.3 Guess panel · `fe3eaa0`
+- [x] 11.4 Reveal component · `1505e5f`
+- [x] 11.5 Game board orchestrator (the integration step) · `5f8b08f`, `cd5a5c3`, `3fe40e1`
+
+Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 60): F0 SPA baseline `aa3715d`, F1 contract module `0e2b096`, F2 fake backend `f8802b9`; integration Gates A `1661934`, B `91e57e5`, C `c5127db`, D `a7222a9` (each followed by a commit recording it).
 
 **Chunk 12 — Deployment & CI hardening**
 
@@ -162,7 +164,7 @@ self-contained work.
 | Database integration tests (`Hitster.Api.Tests`) | 320 passing, 212 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 108 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.4 |
+| Frontend (`frontend/client`) | 220 Vitest tests passing and `npm run build` green at Gate D; the fake backend (F2) and the smoke scripts replace the manual two-tab game (see `docs/frontend_plan.md`) |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -209,6 +211,12 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 6.4 | The auto-submit stub ends the turn with no card (turns cycle until 7.2); the scanner re-checks under the lock; lobbies idle 30 min, and seats never attached after 60 s, are removed and the audit row marked `Abandoned`; the hub-level `TurnStarted` test moved here from 6.3 | A do-nothing stub would be re-flagged every 500 ms; a late placement mustn't be overridden; REST seats may never reach the hub; the first `TurnStarted` is produced by the scanner |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 | 9.4 | The host role passes to the lowest-turn-order connected Seat on a host disconnect, Lobby leave and grace removal, and the old host does not reclaim it; with nobody connected a Lobby has no host and an in-game host keeps the role until another Seat attaches; the new Lobby host is marked ready; `host_player_id` in the audit row stays the starting host | Spec §7.6 gives only the transfer; reclaiming would flip the host twice for a flaky connection and the client would need a second event; `StartGame` requires every Seat ready, so a non-ready new host could never start |
+| 10.1/10.3 (Gate A) | The store's `myPlayerId` comes from the REST join response (`applyJoin`), not from `AuthService`; the lobby and board re-join over REST (idempotent) when the store has no seat | `POST /api/auth/guest` returns the identity id while every `playerId` in room and hub payloads is a per-room seat id (CONTEXT.md, Player id); a refreshed tab learns its seat, roster and host that way |
+| 10.2 (Gate B) | Hub calls take one camelCase object (`LeaveRoom`, `StartGame`, `UseSkipToken` none); a `GameError SeatTakenOver` makes the client stop that socket and forget the room; the host gets no ready toggle | A positional argument makes the server throw; the server leaves the evicted socket open, so a transport blip would reconnect and steal the seat back; the host is ready from seating and `SetReady` is a silent no-op |
+| 11.3 (Gate C) | A skip is read from the active player's `TokensChanged` dropping mid-turn (then `AudioReady`), not from a second `AudioReady`; a guess needs both fields (1–200 characters) and one is allowed per track, reopened by a skip | The server sends no `TurnStarted` and keeps the `roundId` on a skip; no `AudioReady` follows when the new track has no preview; the hub answers `InvalidGuess` / `GuessAlreadySubmitted` |
+| 11.2 (Gate C) | `GET /api/audio/{token}` stays anonymous: the audio token is an opaque 90 s GUID streamed as `audio/mpeg`, never redirected | An `<audio src>` cannot send a bearer header (spec §6, §9); a smoke run found no `Location`, upstream header, `dzcdn.net` URL or track identity in any response or event before `RoundResolved` |
+| 11.4/11.5 (Gate C) | Results rank by the server's `finalRank`, which is competition ranking (1, 2, 2, 4) with the winner first; `winnerId` is `null` for a tied lead or an abandoned game | The standings are `{ playerId, cards, finalRank }`; the client never computes a winner or a rank |
+| 11.5 (Gate D) | The guess lock lives in the store and survives a same-turn reconnect; a snapshot has no `roundId` and no guess/skip flag, so the server's `GuessAlreadySubmitted` / `SkipNotAllowed` are read as the answer; after a snapshot taken between turns the board asks the room status and ends on `Finished` / `Abandoned`; `SignalrService` rejoins when the tab becomes visible after the retries gave up | `GameState` is sent for any non-lobby phase and carries no phase, a guess or a skip; no result is resent; a locked phone outlasts SignalR's ~2 minute retries while the seat survives the 2 minute grace. No backend change was needed |
 
 ### Open questions for you
 
@@ -216,7 +224,7 @@ The spec doesn't settle these. A default is written into the relevant prompt so 
 each is your call:
 
 - [x] **Deck exhaustion**: end the game; most cards wins; a tie means no winner. Confirmed and built in step 6.3.
-- [ ] **Ranking non-winners** (step 7.4): default is by cards held, with ties sharing a rank (1, 2, 2, 4).
+- [x] **Ranking non-winners** (step 7.4): by cards held, with ties sharing a rank (1, 2, 2, 4). Confirmed and built in step 7.4 (`finalRank` on every standing, competition ranking); the results view shows it (Gate C).
 - [x] **`targetCards` range** (step 5.2): 2–20, default 10.
 - [x] **Token at the cap** (step 7.1): `TokenAwardedForCurrentTrack` is false when the player already
   holds 3 tokens; step 7.2 carries this actual-award result into `RoundResolved.tokenAwarded`.
@@ -230,7 +238,7 @@ each is your call:
 ### Prompts amended with notes for later steps
 
 These later prompts gained bullets during implementation, so read them as written:
-3.1, 3.2, 3.4, 3.5, 4.1, 4.2, 4.4, 5.1, 5.2, 5.3, 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
+3.1, 3.2, 3.4, 3.5, 4.1, 4.2, 4.4, 5.1, 5.2, 5.3, 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 7.4, 9.4, 10.1–11.5 (see `docs/frontend_plan.md`), 12.1, 13.2.
 Steps 5.3 and 6.1–6.4 were rewritten after the chunk 5–6 design review (see the decisions table). Step 6.2 is the
 largest in chunk 6 (draw pile, repository, coordinator, broadcaster, hub); its prompt orders the work so each
 part can be checkpointed.
@@ -1652,12 +1660,20 @@ creator not reclaiming, and the reconnect hand-over. Standards review: only test
 calls (a stale test name was renamed). Spec review found that an offline host who kept the role stayed host
 after another player connected; that was reproduced with a failing test and fixed before the regression pass.
 
-### Chunk 10 — Frontend foundations (`frontend/client`) · not started (0/5)
+### Chunk 10 — Frontend foundations (`frontend/client`) · DONE (5/5)
 
 Chunks 10–11 run in parallel with the backend: follow `docs/frontend_plan.md` for their order, extra
 steps, and amendments to the prompts below.
 
-**Step 10.1 · to do** `[sonnet]`
+**As built:** Chunks 10 and 11 were built on the parallel track in `docs/frontend_plan.md`, which holds
+their real order, the three extra steps (F0 SPA baseline, F1 contract module, F2 dev-only fake backend), the
+amendments to the prompts below, and the four integration gates (A to D) that reconciled the client with
+the real backend. The gates changed several assumptions in these prompts: the client's `playerId` is the
+seat id from the REST join, not the auth identity id (10.1, 10.3); the lobby has no ready toggle for the host
+(10.5); the hub takes one object per call and a stale second connection is stopped (10.2). Read "Contract
+gaps" and the "Found at Gate A/B/C/D" notes there before touching the wire code.
+
+**Step 10.1 · DONE** `[sonnet]` · commit `54b5cef`
 
 ```text
 Step 10.1 — Auth service, token storage, HTTP interceptor.
@@ -1676,7 +1692,7 @@ core/auth/auth.interceptor.ts. Confirm green tests. Nothing calls bootstrapGuest
 that's step 10.4.
 ```
 
-**Step 10.2 · to do** `[sonnet]`
+**Step 10.2 · DONE** `[sonnet]` · commit `bac4ca7`
 
 ```text
 Step 10.2 — SignalR service.
@@ -1695,7 +1711,7 @@ Implement the service. Confirm green tests. No component uses it yet — that's 
 below.
 ```
 
-**Step 10.3 · to do** `[sonnet]`
+**Step 10.3 · DONE** `[sonnet]` · commit `6254253`
 
 ```text
 Step 10.3 — game.store.
@@ -1712,7 +1728,7 @@ Write Vitest tests FIRST for state/game.store.ts:
 Implement the store using computed()/signals per CLAUDE.md's state-management rules. Confirm green tests.
 ```
 
-**Step 10.4 · to do** `[sonnet]`
+**Step 10.4 · DONE** `[sonnet]` · commit `3ba9ec0`
 
 ```text
 Step 10.4 — Home feature.
@@ -1728,7 +1744,7 @@ to a live route — run `npm start` (already fixed to bind 0.0.0.0 with the allo
 in this session) and manually click through create/join against the real backend from chunks 4–5.
 ```
 
-**Step 10.5 · to do** `[sonnet]`
+**Step 10.5 · DONE** `[sonnet]` · commit `1e18f89`
 
 ```text
 Step 10.5 — Lobby feature.
@@ -1750,9 +1766,19 @@ frontend side.
 This closes chunk 10.
 ```
 
-### Chunk 11 — Frontend game board · not started (0/5)
+### Chunk 11 — Frontend game board · DONE (5/5)
 
-**Step 11.1 · to do** `[sonnet]`
+**As built:** See `docs/frontend_plan.md` for the extra steps, the gate reconciliations and what each found.
+The ones that changed these prompts: the board rejoins itself on init (REST join for the seat, `JoinRoom`,
+rebuild from `GameState`), so `/game/:roomCode` is guarded by `hasSession` only; a skip is read from the
+active player's `TokensChanged` (there is no `TurnStarted` and no `roundId` change); the guess needs both
+fields and its lock lives in the store; the audio stream is anonymous with an opaque token, so the player
+needs no bearer header; results rank by the server's `finalRank` and cope with an abandoned game
+(`winnerId: null`, no standings). The 11.5 manual checks are only partly done: the automated smoke runs
+against the real backend stood in for the two-tab game, and the real-device drag-drop check, the
+locked-phone rejoin and a human two-tab game are still outstanding.
+
+**Step 11.1 · DONE** `[sonnet]` · commit `2d613c9`
 
 ```text
 Step 11.1 — Timeline component (CDK drag-drop).
@@ -1771,7 +1797,7 @@ v22 default — don't set it explicitly). Confirm green tests. Nothing calls Sub
 output yet — that's 11.5.
 ```
 
-**Step 11.2 · to do** `[sonnet]`
+**Step 11.2 · DONE** `[sonnet]` · commit `910425c`
 
 ```text
 Step 11.2 — Audio player component.
@@ -1787,7 +1813,7 @@ Implement following spec §10.5's code sketch almost verbatim — it's already b
 improvise a different pattern. Confirm green tests.
 ```
 
-**Step 11.3 · to do** `[sonnet]`
+**Step 11.3 · DONE** `[sonnet]` · commit `fe3eaa0`
 
 ```text
 Step 11.3 — Guess panel.
@@ -1801,7 +1827,7 @@ Write component tests FIRST for features/game/guess-panel/:
 Implement. Confirm green tests.
 ```
 
-**Step 11.4 · to do** `[sonnet]`
+**Step 11.4 · DONE** `[sonnet]` · commit `1505e5f`
 
 ```text
 Step 11.4 — Reveal component.
@@ -1816,7 +1842,7 @@ Write component tests FIRST for features/game/reveal/:
 Implement. Confirm green tests.
 ```
 
-**Step 11.5 · to do** `[opus]`
+**Step 11.5 · DONE** `[opus]` · commits `5f8b08f`, `cd5a5c3`, `3fe40e1`
 
 ```text
 Step 11.5 — Game board orchestrator (the integration step).
@@ -1844,7 +1870,7 @@ is now feature-complete on both ends.
 
 ### Chunk 12 — Deployment & CI hardening · not started (0/4)
 
-**Step 12.1 · to do** `[sonnet]`
+**Step 12.1 · NEXT UP** `[sonnet]`
 
 ```text
 Step 12.1 — CI correctness re-check.
