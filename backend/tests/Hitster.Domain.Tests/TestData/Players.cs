@@ -5,7 +5,12 @@ namespace Hitster.Domain.Tests.TestData;
 internal static class Players
 {
     public static GamePlayer Seated(int turnOrder, bool isConnected = true) =>
-        new(userId: null, guestId: Guid.NewGuid()) { TurnOrder = turnOrder, IsConnected = isConnected };
+        new(userId: null, guestId: Guid.NewGuid())
+        {
+            DisplayName = $"Player {turnOrder}",
+            TurnOrder = turnOrder,
+            IsConnected = isConnected,
+        };
 
     public static GamePlayer WithCards(int cardCount, int turnOrder = 0)
     {

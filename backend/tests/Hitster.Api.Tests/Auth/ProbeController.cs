@@ -11,7 +11,7 @@ public sealed class ProbeController : ControllerBase
     public sealed record Caller(Guid PlayerId, string DisplayName, bool IsGuest);
 
     [HttpGet("api/test-probe")]
-    public Caller Get() => new(User.PlayerId(), User.DisplayName(), User.IsGuest());
+    public Caller Get() => new(User.IdentityId(), User.DisplayName(), User.IsGuest());
 
     // SignalR sends its token in the query string; the hub path prefix is what enables that.
     [HttpGet("hubs/test-probe")]

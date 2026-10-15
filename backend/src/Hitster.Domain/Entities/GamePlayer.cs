@@ -24,9 +24,17 @@ public class GamePlayer
 
     public Guid? GuestId { get; }
 
+    // The durable identity this seat belongs to: the user id or the guest id (CONTEXT.md "Identity id").
+    public Guid IdentityId => UserId ?? GuestId!.Value;
+
+    public required string DisplayName { get; init; }
+
     public required int TurnOrder { get; init; }
 
     public bool IsConnected { get; set; } = true;
+
+    // Lobby only (spec.md §7.1 SetReady); cleared when the game starts.
+    public bool IsReady { get; set; }
 
     public Timeline Timeline { get; } = new();
 

@@ -1,6 +1,39 @@
 @Hitster.Api_HostAddress = http://localhost:5287
 
-GET {{Hitster.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Smoke test: from nothing to a room's lobby (steps 4.1, 5.1, 5.2, 5.3).
+### Run the requests in order. Each guest keeps its own token; the second guest stands in for a friend.
+
+### 1. The host signs in as a guest.
+# @name hostGuest
+POST {{Hitster.Api_HostAddress}}/api/auth/guest
+
+### 2. Pick a playable deck. Copy its id into @deckId below.
+GET {{Hitster.Api_HostAddress}}/api/decks
+Authorization: Bearer {{hostGuest.response.body.token}}
 
 ###
+@deckId = 00000000-0000-0000-0000-000000000000
+
+### 3. Create a room. Its code is the room's address.
+# @name room
+POST {{Hitster.Api_HostAddress}}/api/rooms
+Authorization: Bearer {{hostGuest.response.body.token}}
+Content-Type: application/json
+
+{ "deckId": "{{deckId}}", "targetCards": 10 }
+
+### 4. The host takes their seat. hostPlayerId is the host's seat once they have joined.
+POST {{Hitster.Api_HostAddress}}/api/rooms/{{room.response.body.roomCode}}/join
+Authorization: Bearer {{hostGuest.response.body.token}}
+
+### 5. A friend signs in as a guest and joins.
+# @name friendGuest
+POST {{Hitster.Api_HostAddress}}/api/auth/guest
+
+###
+POST {{Hitster.Api_HostAddress}}/api/rooms/{{room.response.body.roomCode}}/join
+Authorization: Bearer {{friendGuest.response.body.token}}
+
+### 6. Read the lobby. Anyone signed in can, joined or not.
+GET {{Hitster.Api_HostAddress}}/api/rooms/{{room.response.body.roomCode}}
+Authorization: Bearer {{hostGuest.response.body.token}}

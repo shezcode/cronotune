@@ -22,8 +22,8 @@ public sealed class JwtTokenService : IJwtTokenService
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(options.Key)), SecurityAlgorithms.HmacSha256);
     }
 
-    public string IssueGuestToken(Guid playerId, string displayName) =>
-        Issue(playerId, displayName, "guest", GuestLifetime);
+    public string IssueGuestToken(Guid identityId, string displayName) =>
+        Issue(identityId, displayName, "guest", GuestLifetime);
 
     public string IssueUserToken(Guid userId, string displayName) =>
         Issue(userId, displayName, "user", UserLifetime);
