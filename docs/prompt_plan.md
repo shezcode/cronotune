@@ -13,9 +13,9 @@
 
 ## Progress
 
-**32 of 60 steps done (53%).** Last updated 2026-10-15.
+**33 of 60 steps done (55%).** Last updated 2026-10-15.
 
-**Next up: Step 7.2 — SubmitPlacement, resolution, and the anti-cheat invariant.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 7.3 — UseSkipToken.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -40,7 +40,7 @@ self-contained work.
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
-| 7 | Round loop completion | 1/4 | in progress |
+| 7 | Round loop completion | 2/4 | in progress |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
 | 10 | Frontend foundations | 0/5 | not started |
@@ -105,8 +105,8 @@ self-contained work.
 **Chunk 7 — Round loop completion**
 
 - [x] 7.1 SubmitGuess and token award · `1e40d7d`
-- [ ] **7.2 SubmitPlacement, resolution, and the anti-cheat invariant ← next** `[opus]`
-- [ ] 7.3 UseSkipToken `[sonnet]`
+- [x] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant · `22b9cdf`
+- [ ] **7.3 UseSkipToken ← next** `[sonnet]`
 - [ ] 7.4 Win condition and audit persistence `[opus]`
 
 **Chunk 8 — Audio proxy & anti-cheat**
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 242 passing, 151 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 259 passing, 168 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing; test build passes; no frontend source changes in step 7.1 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 7.2 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -1231,7 +1231,7 @@ This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) s
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
 ```
 
-### Chunk 7 — Round loop completion · in progress (1/4)
+### Chunk 7 — Round loop completion · in progress (2/4)
 
 **Step 7.1 · DONE** `[sonnet]` · commit `1e40d7d`
 
@@ -1270,7 +1270,7 @@ survives a turn with no card. Step 7.2 must add the actual wrong-placement → R
 flag (including false at the cap); step 7.3 must exercise fresh-track guessing through UseSkipToken itself.
 ```
 
-**Step 7.2 · NEXT UP** `[opus]` · start here
+**Step 7.2 · DONE** `[opus]` · commit `22b9cdf`
 
 ```text
 Step 7.2 — SubmitPlacement, resolution, and the anti-cheat invariant.
@@ -1304,9 +1304,22 @@ Write hub integration tests FIRST:
 Implement SubmitPlacement and the resolution pipeline (PlacementValidator → outcome → card award →
 RoundResolved broadcast → 5s pause → next TurnStarted via RoundStateMachine from chunk 6 step 6.3).
 Confirm green tests, especially the adversarial one.
+As built: SubmitPlacement validates null/inverted requests at the hub and checks the attached active seat, phase,
+placement lock and deadline in the coordinator. Illegal intervals produce InvalidPlacement without changing the
+round; late or repeated submissions produce PlacementNotAllowed. Manual and timeout submissions share one
+room-locked resolution path: PlacementLocked → RoundResolved → TimelineChanged (only on a card award), then
+any GameEnded from the existing state machine. The scanner now auto-places after the latest card, including the
+empty-timeline (null, null) case; the next turn still waits five seconds. RoundResolved snapshots the actual token
+award before EndTurn clears it. The wrong-placement test observes the preserved token through the next host turn.
+Tests: 17 new real-hub cases, including correct/incorrect/empty-timeline timeouts and both clients' secrecy checks
+for manual and automatic resolution. HubClient records every incoming invocation at the JSON protocol boundary,
+including unknown event names; the adversarial scan checks raw and recursively decoded payloads from TurnStarted
+through PlacementLocked. Exact public IDs/deadline are exempted to avoid accidental year substrings. A temporary
+unregistered-event leak was detected by both secrecy cases, then removed. The old coordinator timeout test now
+expects real resolution events. Release backend suite: 435 passing (154 domain, 22 seeder, 259 API); no warnings.
 ```
 
-**Step 7.3 · to do** `[sonnet]`
+**Step 7.3 · NEXT UP** `[sonnet]` · start here
 
 ```text
 Step 7.3 — UseSkipToken.
