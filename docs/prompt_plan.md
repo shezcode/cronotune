@@ -13,9 +13,9 @@
 
 ## Progress
 
-**26 of 60 steps done (43%).** Last updated 2026-10-08.
+**27 of 60 steps done (45%).** Last updated 2026-10-15.
 
-**Next up: Step 5.3 — Room join and lobby state.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 6.1 — GameSessionRegistry with real concurrency control.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -34,7 +34,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 2 | Persistence | 5/5 | DONE |
 | 3 | Seeder CLI | 5/5 | DONE |
 | 4 | Auth API | 4/4 | DONE |
-| 5 | Decks & Rooms REST | 2/3 | in progress |
+| 5 | Decks & Rooms REST | 3/3 | DONE |
 | 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
 | 7 | Round loop completion | 0/4 | not started |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
@@ -89,11 +89,11 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 - [x] 5.1 Deck listing · `d3e7bd3`
 - [x] 5.2 Room creation · `89b9db6`
-- [ ] **5.3 Room join and lobby state ← next**
+- [x] 5.3 Room join and lobby state · `6a5bf7f`
 
 **Chunk 6 — SignalR hub skeleton + live-truth registry**
 
-- [ ] 6.1 GameSessionRegistry with real concurrency control
+- [ ] **6.1 GameSessionRegistry with real concurrency control ← next**
 - [ ] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame
 - [ ] 6.3 Round state machine skeleton
 - [ ] 6.4 Deadline scanner background service
@@ -153,9 +153,9 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Check | Result |
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
-| Domain unit tests (`Hitster.Domain.Tests`) | 146 passing |
+| Domain unit tests (`Hitster.Domain.Tests`) | 148 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 88 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the REST API through `WebApplicationFactory`) |
+| Database integration tests (`Hitster.Api.Tests`) | 107 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the REST API through `WebApplicationFactory`) |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -965,7 +965,7 @@ opts out (`AuthController`, OpenAPI). Read the caller with `User.PlayerId()`, `U
 needs to map the hub itself, and may rely on the fallback policy for it.)
 ```
 
-### Chunk 5 — Decks & Rooms REST · not started (0/3)
+### Chunk 5 — Decks & Rooms REST · DONE (3/3)
 
 **Step 5.1 · DONE** · `d3e7bd3`
 
@@ -1007,7 +1007,7 @@ inactive decks both return 404. Tests create 25 rooms and assert unique valid co
 authentication, defaulting, and validation.)
 ```
 
-**Step 5.3 · NEXT UP** · start here
+**Step 5.3 · DONE** · `6a5bf7f`
 
 ```text
 Step 5.3 — Room join and lobby state.
@@ -1042,11 +1042,19 @@ The deck name/region for the lobby response comes from IDeckRepository.GetByIdAs
 
 This closes chunk 5. There is now a full REST path from "nothing" to "in a room's lobby" — manually smoke
 test it with the Hitster.Api.http file (already scaffolded) before moving to the hub.
+(As built: `GameSession.TrySeat(identityId, isGuest, displayName, out seat)` is the find-or-add method; it returns
+false for a full room or one past `Lobby`, and step 6.2's `JoinRoom` reuses it. `GamePlayer` gained `DisplayName`,
+`IsReady` and `IdentityId`; `GamePhase` has all four phases, with `Phase` a plain settable property until 6.3 adds
+transitions. The seat list sits behind a plain lock until 6.1 replaces it with the session semaphore, and
+`HostSeatId`/`Players` are still read outside it, so a join response is not an atomic snapshot yet.
+`Hitster.Api.http` is now the smoke script (guest, deck, create, join, lobby); it has not been run, because the dev
+database has no catalogue rows. A creator who joins after eight others filled the room gets a 409 and is never
+host: unlikely, and left as is. `GET` answers 404 if the deck row has vanished. Tests: `Rooms/RoomJoinTests.cs`.)
 ```
 
 ### Chunk 6 — SignalR hub skeleton + live-truth registry · not started (0/4)
 
-**Step 6.1 · to do**
+**Step 6.1 · NEXT UP** · start here
 
 ```text
 Step 6.1 — GameSessionRegistry with real concurrency control.
