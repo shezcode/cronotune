@@ -198,6 +198,9 @@ Index on `deezer_id`, partial index on `year_verified = false` for the admin que
 **`game_players`** — `id`, `session_id`, `user_id` (nullable), `guest_id` (nullable), `display_name`,
 `turn_order`, `tokens`, `is_connected`, `joined_at`.
 Constraint: exactly one of `user_id` / `guest_id` is non-null.
+**[DECIDED]** Lobby seats live in memory only. `StartGame` writes the `game_players` rows, sets
+`host_player_id`, `status = InProgress` and `started_at` in one step, before any in-memory change, so a
+failed write leaves the room in `Lobby`. A lobby that is removed or abandoned therefore leaves no seat rows.
 
 **`game_results`** — `id`, `session_id` FK, `player_id` FK, `final_rank` int, `cards_at_end` int,
 `won` bool. Written once per player at `GameEnded`. This is the **only** persisted game-outcome record
@@ -275,9 +278,21 @@ Never expose deck track listings to clients. That's the answer key.
 
 ```
 POST   /api/rooms                   { deckId, targetCards } → { roomCode, sessionId }
-POST   /api/rooms/{code}/join       → { sessionId, playerId, players[] }
-GET    /api/rooms/{code}            → lobby state (players, deck, status)
+POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[] }
+GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, targetCards, hostPlayerId, players[] }
 ```
+
+**[DECIDED]** Join rules:
+
+- REST join is the only thing that creates a seat; the hub's `JoinRoom` attaches a connection to an existing
+  seat (§7.1). Join is idempotent on the caller's identity and always returns 200 with the same `playerId`.
+- A new identity gets **409** if the room is full (**8** players) or no longer in `Lobby`; an identity that
+  already holds a seat can always re-join. An unknown or malformed room code is 404.
+- `playerId` here and in every hub payload is the **seat id**, not the auth `playerId` (the identity id).
+- The host is the identity that created the room. `hostPlayerId` is the host's seat id, or null until they join.
+- A seat created over REST is `isConnected = false` until its owner calls `JoinRoom`. Turn order is the join
+  order. A player is `{ playerId, displayName, turnOrder, isConnected, isReady }`.
+- A lobby is removed when its last seat leaves, and one with no activity for 30 minutes is removed too.
 
 All in-game actions go over SignalR, not REST. These three endpoints exist only to get a player into the
 hub with a valid session.
@@ -318,10 +333,10 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 
 | Method | Payload | Notes |
 |---|---|---|
-| `JoinRoom` | `{ roomCode }` | Adds to SignalR group, broadcasts `PlayerJoined` |
+| `JoinRoom` | `{ roomCode }` | Needs a seat from REST join (`GameError` otherwise); attaches the connection, adds to SignalR group, broadcasts `PlayerJoined`. One live connection per seat: a newer one replaces the old |
 | `LeaveRoom` | — | |
-| `SetReady` | `{ ready }` | Lobby only |
-| `StartGame` | — | Host only, ≥2 players ready |
+| `SetReady` | `{ ready }` | Lobby only. The host is ready from the moment of seating |
+| `StartGame` | — | Host only, ≥2 seats, every seat connected and ready |
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
 | `UseSkipToken` | — | Active player, before placement, once per turn |
@@ -333,7 +348,9 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `PlayerJoined` | `{ playerId, displayName, turnOrder }` | room |
 | `PlayerLeft` | `{ playerId }` | room |
 | `PlayerConnectionChanged` | `{ playerId, isConnected }` | room |
-| `GameStarted` | `{ players[], turnOrder[], startingCards[] }` | room |
+| `PlayerReadyChanged` | `{ playerId, ready }` | room |
+| `HostChanged` | `{ playerId }` | room |
+| `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |
 | `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
 | `PlacementLocked` | `{ playerId, lowerBoundYear, upperBoundYear }` | room |
@@ -341,8 +358,12 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` | room |
-| `GameState` | `{ players[], turnOrder[], tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken? }` | reconnecting caller only |
+| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken? }` | reconnecting caller only |
 | `GameError` | `{ code, message }` | caller |
+
+`GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
+`GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`. Chunks 7 and 9 add their own. A client
+shows `message` and need not branch on a code, except that `SeatTakenOver` means "do not reconnect".
 
 **`RoundResolved` is the first and only moment the year, title and artist reach the client.** Nothing
 before it may carry identifying information about the track. This is the invariant the whole anti-cheat
@@ -369,6 +390,14 @@ Lobby
 
 (The ChallengeWindow state is deferred with the challenge feature — §2.3.)
 ```
+
+**[DECIDED]** The session stores four phases: `Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`. `TurnStarted`
+and `RoundResolved` are events, and `Resolving` is not stored because resolution runs to completion under the
+session lock. One `PhaseDeadline` drives the scanner (§7.5). `StartGame` enters `BetweenTurns` for the 5 s
+that precede the first `TurnStarted`. A skip keeps the turn's `roundId`, `roundNumber` and deadline, and
+sends a new `AudioReady`. `StartGame` draws the starting cards and each turn's track from one shuffled draw
+pile, built at start, so no track repeats, and a skipped track goes to the bottom. It fails with `DeckTooSmall`
+if the deck has fewer playable tracks than players + 10.
 
 ### 7.4 Server authority
 

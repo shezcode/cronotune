@@ -35,9 +35,19 @@ release year.
 
 ## Play
 
+**Turn**:
+One active player's go. It has one round id and one 45 s deadline. A skip draws a second Track within the
+same Turn without extending the deadline.
+
 **Round**:
-One Track played, placed by the active player, and resolved. `RoundResolved` is the only moment the
-Track's identity (title, artist, year) becomes known to any client.
+A Turn's Track, placed by the active player and resolved. A skipped Track is returned to the bottom of the
+Draw pile and is not a Round. `RoundResolved` is the only moment the Track's identity (title, artist, year)
+becomes known to any client.
+
+**Draw pile**:
+A game's shuffled queue of the Deck's playable Tracks, built when the game starts and held only in memory.
+Starting cards and every Round's Track come from it, so no Track appears twice; a skipped Track goes to the
+bottom.
 
 **Timeline**:
 A player's ordered, owned Cards. Its length is the win condition.
@@ -81,6 +91,24 @@ A player's place in a game, keyed by their durable identity (`user_id` or `guest
 player reclaims their Seat — same timeline, tokens, and turn order — by re-presenting the same identity;
 `JoinRoom` is idempotent on it. A Seat survives a disconnect only within the live server process and only
 until the reconnect grace window expires.
+
+**Identity id**:
+A durable `user_id` or `guest_id`: the `sub` claim of the caller's token. It names a person across rooms.
+_Avoid_: calling it the player id; the auth endpoint's `playerId` is this value.
+
+**Player id**:
+In a room or game, the id of a Seat. It names a place in one room, so the same identity has a different
+Player id in each room it joins. Every room and hub payload that says `playerId` means this.
+_Avoid_: confusing it with the Identity id.
+
+**Lobby**:
+The pre-game phase of a room. Seats exist only in memory here; they reach Postgres when the game starts.
+A Seat joined over REST counts as disconnected until its owner attaches over the hub. An empty or idle
+Lobby is removed.
+
+**Host**:
+The Seat of the identity that created the room. It alone may start the game. If that identity has not
+joined, the room has no host.
 
 **Guest**:
 An anonymous player identified by a short-lived guest token and a server-generated English display name

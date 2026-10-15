@@ -198,6 +198,11 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 4.4 | A fallback authorization policy (authenticated user) covers every endpoint, with `[AllowAnonymous]` on `AuthController` and the OpenAPI route, instead of per-controller `[Authorize]`; `MapInboundClaims = false` and zero clock skew; claims are read through `ClaimsPrincipalExtensions` (`PlayerId`, `DisplayName`, `IsGuest`); the template `/weatherforecast` was deleted | "All non-auth endpoints require a token" can't be forgotten on a new controller or the hub; the default claim mapping renames `sub`; the 5-minute default skew would outlast a 15-minute token by a third |
 | 5.1 | `IDeckRepository.CountPlayableTracksAsync(deckIds)` returns a dictionary with every requested deck (0 for an empty one); `GET /api/decks/{id}` answers 404 for an inactive deck as well as an unknown one; `region` is serialized as its name ("ES") | One grouped query instead of one per deck; an inactive deck is never offered, so a client can't start a game with it; strings read better than enum numbers on the wire |
 | 5.2 | `targetCards` is 2–20, default 10; room creation returns 201, writes the audit `game_sessions` row through `IGameSessionRepository`, and adds an Application-level `GameSession` to a singleton thin `GameSessionRegistry`; unknown and inactive decks both return 404 | A target of 1 means the starting card has already won; 20 keeps games bounded; Step 5.3 needs the persisted session FK, while §7.4 requires live state to remain in memory; one external 404 does not reveal draft deck ids |
+| 5.3 | Lobby seats live in memory only; `game_players` rows, host and `InProgress` are written together at `StartGame` (step 6.2). REST join is the only thing that creates a seat; hub `JoinRoom` attaches to it. Host is the room creator's identity, exposed as `hostPlayerId`. 8 seats max; a new identity gets 409 for a full or started room; join order is turn order; `DisplayName` and `IsReady` live on `GamePlayer`; `PlayerId()` renamed `IdentityId()` | ADR-0001 says the audit trail is written at game end, and seat rows written at join would need deleting on every lobby leave and could drift from live state; a hub-created seat would leave ghost seats; the frontend's derived host breaks when the creator is absent or a stranger joins first; `playerId` meant two different ids (identity vs seat) |
+| 6.1 | No `GetOrCreate`; `WithSessionAsync(roomCode, work)` takes the lock and re-checks `IsRemoved` after acquiring it; `TimeProvider` is injected | Sessions are created by REST with explicit ids; a caller waiting on the lock while the room is removed must not mutate a dead session |
+| 6.2 | A thin hub over a framework-free `GameCoordinator` that returns domain events, mapped to SignalR by `GameEventBroadcaster`; `DrawPile` in Domain, built at `StartGame`; one live connection per seat; the host is ready implicitly and `StartGame` needs ≥ 2 seats, all connected and ready; the audit write happens before any in-memory change | The scanner and chunk 9 need the same transitions without a hub; no step built a draw pile and starting cards plus round tracks must not repeat; a stale socket closing after its replacement attached must not mark the seat disconnected; a failed write must leave the room in `Lobby` |
+| 6.3 | The session stores four phases (`Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`) and one `PhaseDeadline`; `Resolving` isn't stored; the first turn starts after the same 5 s pause as every other; a skip keeps `roundId`, `roundNumber` and the deadline (CONTEXT.md gained Turn, Draw pile and a reworded Round) | `TurnStarted`/`RoundResolved` are events and resolution runs under the lock; one deadline gives the scanner one rule; the first `TurnStarted` needs clients to reach the board and unlock audio; a skip can't be used to stall |
+| 6.4 | The auto-submit stub ends the turn with no card (turns cycle until 7.2); the scanner re-checks under the lock; lobbies idle 30 min, and seats never attached after 60 s, are removed and the audit row marked `Abandoned`; the hub-level `TurnStarted` test moved here from 6.3 | A do-nothing stub would be re-flagged every 500 ms; a late placement mustn't be overridden; REST seats may never reach the hub; the first `TurnStarted` is produced by the scanner |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
 ### Open questions for you
@@ -220,7 +225,10 @@ each is your call:
 ### Prompts amended with notes for later steps
 
 These later prompts gained bullets during implementation, so read them as written:
-3.1, 3.2, 3.4, 3.5, 4.1, 4.2, 4.4, 5.1, 5.2, 5.3, 6.1, 6.3, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
+3.1, 3.2, 3.4, 3.5, 4.1, 4.2, 4.4, 5.1, 5.2, 5.3, 6.1, 6.2, 6.3, 6.4, 7.1, 7.2, 7.3, 7.4, 9.4, 12.1, 13.2.
+Steps 5.3 and 6.1–6.4 were rewritten after the chunk 5–6 design review (see the decisions table). Step 6.2 is the
+largest in chunk 6 (draw pile, repository, coordinator, broadcaster, hub); its prompt orders the work so each
+part can be checkpointed.
 
 ---
 
@@ -1003,19 +1011,34 @@ authentication, defaulting, and validation.)
 
 ```text
 Step 5.3 — Room join and lobby state.
-Read spec.md §6's join/get endpoints and §7.6's idempotent-on-identity note (same-seat reconnect uses
-JoinRoom over SignalR later, but the REST join here is the initial lobby entry, not reconnect — keep
-these conceptually separate even though both end up calling similar "add or find seat" logic).
-Write integration tests FIRST: POST /api/rooms/{code}/join adds the caller as a game_players seat (per
-chunk 2 step 2.4/2.5) and returns { sessionId, playerId, players[] }; joining twice with the same identity
-(same guest GUID or user id) returns the same playerId rather than creating a duplicate seat; joining a
-non-existent room code returns 404; GET /api/rooms/{code} returns lobby state (players, deck, status)
-without requiring the caller to have joined.
-Implement the join/get actions. Step 5.2 already writes the `GameSessionRecord` through
-`IGameSessionRepository` and adds the same Application `GameSession` to `GameSessionRegistry`: extend those
-rather than creating another session/store. The live `GameSession` currently contains only id, room code, deck id
-and target cards; add lobby players there, while the repository writes/reads `GamePlayerRecord` audit seats.
-Confirm green tests.
+Read spec.md §6's Rooms section in full, including its [DECIDED] join rules, §4.3's note that lobby seats live in
+memory only, and §7.6's idempotent-on-identity note. REST join is the ONLY thing that creates a seat; the hub's
+JoinRoom (step 6.2) merely attaches a connection to an existing seat. Keep them separate, but share one
+find-or-add-seat method on GameSession. Read CONTEXT.md's Identity id / Player id / Host / Lobby entries first:
+`playerId` in every payload from here on is the SEAT id, never the auth identity id.
+Domain first, tests first: GamePlayer gains DisplayName (required init) and IsReady (default false).
+Write integration tests FIRST:
+  - POST /api/rooms/{code}/join returns 200 { sessionId, playerId, hostPlayerId, players[] }; a player is exactly
+    { playerId, displayName, turnOrder, isConnected, isReady } (assert the property set)
+  - no game_players row is written: seats are not persisted until StartGame (spec §4.3)
+  - joining twice with the same identity (guest GUID or user id) returns the same playerId and one seat
+  - turnOrder is the join order (0, 1, 2…); a REST-created seat is isConnected = false, isReady = false, except the
+    host's seat, which is ready from the moment it is created
+  - the host is the identity that CREATED the room: hostPlayerId is null until the creator joins, then their seat id,
+    whoever joined first
+  - a new identity joining a full room (8 seats) gets 409, and an identity that already holds a seat can still
+    re-join the full room; a new identity joining a room whose phase is not Lobby gets 409
+  - a non-existent or malformed room code returns 404 (not 400)
+  - GET /api/rooms/{code} returns { roomCode, sessionId, status, deck: { id, name, region }, targetCards,
+    hostPlayerId, players[] } without the caller having joined; status is "Lobby" / "InProgress" / "Finished" as a name
+Implement the join/get actions. Extend the existing Application `GameSession` and `GameSessionRegistry` from step
+5.2; do not add another store, and do not touch IGameSessionRepository (no audit writes here). Add:
+GameSession.CreatorIdentityId (set by RoomsController.Create from the caller) and HostSeatId (null until the
+creator's seat exists, then that seat's id; step 9.4 reassigns it), a Players list capped at
+GameSession.MaxPlayers = 8, `GamePhase` {Lobby, BetweenTurns, AwaitingPlacement, Ended} with Phase defaulting to
+Lobby (6.1 and 6.3 use the rest), and AddOrFindSeat(identityId, isGuest, displayName). Rename
+ClaimsPrincipalExtensions.PlayerId() to IdentityId() (it is the token's sub claim) and update its callers.
+The deck name/region for the lobby response comes from IDeckRepository.GetByIdAsync. Confirm green tests.
 
 This closes chunk 5. There is now a full REST path from "nothing" to "in a room's lobby" — manually smoke
 test it with the Hitster.Api.http file (already scaffolded) before moving to the hub.
@@ -1027,86 +1050,123 @@ test it with the Hitster.Api.http file (already scaffolded) before moving to the
 
 ```text
 Step 6.1 — GameSessionRegistry with real concurrency control.
-Read spec.md §7.4's DECIDED state model in full: ConcurrentDictionary<string, GameSession> plus a
-per-session SemaphoreSlim so concurrent hub calls for one room serialise.
-Write unit tests FIRST in Hitster.Api.Tests (or promote to Application if it has no ASP.NET dependency —
-it shouldn't; a registry over Domain types is Application-layer code):
-  - two sequential calls to GetOrCreate(roomCode) return the same GameSession instance
-  - calling a session-mutating operation concurrently from many tasks against the SAME room, guarded by
-    the session's semaphore, never interleaves (simulate with a counter that would show a race if the
-    lock were missing — e.g. increment-read-write a shared int inside the guarded section from 50
-    parallel tasks and assert the final value is exactly 50)
-  - Remove(roomCode) actually drops the entry (test for memory-leak-shaped bugs, not just happy path)
-Implement (or promote/rewrite) Hitster.Application/Game/GameSessionRegistry.cs and GameSession.cs
-(GameSession wraps the domain GamePlayer/Timeline objects from chunk 1 plus round/turn state — this is
-the live truth object, distinct from the persisted game_sessions row from chunk 2). Confirm green tests.
-Step 5.2 created the thin version in `Hitster.Application/Game`: `GameSessionRegistry` is a singleton with
-`TryAdd`, `TryGet` and `Remove`, and `GameSession` carries id/roomCode/deckId/targetCards (step 5.3 adds lobby
-players). Extend these types in place with the per-session semaphore and round/turn state; do not introduce a
-second registry. Add the requested `GetOrCreate` semantics only if they still fit room creation's explicit ids.
+Read spec.md §7.4's DECIDED state model in full: a ConcurrentDictionary keyed by room code plus a per-session
+SemaphoreSlim so concurrent hub calls for one room serialise. There is no GetOrCreate: sessions are created by
+REST with explicit ids, a deck and a creator (step 5.2), so the registry never invents one.
+Write unit tests FIRST (Hitster.Application has no ASP.NET dependency, so they belong in a test project for
+Application, or in Hitster.Api.Tests if none exists):
+  - registry.WithSessionAsync(roomCode, work): an unknown room returns "not found" without running work
+  - many tasks (e.g. 50) calling WithSessionAsync against the SAME room, each doing an increment-read-write on a
+    shared int inside the work, never interleave: the final value is exactly 50
+  - Remove(roomCode) while a caller is WAITING for the lock: the waiter gets "not found" and its work does not run
+    (Remove sets session.IsRemoved; WithSessionAsync re-checks it after acquiring the semaphore)
+  - Remove actually drops the entry (TryGet is false afterwards, and Snapshot() no longer contains it)
+  - LastActivityAt is stamped from the injected TimeProvider whenever work runs under the lock
+Implement in Hitster.Application/Game: extend GameSession with a SemaphoreSlim(1, 1), IsRemoved, LastActivityAt,
+PhaseDeadline (DateTimeOffset?) and the current round fields (RoundId, RoundNumber, ActivePlayerId, the current
+Track, which is NEVER put on the wire before RoundResolved); extend GameSessionRegistry with WithSessionAsync and
+Snapshot() (a copy for the scanner to iterate), taking a TimeProvider. Do not introduce a second registry and do not
+add GetOrCreate. Step 5.2's TryAdd, TryGet and Remove stay. Confirm green tests.
 ```
 
 **Step 6.2 · to do**
 
 ```text
 Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.
-Read spec.md §7.1 (client→server methods) and §7.2 (PlayerJoined/PlayerLeft/GameStarted events) and the
-JWT-over-query-string note in §7's intro.
-Write integration tests FIRST using a real HubConnection against a WebApplicationFactory-hosted TestServer
-(this is the standard pattern for SignalR integration tests — set the access_token query parameter on the
-connection to a JWT from IJwtTokenService):
-  - JoinRoom adds the caller to the SignalR group for that room and every connected client in the room
-    receives PlayerJoined with the right payload
-  - SetReady toggles ready state, visible to other clients (design a lobby-state broadcast or rely on the
-    GameState snapshot pattern from §7.2 — be consistent with what chunk 9 will need for reconnect)
-  - StartGame is rejected (a GameError, not silently ignored) unless the caller is the host and >= 2
-    players are ready; when it succeeds, all clients receive GameStarted with players/turnOrder/
-    startingCards (each player's single random starting card, per spec §2.1 point 1)
-Implement Hitster.Api/Hubs/GameHub.cs wired to GameSessionRegistry from 6.1. Configure
-JwtBearerEvents.OnMessageReceived to read the token from the query string (spec §7 intro — SignalR's
-WebSocket transport can't set headers). Confirm green tests.
+Read spec.md §7.1 and §7.2 (including PlayerReadyChanged, HostChanged and the GameError code list), §7.3's
+[DECIDED] note on stored phases and the draw pile, §4.3's note on writing seats at start, and the JWT-over-query-
+string note in §7's intro. The architecture is decided: the hub is THIN. A framework-free
+Hitster.Application/Game/GameCoordinator takes the session lock, mutates GameSession and returns an ordered
+IReadOnlyList<GameEvent> (each with an audience: Room or Caller); an Api-layer GameEventBroadcaster maps those
+events to SignalR sends. The deadline scanner (6.4) and chunk 9 call the same coordinator, with no hub involved.
+Work in this order; this is the biggest step in chunk 6, so commit-ready checkpoints after each:
+ 1. Domain, tests first: DrawPile — a shuffled queue built from a list of Tracks, Draw(), ReturnToBottom(track).
+ 2. IDeckRepository.GetPlayableTracksAsync(deckId) (server-side use only; never reaches a client) and
+    IGameSessionRepository.StartAsync(session, seats): sets host_player_id, status InProgress, started_at and
+    inserts the game_players rows in one transaction. Integration tests against Postgres.
+ 3. GameCoordinator unit tests, then implementation:
+      - JoinRoom needs a seat from REST join (GameError NoSuchSeat otherwise); it attaches the connection, sets
+        IsConnected, and returns PlayerJoined (room) / PlayerConnectionChanged. One live connection per seat: the
+        session records each seat's current connection id; a newer JoinRoom replaces it and the old connection gets
+        GameError SeatTakenOver. A disconnect marks the seat disconnected ONLY if the closing connection id is the
+        seat's current one.
+      - SetReady is Lobby-only and returns PlayerReadyChanged { playerId, ready }
+      - LeaveRoom in a Lobby removes the seat (PlayerLeft); the room is removed from the registry when its last seat
+        leaves. During a game LeaveRoom is chunk 9's job: until then return GameError GameAlreadyStarted.
+      - A lobby disconnect removes the seat, as §7.6 says.
+      - StartGame: GameError NotHost / NotEnoughPlayers (< 2 seats) / PlayersNotReady (any seat disconnected or not
+        ready) / DeckTooSmall (fewer playable tracks than players + 10). On success, with the lock held: load and
+        shuffle the DrawPile, draw one starting card per seat, then write the audit rows via StartAsync BEFORE any
+        in-memory change; if the write throws, return GameError StartFailed and leave the room in Lobby. Then set
+        Phase = BetweenTurns with PhaseDeadline = now + 5 s and return GameStarted { players[], turnOrder[],
+        hostPlayerId, startingCards[] { playerId, card { title, artist, releaseYear } } }.
+ 4. Hub integration tests with a real HubConnection against a WebApplicationFactory TestServer (access_token query
+    parameter, a JWT from IJwtTokenService): JoinRoom → every connected client gets PlayerJoined; SetReady →
+    PlayerReadyChanged; StartGame rejected with the right GameError codes; success → all clients get GameStarted;
+    a second connection for the same seat evicts the first; every non-JoinRoom hub method takes room and seat from
+    the stored connection mapping (Context.Items), never from a client-supplied id.
+Implement Hitster.Api/Hubs/GameHub.cs and GameEventBroadcaster wired to GameSessionRegistry. Configure
+JwtBearerEvents.OnMessageReceived to read access_token from the query string ONLY for paths under /hubs.
+Confirm green tests.
 ```
 
 **Step 6.3 · to do**
 
 ```text
 Step 6.3 — Round state machine skeleton.
-Read spec.md §7.3's state diagram and §2.1's core loop. This step builds the STRUCTURE
-(Lobby → TurnStarted → AwaitingPlacement → Resolving → RoundResolved → next TurnStarted or GameEnded)
-without full guess/placement logic yet — that's chunk 7. The goal here is a TurnStarted broadcast that
-actually fires after GameStarted, using TurnSequencer (chunk 1 step 1.6) and WinCondition (step 1.7) to
-decide what happens next, with the transition logic unit-testable independent of SignalR. Check the win
-with WinCondition.HasWon(activePlayer, targetCards) immediately after each round resolves (only the
-active player can gain a card), not by scanning all players.
-Write unit tests FIRST for a RoundStateMachine class (framework-free, lives in Hitster.Application or
-even Domain if it stays free of infra concerns) driving GameSession's round/turn fields:
-  - starting a game transitions Lobby → the first TurnStarted, with the correct first active player
-    (lowest turn_order)
-  - completing a round with no winner transitions back to a new TurnStarted with the next player (via
-    TurnSequencer)
-  - completing a round WITH a winner transitions to GameEnded instead
-Then write a hub-level integration test: after StartGame, all clients receive TurnStarted with
-{ roundId, activePlayerId, roundNumber, deadlineUtc } (deadlineUtc = now + 45s per spec §2.4 — assert it's
-within a tolerance, not exact). Implement, wiring RoundStateMachine into GameHub. Confirm green tests.
+Read spec.md §7.3's state diagram AND its [DECIDED] note, and §2.1's core loop. The session stores four phases
+(Lobby, BetweenTurns, AwaitingPlacement, Ended) and one PhaseDeadline. TurnStarted and RoundResolved are EVENTS;
+Resolving is not a stored phase because resolution runs to completion under the lock. Read CONTEXT.md's Turn and
+Round entries: a skip (step 7.3) keeps the turn's roundId, roundNumber and deadline, and the skipped Track goes to
+the bottom of the DrawPile.
+This step builds the STRUCTURE without guess/placement logic (that is chunk 7), as a framework-free
+RoundStateMachine in Hitster.Application/Game operating on GameSession, using TurnSequencer (step 1.6) and
+WinCondition (step 1.7), and the injected TimeProvider:
+  - StartGame leaves the session in BetweenTurns with RoundNumber 0 and a deadline 5 s out (6.2 sets it)
+  - BeginTurn(): BetweenTurns → AwaitingPlacement. Picks the active player (the lowest turn_order the first time,
+    otherwise TurnSequencer.Next), increments RoundNumber, assigns a new RoundId, draws the Track from the DrawPile
+    (kept on the session; never in an event), sets PhaseDeadline = now + 45 s, and returns TurnStarted
+    { roundId, activePlayerId, roundNumber, deadlineUtc }
+  - EndTurn(awardedCard?): AwaitingPlacement → checks WinCondition.HasWon(activePlayer, targetCards) for the ACTIVE
+    player only (not a scan of all players); a win → Ended and a GameEnded event; otherwise → BetweenTurns with
+    PhaseDeadline = now + 5 s
+Write unit tests FIRST (FakeTimeProvider from Microsoft.Extensions.Time.Testing):
+  - BeginTurn picks the lowest turn_order first, sets the 45 s deadline exactly, and returns the right TurnStarted
+  - EndTurn without a winner leads to BetweenTurns, and the next BeginTurn picks the next player via TurnSequencer
+    (wrapping around)
+  - EndTurn WITH a winner leads to Ended and GameEnded, never to another TurnStarted
+  - calling a transition from the wrong phase is rejected, not silently ignored
+Expose these through GameCoordinator (6.2) as methods returning events. There is no hub-level TurnStarted test in
+this step: the first TurnStarted fires when the scanner (6.4) sees the 5 s BetweenTurns deadline pass, so that
+test lives in 6.4. Confirm green tests.
 ```
 
 **Step 6.4 · to do**
 
 ```text
 Step 6.4 — Deadline scanner background service.
-Read spec.md §7.5: "Use a hosted background service scanning for expired deadlines every 500ms, not a
-Timer per round."
-Write a unit test FIRST for the scanner's decision logic in isolation (don't test the actual 500ms timing
-in an integration test — that's flaky; test "given a session with a deadline in the past, the scanner
-identifies it as expired and triggers auto-submit" as a pure function/method, injecting a fake clock):
-  - a session whose AwaitingPlacement deadline has passed is flagged for auto-placement
-  - a session whose deadline hasn't passed yet is not flagged
-Implement Hitster.Api/BackgroundServices/DeadlineScannerService.cs as an IHostedService/BackgroundService
-polling GameSessionRegistry every 500ms, calling into RoundStateMachine's auto-submit path (full
-auto-submit behaviour — "placement auto-submitted as after latest card" — is completed in chunk 7 step
-7.2; this step wires the scanning mechanism and a stub auto-submit hook it will call). Register it in
-Program.cs. Confirm the unit test is green and the hosted service starts without error under
-WebApplicationFactory.
+Read spec.md §7.5: "Use a hosted background service scanning for expired deadlines every 500ms, not a Timer per
+round." The scanner is the only thing that moves the game forward by time: BetweenTurns → AwaitingPlacement (the 5 s
+pause, including before the first turn) and AwaitingPlacement → timeout (45 s).
+Write unit tests FIRST for the scanner's decision logic in isolation, as a pure function over (phase, PhaseDeadline,
+LastActivityAt, now) using FakeTimeProvider (do not test the 500 ms timing):
+  - a BetweenTurns session past its deadline is due for BeginTurn; one before its deadline is not
+  - an AwaitingPlacement session past its deadline is due for the auto-submit hook; one before is not
+  - a Lobby with no activity for 30 minutes is due for removal; one with a recent LastActivityAt is not
+  - a seat that has never attached (still isConnected = false from REST join) for more than 60 s is due for removal
+The coordinator RE-CHECKS the same decision inside the session lock, so a placement or join that lands between the
+scan and the lock is not overridden: test that a session that stopped being due is left alone.
+Implement Hitster.Api/BackgroundServices/DeadlineScannerService.cs as a BackgroundService (PeriodicTimer, 500 ms)
+that calls a public ScanOnceAsync() — tests call that directly after advancing the FakeTimeProvider. Iterate
+registry.Snapshot(); catch and log per session so one bad room never stops the loop. The auto-submit hook is a
+STUB: on expiry it ends the turn with no card awarded (EndTurn(null)), so turns cycle and the chunk 6 milestone is
+visible; step 7.2 replaces its body with the real "after latest card" auto-placement and RoundResolved. A removed
+lobby also needs its audit row marked: add IGameSessionRepository.MarkAbandonedAsync(sessionId) and call it.
+Register the service in Program.cs. Then the hub-level integration test deferred from 6.3: with a FakeTimeProvider
+registered in the WebApplicationFactory, two HubConnections join, ready up and StartGame; after advancing 5 s and
+calling ScanOnceAsync, both receive TurnStarted { roundId, activePlayerId, roundNumber, deadlineUtc } with
+deadlineUtc exactly now + 45 s; advancing 45 s more and scanning leads to a TurnStarted for the other player.
+Confirm the unit tests are green and the hosted service starts without error under WebApplicationFactory.
 
 This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) should now be able to join
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
@@ -1191,8 +1251,10 @@ Write hub integration tests FIRST:
   - UseSkipToken with 0 tokens is rejected
   - UseSkipToken by a non-active player is rejected with GameError (§7.1: "Active player")
   - UseSkipToken after the active player's placement has locked is rejected (§7.1: "before placement")
-Implement using GamePlayer.TrySpendTokenToSkip (chunk 1 step 1.9) and a deck-order structure on GameSession
-that supports "move current to bottom, draw next." Confirm green tests.
+Implement using GamePlayer.TrySpendTokenToSkip (chunk 1 step 1.9) and the session's DrawPile (built in step 6.2:
+ReturnToBottom(track), then Draw()). Per the grill decision, a skip keeps the turn's roundId, roundNumber and
+PhaseDeadline (the 45 s is NOT extended); only the Track and the audio token change, so assert the deadline is
+unchanged after a skip. Confirm green tests.
 ```
 
 **Step 7.4 · to do**
@@ -1349,8 +1411,10 @@ GameState snapshot builder. Confirm green tests.
 ```text
 Step 9.4 — Host transfer on disconnect.
 Read spec.md §7.6's last bullet: host role transfers to the lowest turn_order connected player.
-Write a hub integration test FIRST: when the current host disconnects, the room receives a broadcast
-naming the new host (lowest turn_order among still-connected players — reuse TurnSequencer.NextHost from
+The host is tracked explicitly (GameSession.HostSeatId, set from the room creator's seat in step 5.3 and sent as
+hostPlayerId everywhere), so a transfer must update it and send `HostChanged { playerId }` (spec §7.2).
+Write a hub integration test FIRST: when the current host disconnects, the room receives a HostChanged naming
+the new host (lowest turn_order among still-connected players — reuse TurnSequencer.NextHost from
 chunk 1 step 1.6, don't reimplement the selection logic here), and that new host's subsequent StartGame-
 equivalent host-only actions succeed where they'd have failed for a non-host.
 Implement the transfer inside OnDisconnectedAsync (extending 9.1). Set the departing host's

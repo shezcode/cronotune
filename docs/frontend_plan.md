@@ -201,8 +201,9 @@ the gate shown, against the backend's C# DTOs and hub.
 | Lobby state from `GET /api/rooms/{code}` | `{ roomCode, sessionId, status, deck: { id, name, region }, targetCards, players[] }` | A |
 | Enum values on the wire (`region`, `status`, `outcome`) | strings: `"EN"`, `"Lobby"`, `"Correct"` / `"Incorrect"` | A |
 | Hub method arguments | one object per call, as §7.1's payload column shows: `invoke('JoinRoom', { roomCode })` | B |
-| Ready-state broadcast (§7.2 names none; prompt 6.2 leaves it to the backend) | a `PlayerReadyChanged { playerId, ready }` event | B |
-| Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule) | B |
+| Ready-state broadcast (§7.2 names none; prompt 6.2 leaves it to the backend) | a `PlayerReadyChanged { playerId, ready }` event (adopted by the backend, now in spec §7.2) | B |
+| Two live connections for one seat (two tabs, or a stale socket) | the newer `JoinRoom` wins; the old connection receives `GameError` code `SeatTakenOver` and must not reconnect on its own | B |
+| Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule). **Backend decision (grill, chunk 5–6):** the server sends an explicit `hostPlayerId: PlayerId \| null` on the join response, the lobby state, `GameStarted` and `GameState`, and step 9.4 adds `HostChanged { playerId }`. At Gate A, replace the derivation with that field | A (field), D (`HostChanged`) |
 | Card shape (`startingCards[]`, `TimelineChanged.cards[]`, `GameState.timelines[]`) | `{ title, artist, releaseYear }`; `startingCards` as `{ playerId, card }[]` | B |
 | `GameState.tokens` | `{ playerId, tokens }[]` | D |
 | `GameError.code` values | free strings; show `message` to the player and branch on no codes | C |
