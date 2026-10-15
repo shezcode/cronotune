@@ -93,7 +93,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 6 — SignalR hub skeleton + live-truth registry**
 
-- [x] 6.1 GameSessionRegistry with real concurrency control · `COMMIT`
+- [x] 6.1 GameSessionRegistry with real concurrency control · `992b1eb`
 - [ ] **6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame ← next**
 - [ ] 6.3 Round state machine skeleton
 - [ ] 6.4 Deadline scanner background service
@@ -1054,7 +1054,7 @@ host: unlikely, and left as is. `GET` answers 404 if the deck row has vanished. 
 
 ### Chunk 6 — SignalR hub skeleton + live-truth registry · in progress (1/4)
 
-**Step 6.1 · DONE** · commit `COMMIT`
+**Step 6.1 · DONE** · commit `992b1eb`
 
 ```text
 Step 6.1 — GameSessionRegistry with real concurrency control.
