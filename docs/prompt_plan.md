@@ -13,9 +13,9 @@
 
 ## Progress
 
-**40 of 60 steps done (67%).** Last updated 2026-10-15.
+**41 of 60 steps done (68%).** Last updated 2026-10-15.
 
-**Next up: Step 9.3 — Idempotent reconnect and GameState snapshot.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 9.4 — Host transfer on disconnect.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -42,7 +42,7 @@ self-contained work.
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
 | 7 | Round loop completion | 4/4 | DONE |
 | 8 | Audio proxy & anti-cheat | 3/3 | DONE |
-| 9 | Reconnect & disconnect handling | 2/4 | in progress |
+| 9 | Reconnect & disconnect handling | 3/4 | in progress |
 | 10 | Frontend foundations | 0/5 | not started |
 | 11 | Frontend game board | 0/5 | not started |
 | 12 | Deployment & CI hardening | 0/4 | not started |
@@ -119,8 +119,8 @@ self-contained work.
 
 - [x] 9.1 Disconnect marking and turn auto-skip · `ea5362d`
 - [x] 9.2 Grace window and removal · `7a56103`
-- [ ] **9.3 Idempotent reconnect and GameState snapshot ← next** `[opus]`
-- [ ] 9.4 Host transfer on disconnect `[sonnet]`
+- [x] 9.3 Idempotent reconnect and GameState snapshot · `5d18213`
+- [ ] **9.4 Host transfer on disconnect ← next** `[sonnet]`
 
 **Chunk 10 — Frontend foundations**
 
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 303 passing, 202 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 101 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
+| Database integration tests (`Hitster.Api.Tests`) | 310 passing, 209 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 101 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.2 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.3 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -1571,7 +1571,7 @@ exhaustion, abandonment audit retry, and real hub/REST/Postgres abandonment thro
 no turn deadline is due. Standards review found no issues; spec review found the final-Track exhaustion
 edge, which was reproduced with a failing test and fixed before the full regression pass.
 
-**Step 9.3 · NEXT UP** `[opus]` · start here
+**Step 9.3 · DONE** `[opus]` · commit `5d18213`
 
 ```text
 Step 9.3 — Idempotent reconnect and GameState snapshot.
@@ -1590,7 +1590,26 @@ Implement the reconnect branch of JoinRoom (extending chunk 6 step 6.2's impleme
 GameState snapshot builder. Confirm green tests.
 ```
 
-**Step 9.4 · to do** `[sonnet]`
+**As built:** In-progress `JoinRoom` reuses the identity's existing Seat and the existing attach path
+restores its connection flag and cancels its grace clock. It publishes `PlayerConnectionChanged` when
+needed, without broadcasting another `PlayerJoined`. Each successful in-progress attach, including a
+repeated call or Seat takeover, sends `GameState` only to the caller under the room lock.
+
+The snapshot copies players, turn order, host, a `playerId`-keyed token map, and Timeline entries shaped
+as `{ playerId, cards[] }`. `currentRound` contains the active player, round number and original deadline
+while placement is in flight; otherwise it is null. The session retains the shared opaque audio token,
+clears it when the Track changes or resolves, and includes it in the snapshot only for an in-flight
+Round (null if the preview is unavailable). The broadcaster projects only these public fields; the
+mystery Track never enters the snapshot. Host transfer remains step 9.4.
+
+Validation: all 486 Release backend tests pass (154 Domain, 22 Tools, 310 Api), with no build warnings
+or errors. Seven new hub integration cases cover guest and registered identity reuse, preserved Seat
+state, grace cancellation, repeated joins, caller-only snapshots, adversarial serialized-payload secrecy,
+Seat takeover, pauses before and after a Round, replacement/unavailable audio after a skip, and rejection
+after grace removal. The initial reconnect test failed on the missing `GameState` event before the
+implementation. Standards review: no findings. Spec review: no findings.
+
+**Step 9.4 · NEXT UP** `[sonnet]` · start here
 
 ```text
 Step 9.4 — Host transfer on disconnect.
