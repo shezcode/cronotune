@@ -296,10 +296,7 @@ describe('GameStore', () => {
       players: [player(ME, 0), player(BOT, 1, { isConnected: false })],
       turnOrder: [ME, BOT],
       hostPlayerId: ME,
-      tokens: [
-        { playerId: ME, tokens: 3 },
-        { playerId: BOT, tokens: 0 },
-      ],
+      tokens: { [ME]: 3, [BOT]: 0 },
       timelines: [
         { playerId: ME, cards: [card(1980), card(1990)] },
         { playerId: BOT, cards: [card(2000)] },
@@ -333,6 +330,25 @@ describe('GameStore', () => {
       expect(store.lastReveal()).toBeNull();
       expect(store.host()).toBe(ME);
       expect(store.amHost()).toBe(true);
+    });
+
+    it('reads the tokens map the server sends: an object keyed by seat id', () => {
+      const { store, emit } = setup();
+      emit('GameState', snapshot());
+      expect(store.tokensOf(ME)).toBe(3);
+      expect(store.tokensOf(BOT)).toBe(0);
+    });
+
+    it('has no round between turns (currentRound is null): nobody is up and the board waits for TurnStarted', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('GameState', { ...snapshot(), currentRound: null, audioToken: undefined });
+
+      expect(store.roundState()).toBeNull();
+      expect(store.isMyTurn()).toBe(false);
+      expect(store.phase()).toBe('revealed');
+      expect(store.gameStarted()).toBe(true);
+      expect(store.audioToken()).toBeNull();
     });
 
     it('does not mistake the snapshot token for a skip', () => {

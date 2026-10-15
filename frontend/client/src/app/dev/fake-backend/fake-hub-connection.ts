@@ -4,7 +4,7 @@ import { FakeGameServer, seatIdOf } from './fake-game-server';
 
 /** Plugs `FakeGameServer` into `SignalrService` through `HUB_CONNECTION_FACTORY`. */
 export class FakeServerHubConnection implements HubConnectionLike {
-  private handlers = new Map<string, (payload: never) => void>();
+  private handlers = new Map<string, ((payload: never) => void)[]>();
   private closed: (() => void)[] = [];
 
   constructor(
@@ -13,7 +13,7 @@ export class FakeServerHubConnection implements HubConnectionLike {
   ) {}
 
   async start(): Promise<void> {
-    this.server.attach((event, payload) => this.handlers.get(event)?.(payload as never));
+    this.server.attach((event, payload) => this.handlers.get(event)?.forEach((h) => h(payload as never)));
   }
 
   async stop(): Promise<void> {
@@ -22,7 +22,8 @@ export class FakeServerHubConnection implements HubConnectionLike {
   }
 
   on(event: string, handler: (payload: never) => void): void {
-    this.handlers.set(event, handler);
+    // like the real HubConnection, every handler registered for an event runs
+    this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
   }
 
   async invoke(method: string, ...args: unknown[]): Promise<unknown> {

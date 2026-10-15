@@ -130,18 +130,26 @@ describe('Lobby', () => {
   });
 
   it('the ready toggle calls SetReady over the hub and flips with the server state', async () => {
-    const { store, hub, emit, el, settle } = await setup();
-    seat(store, [player('me', 0), player('ann', 1)], 'me');
+    const { store, hub, emit, el, settle } = await setup('ann');
+    seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
     await settle();
     const toggle = () => el.querySelector<HTMLButtonElement>('[data-testid="ready"]')!;
 
     toggle().click();
     expect(hub.setReady).toHaveBeenLastCalledWith(true);
 
-    emit('PlayerReadyChanged', { playerId: 'me', ready: true });
+    emit('PlayerReadyChanged', { playerId: 'ann', ready: true });
     await settle();
     toggle().click();
     expect(hub.setReady).toHaveBeenLastCalledWith(false);
+  });
+
+  it('gives the host no ready toggle: the server keeps the host ready from seating and ignores their SetReady (spec §7.1)', async () => {
+    const { store, el, settle } = await setup();
+    seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me');
+    await settle();
+
+    expect(el.querySelector('[data-testid="ready"]')).toBeNull();
   });
 
   describe('start game', () => {
@@ -154,13 +162,9 @@ describe('Lobby', () => {
       expect(start(el)).toBeNull();
     });
 
-    it('is visible for the host but disabled until two players are ready', async () => {
+    it('is visible for the host but disabled until a second player is ready (the host is ready from seating)', async () => {
       const { store, el, settle, emit } = await setup();
-      seat(store, [player('me', 0), player('ann', 1)], 'me');
-      await settle();
-      expect(start(el)!.disabled).toBe(true);
-
-      emit('PlayerReadyChanged', { playerId: 'me', ready: true });
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me');
       await settle();
       expect(start(el)!.disabled).toBe(true);
 
@@ -206,8 +210,8 @@ describe('Lobby', () => {
   });
 
   it('readying up also counts as the audio gesture', async () => {
-    const { store, el, audio, settle } = await setup();
-    seat(store, [player('me', 0)], 'me');
+    const { store, el, audio, settle } = await setup('ann');
+    seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
     await settle();
 
     el.querySelector<HTMLButtonElement>('[data-testid="ready"]')!.click();

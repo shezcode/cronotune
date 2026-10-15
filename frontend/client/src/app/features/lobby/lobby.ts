@@ -38,9 +38,11 @@ const MIN_READY = 2;
       </ul>
 
       <div class="actions">
-        <button matButton="outlined" data-testid="ready" (click)="toggleReady()">
-          {{ amReady() ? 'Not ready' : "I'm ready" }}
-        </button>
+        @if (!store.amHost()) {
+          <button matButton="outlined" data-testid="ready" (click)="toggleReady()">
+            {{ amReady() ? 'Not ready' : "I'm ready" }}
+          </button>
+        }
         @if (store.amHost()) {
           <button
             matButton="filled"

@@ -142,7 +142,7 @@ export class FakeGameServer {
         displayName,
         turnOrder: room.players.length === 0 ? 0 : room.players.length + 1,
         isConnected: true,
-        isReady: false,
+        isReady: room.hostPlayerId === playerId, // the host is ready from seating (spec §7.1)
       });
       if (!room.players.some((p) => p.playerId === BOT.playerId)) room.players.push({ ...BOT });
     }
@@ -196,6 +196,8 @@ export class FakeGameServer {
     const room = this.room;
     const me = room?.players.find((p) => p.playerId === playerId);
     if (!room || !me || room.started) return this.error('InvalidState', 'Ready can only change in the lobby.');
+    // Like the real server: the host is ready from seating, so their SetReady changes nothing and says nothing.
+    if (room.hostPlayerId === playerId) return;
     me.isReady = ready;
     this.emit('PlayerReadyChanged', { playerId, ready });
   }
@@ -361,20 +363,21 @@ export class FakeGameServer {
   }
 
   private sendSnapshot(): void {
-    const round = this.round!;
+    // Between turns (resolved, next TurnStarted pending) the real server has no current round.
+    const round = this.round && !this.round.locked ? this.round : null;
     const order = this.sortedPlayers();
     this.emit('GameState', {
       players: order,
       turnOrder: order.map((p) => p.playerId),
       hostPlayerId: this.room!.hostPlayerId,
-      tokens: order.map((p) => ({ playerId: p.playerId, tokens: this.tokens.get(p.playerId) ?? 0 })),
+      tokens: Object.fromEntries(order.map((p) => [p.playerId, this.tokens.get(p.playerId) ?? 0])),
       timelines: order.map((p) => ({ playerId: p.playerId, cards: this.timelines.get(p.playerId) ?? [] })),
-      currentRound: {
+      currentRound: round && {
         activePlayerId: round.activePlayerId,
         roundNumber: round.roundNumber,
         deadlineUtc: round.deadlineUtc,
       },
-      audioToken: round.audioToken,
+      audioToken: round?.audioToken,
     });
   }
 

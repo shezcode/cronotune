@@ -138,6 +138,48 @@ describe('SignalrService', () => {
     expect(connection.invocations).toEqual([]);
   });
 
+  describe('SeatTakenOver (a newer connection took this seat)', () => {
+    const takenOver = { code: 'SeatTakenOver', message: 'This seat was opened somewhere else.' };
+
+    it('still delivers the GameError, then stops the connection and does not come back', async () => {
+      const { service, connection } = setup();
+      await service.connect();
+      await service.joinRoom('ABC123');
+      const errors: unknown[] = [];
+      service.on('GameError').subscribe((e) => errors.push(e));
+      connection.invocations.length = 0;
+
+      connection.emit('GameError', takenOver);
+
+      expect(errors).toEqual([takenOver]);
+      expect(connection.stopped).toBe(true);
+      expect(service.connectionState()).toBe('disconnected');
+      // a late reconnect callback must not reclaim the seat from the newer tab
+      connection.simulateReconnected();
+      expect(connection.invocations).toEqual([]);
+    });
+
+    it('leaves the connection alone for every other GameError', async () => {
+      const { service, connection } = setup();
+      await service.connect();
+
+      connection.emit('GameError', { code: 'NotHost', message: 'Only the host can start.' });
+
+      expect(connection.stopped).toBe(false);
+      expect(service.connectionState()).toBe('connected');
+    });
+
+    it('allows a deliberate connect() afterwards', async () => {
+      const { service, connection, created } = setup();
+      await service.connect();
+      connection.emit('GameError', takenOver);
+
+      await service.connect();
+
+      expect(created).toHaveLength(2);
+    });
+  });
+
   it('disconnect() stops the connection and allows a fresh connect()', async () => {
     const { service, connection, created } = setup();
     await service.connect();

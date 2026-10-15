@@ -2,12 +2,14 @@ import { inject, Service, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { API_BASE } from '../api/api-base';
 import {
+  GameErrorEvent,
   HUB_PATH,
   HubEvent,
   HubEventMap,
   HubEventName,
   HubMethod,
   RoomCode,
+  SEAT_TAKEN_OVER,
   SubmitGuessArgs,
   SubmitPlacementArgs,
 } from '../api/contract';
@@ -90,7 +92,14 @@ export class SignalrService {
     });
 
     for (const [name, stream] of this.streams) {
-      connection.on(name, (payload) => stream.next(payload));
+      connection.on(name, (payload) => {
+        stream.next(payload);
+        // A newer connection took this seat. The server leaves this socket open, so stop it here and forget
+        // the room; otherwise a transport blip would reconnect, re-join and steal the seat back.
+        if (name === HubEvent.GameError && (payload as GameErrorEvent).code === SEAT_TAKEN_OVER) {
+          void this.disconnect();
+        }
+      });
     }
     connection.onreconnecting(() => this.state.set('reconnecting'));
     connection.onreconnected(() => {

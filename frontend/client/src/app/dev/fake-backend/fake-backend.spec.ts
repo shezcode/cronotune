@@ -76,17 +76,14 @@ describe('fake backend', () => {
     });
   });
 
-  it('rejects starting the game until two players are ready', async () => {
+  it('seats the host ready, so the host can start against the always-ready bot at once', async () => {
     const s = setup();
     await enterLobby(s, 3);
+    expect(s.store.players().find((p) => p.playerId === s.store.myPlayerId())?.isReady).toBe(true);
 
     await s.hub.startGame();
-    expect(s.store.lastError()?.code).toBe('NotReady');
-    expect(s.store.gameStarted()).toBe(false);
 
-    s.store.clearError();
-    await s.hub.setReady(true);
-    await s.hub.startGame();
+    expect(s.store.lastError()).toBeNull();
     expect(s.store.gameStarted()).toBe(true);
   });
 
@@ -154,6 +151,39 @@ describe('fake backend', () => {
     }
     expect(s.store.audioToken()).toBe(snapshot.audioToken);
     expect(s.store.phase()).toBe('awaitingPlacement');
+  });
+
+  it("ignores the host's SetReady without an event: the host is ready from seating (spec §7.1)", async () => {
+    const s = setup();
+    await enterLobby(s, 3);
+    const events: unknown[] = [];
+    s.hub.on('PlayerReadyChanged').subscribe((e) => events.push(e));
+
+    await s.hub.setReady(false);
+
+    expect(events).toEqual([]);
+    expect(s.store.players().find((p) => p.playerId === s.store.myPlayerId())?.isReady).toBe(true);
+  });
+
+  it('sends currentRound null (and no audioToken) when the snapshot lands between turns', async () => {
+    const s = setup(3);
+    const code = await enterLobby(s, 5);
+    await s.hub.setReady(true);
+    await s.hub.startGame();
+    let resolved = false;
+    s.hub.on('RoundResolved').subscribe(() => (resolved = true));
+    for (let i = 0; i < 60 && !resolved; i++) await vi.advanceTimersByTimeAsync(1000);
+    expect(resolved).toBe(true);
+    const snapshots: GameStateEvent[] = [];
+    s.hub.on('GameState').subscribe((p) => snapshots.push(p));
+
+    await s.hub.joinRoom(code);
+
+    expect(snapshots).toHaveLength(1);
+    expect(snapshots[0].currentRound).toBeNull();
+    expect(snapshots[0].audioToken).toBeUndefined();
+    expect(Object.values(snapshots[0].tokens).every((n) => typeof n === 'number')).toBe(true);
+    expect(s.store.roundState()).toBeNull();
   });
 
   it("names the room creator as host on join, lobby state, GameStarted and GameState (spec §6, §7.2)", async () => {

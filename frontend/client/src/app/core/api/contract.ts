@@ -19,8 +19,11 @@ export type Region = 'EN' | 'ES';
 export type RoomStatus = 'Lobby' | 'InProgress' | 'Finished' | 'Abandoned';
 export type RoundOutcome = 'Correct' | 'Incorrect';
 
-/** A card on a timeline. Only ever sent after the track was revealed (or as a starting card). */
-// PROVISIONAL (Gate B): card shape.
+/**
+ * A card on a timeline. Only ever sent after the track was revealed (or as a starting card). Settled at
+ * Gate B: the same `{ title, artist, releaseYear }` object in `startingCards[].card`, `RoundResolved.track`,
+ * `TimelineChanged.cards[]` and `GameState.timelines[].cards[]`; the server lists timeline cards by year.
+ */
 export interface Card {
   title: string;
   artist: string;
@@ -110,7 +113,9 @@ export const HubMethod = {
   UseSkipToken: 'UseSkipToken',
 } as const;
 
-// PROVISIONAL (Gate B): one object argument per call, as the payload column of §7.1 shows.
+// Settled at Gate B: every hub method with a payload takes exactly one object (`JoinRoom(JoinRoomRequest)`
+// and so on in GameHub.cs). Positional arguments make the server throw "an error on the server", and
+// `LeaveRoom`, `StartGame` and `UseSkipToken` take none. Property names are camelCase.
 export interface JoinRoomArgs {
   roomCode: RoomCode;
 }
@@ -123,9 +128,9 @@ export interface SubmitGuessArgs {
 }
 /**
  * A claimed gap in the player's timeline. `null` is an open end (before the first / after the last
- * card), mirroring `Timeline.PlacementIntervals()` on the backend.
+ * card), mirroring `Timeline.PlacementIntervals()` on the backend. Settled at Gate B: the open end is JSON
+ * `null` both ways (the hub binds `int?`; `PlacementLocked` echoes `null`).
  */
-// PROVISIONAL (Gate B): the wire representation of an open end is assumed to be JSON null.
 export interface YearInterval {
   lowerBoundYear: number | null;
   upperBoundYear: number | null;
@@ -138,7 +143,6 @@ export const HubEvent = {
   PlayerJoined: 'PlayerJoined',
   PlayerLeft: 'PlayerLeft',
   PlayerConnectionChanged: 'PlayerConnectionChanged',
-  // PROVISIONAL (Gate B): §7.2 names no ready-state broadcast.
   PlayerReadyChanged: 'PlayerReadyChanged',
   GameStarted: 'GameStarted',
   TurnStarted: 'TurnStarted',
@@ -166,7 +170,10 @@ export interface PlayerConnectionChangedEvent {
   playerId: PlayerId;
   isConnected: boolean;
 }
-// PROVISIONAL (Gate B)
+/**
+ * Sent to the whole room, sender included, when a non-host seat sets ready in the lobby. The host is ready
+ * from seating, so the host's `SetReady` sends nothing; outside the lobby the caller gets `GameError` instead.
+ */
 export interface PlayerReadyChangedEvent {
   playerId: PlayerId;
   ready: boolean;
@@ -176,12 +183,11 @@ export interface StartingCard {
   playerId: PlayerId;
   card: Card;
 }
-// PROVISIONAL (Gate B): turnOrder as PlayerId[].
+/** Settled at Gate B: `turnOrder` is the seat ids in play order; `startingCards` is one card per seat. */
 export interface GameStartedEvent {
   players: PlayerDto[];
   turnOrder: PlayerId[];
   hostPlayerId: PlayerId | null;
-  // PROVISIONAL (Gate B): { playerId, card }[]
   startingCards: StartingCard[];
 }
 
@@ -236,15 +242,24 @@ export interface GameStateEvent {
   players: PlayerDto[];
   turnOrder: PlayerId[];
   hostPlayerId: PlayerId | null;
-  // PROVISIONAL (Gate D): { playerId, tokens }[]
-  tokens: { playerId: PlayerId; tokens: number }[];
-  // PROVISIONAL (Gate B): one { playerId, cards } per player.
+  /** An object keyed by seat id (`{ "<seatId>": 0 }`), not an array. */
+  tokens: Record<PlayerId, number>;
+  /** Settled at Gate B: one `{ playerId, cards }` per seat. */
   timelines: { playerId: PlayerId; cards: Card[] }[];
-  currentRound: CurrentRound;
+  /** `null` between turns (after a resolve, before the next `TurnStarted`) and before the first turn. */
+  currentRound: CurrentRound | null;
   audioToken?: string;
 }
+/**
+ * Settled at Gate B. A second live connection for one seat (two tabs, or a stale socket): the newer
+ * `JoinRoom` wins. The server sends the old connection `GameError { code: 'SeatTakenOver' }`, removes it
+ * from the room's group (it hears no more room events) and answers every later call from it with the same
+ * error. It does NOT close the socket, so the client must stop it, or a reconnect would steal the seat back.
+ */
+export const SEAT_TAKEN_OVER = 'SeatTakenOver';
+
 export interface GameErrorEvent {
-  // PROVISIONAL (Gate C): free strings; show `message`, branch on no codes.
+  // PROVISIONAL (Gate C): show `message` and branch on no code except `SEAT_TAKEN_OVER`.
   code: string;
   message: string;
 }

@@ -153,9 +153,10 @@ export class GameStore {
       this._players.set(byTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
       this._hostPlayerId.set(e.hostPlayerId);
-      this._tokens.set(Object.fromEntries(e.tokens.map((t) => [t.playerId, t.tokens])));
+      this._tokens.set({ ...e.tokens });
       this._timelines.set(Object.fromEntries(e.timelines.map((t) => [t.playerId, byYear(t.cards)])));
-      this._round.set({ roundId: null, ...e.currentRound });
+      // null between turns: nobody is up until the next TurnStarted.
+      this._round.set(e.currentRound && { roundId: null, ...e.currentRound });
       this._audioToken.set(e.audioToken ?? null);
       // PROVISIONAL (Gate D): the snapshot cannot say whether a placement or skip already happened.
       this._skipped.set(false);
@@ -163,7 +164,7 @@ export class GameStore {
       this._reveal.set(null);
       this._result.set(null);
       this._gameStarted.set(true);
-      this._phase.set('awaitingPlacement');
+      this._phase.set(e.currentRound ? 'awaitingPlacement' : 'revealed');
     });
     on(this.hub.on('GameError'), (e) => this._error.set(e));
   }
