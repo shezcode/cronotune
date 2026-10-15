@@ -1,0 +1,207 @@
+using Hitster.Api.BackgroundServices;
+using Hitster.Application.Game;
+using Hitster.Domain.Entities;
+using Hitster.Domain.ValueObjects;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hitster.Api.Tests.Hubs;
+
+public sealed partial class GameHubTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UseSkipToken_DrawsFreshTrack_ReturnsOldTrackToBottom_AndKeepsTurnDeadline(bool guessFreshTrack)
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        await PreparePlacementAsync(code, host);
+        await SetSessionAsync(code, session => session.DrawPile = new DrawPile(
+            [new Track
+            {
+                SpotifyId = "replacement", Title = "Replacement", Artist = "New Artist",
+                ReleaseYear = 2000, YearSource = YearSource.Deezer,
+            }], new Random(0)));
+        var turn = await host.Hub.WaitForAsync("TurnStarted");
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await host.Hub.InvokeAsync("UseSkipToken");
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            var changed = await hub.WaitForAsync("TokensChanged", nth: 2);
+            Assert.Equal(host.PlayerId, changed.GetProperty("playerId").GetGuid());
+            Assert.Equal(0, changed.GetProperty("tokens").GetInt32());
+            var drawn = await hub.WaitForAsync("TrackDrawn");
+            Assert.Empty(drawn.EnumerateObject()); // No track identity before the reveal.
+            Assert.Equal(new[] { "TokensChanged", "TrackDrawn" }, hub.Received
+                .SkipWhile(e => e.Name != "TokensChanged" || e.Payload.GetProperty("tokens").GetInt32() != 0)
+                .Select(e => e.Name));
+            Assert.Single(hub.Received, e => e.Name == "TurnStarted");
+        }
+        if (guessFreshTrack)
+        {
+            await host.Hub.InvokeAsync("SubmitGuess", new { title = "Replacement", artist = "New Artist" });
+            Assert.Equal(1, (await host.Hub.WaitForAsync("TokensChanged", nth: 3)).GetProperty("tokens").GetInt32());
+            await host.Hub.InvokeAsync("SubmitGuess", new { title = "Replacement", artist = "New Artist" });
+            await host.Hub.WaitForErrorAsync("GuessAlreadySubmitted");
+        }
+        // The original deadline still resolves the replacement track, with the original round id.
+        _time.Advance(TimeSpan.FromSeconds(40));
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        await scanner.ScanOnceAsync();
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            var resolved = await hub.WaitForAsync("RoundResolved");
+            Assert.Equal(turn.GetProperty("roundId").GetGuid(), resolved.GetProperty("roundId").GetGuid());
+            Assert.Equal("Replacement", resolved.GetProperty("track").GetProperty("title").GetString());
+            Assert.Equal(guessFreshTrack, resolved.GetProperty("tokenAwarded").GetBoolean());
+            Assert.Equal("Correct", resolved.GetProperty("outcome").GetString());
+        }
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+        var next = await guest.Hub.WaitForAsync("TurnStarted", nth: 2);
+        Assert.Equal(2, next.GetProperty("roundNumber").GetInt32());
+        _time.Advance(TimeSpan.FromSeconds(45));
+        await scanner.ScanOnceAsync();
+        var returned = await guest.Hub.WaitForAsync("RoundResolved", nth: 2);
+        Assert.Equal("Secret Track Title", returned.GetProperty("track").GetProperty("title").GetString());
+    }
+    [Fact]
+    public async Task UseSkipToken_OncePerTurn_EvenAfterFreshGuess_ResetsOnNextTurn()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        await SetSessionAsync(code, session =>
+        {
+            session.FindSeat(host.PlayerId)!.AwardToken();
+            session.FindSeat(host.PlayerId)!.AwardToken();
+        });
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForAsync("TrackDrawn");
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
+        Assert.Equal(2, (await host.Hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForErrorAsync("SkipNotAllowed");
+        Assert.Single(host.Hub.Received, e => e.Name == "TrackDrawn");
+        Assert.Equal(2, host.Hub.Received.Count(e => e.Name == "TokensChanged"));
+        Assert.False(guest.Hub.HasReceived("GameError"));
+
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(TimeSpan.FromSeconds(45));
+        await scanner.ScanOnceAsync();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+        _time.Advance(TimeSpan.FromSeconds(45));
+        await scanner.ScanOnceAsync();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+        await host.Hub.WaitForAsync("TurnStarted", nth: 3);
+        await host.Hub.InvokeAsync("UseSkipToken");
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            await hub.WaitForAsync("TrackDrawn", nth: 2);
+            Assert.Equal(1, (await hub.WaitForAsync("TokensChanged", nth: 3)).GetProperty("tokens").GetInt32());
+        }
+    }
+
+    [Fact]
+    public async Task UseSkipToken_NoTokens_IsCallerError_AndCanRetryAfterEarningToken()
+    {
+        var (_, host, guest) = await StartedGameAsync();
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForErrorAsync("SkipNotAllowed");
+        Assert.False(host.Hub.HasReceived("TokensChanged"));
+        Assert.False(host.Hub.HasReceived("TrackDrawn"));
+        Assert.False(guest.Hub.HasReceived("GameError"));
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForAsync("TrackDrawn");
+        Assert.Equal(0, (await host.Hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
+    }
+
+    [Fact]
+    public async Task UseSkipToken_NonActivePlayer_CannotSpendTokenOrChangeTrack()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        await SetSessionAsync(code, session => session.FindSeat(guest.PlayerId)!.AwardToken());
+        await guest.Hub.InvokeAsync("UseSkipToken");
+        await guest.Hub.WaitForErrorAsync("NotYourTurn");
+        Assert.False(host.Hub.HasReceived("GameError"));
+        Assert.False(guest.Hub.HasReceived("TokensChanged"));
+        Assert.False(guest.Hub.HasReceived("TrackDrawn"));
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForAsync("TrackDrawn");
+    }
+
+    [Theory]
+    [InlineData(GamePhase.Lobby, false, false)]
+    [InlineData(GamePhase.BetweenTurns, false, false)]
+    [InlineData(GamePhase.Ended, false, false)]
+    [InlineData(GamePhase.AwaitingPlacement, true, false)]
+    [InlineData(GamePhase.AwaitingPlacement, false, true)]
+    public async Task UseSkipToken_OutsideOpenPlacement_IsRejected(GamePhase phase, bool locked, bool expired)
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        await SetSessionAsync(code, session =>
+        {
+            session.FindSeat(host.PlayerId)!.AwardToken();
+            session.Phase = phase;
+            session.PlacementLocked = locked;
+        });
+        if (expired)
+        {
+            _time.Advance(TimeSpan.FromSeconds(45));
+        }
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForErrorAsync("SkipNotAllowed");
+        Assert.False(host.Hub.HasReceived("TokensChanged"));
+        Assert.False(host.Hub.HasReceived("TrackDrawn"));
+        Assert.False(guest.Hub.HasReceived("GameError"));
+        // Rejection did not spend the token or consume this turn's skip.
+        await SetSessionAsync(code, session =>
+        {
+            session.Phase = GamePhase.AwaitingPlacement;
+            session.PlacementLocked = false;
+            session.PhaseDeadline = _time.GetUtcNow() + TimeSpan.FromSeconds(1);
+        });
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForAsync("TrackDrawn");
+        Assert.Equal(0, (await host.Hub.WaitForAsync("TokensChanged")).GetProperty("tokens").GetInt32());
+    }
+
+    [Fact]
+    public async Task UseSkipToken_AfterSubmittedPlacement_IsRejected()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        await PreparePlacementAsync(code, host);
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+        await host.Hub.InvokeAsync("SubmitPlacement", new { lowerBoundYear = 1980, upperBoundYear = (int?)null });
+        await host.Hub.WaitForAsync("RoundResolved");
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForErrorAsync("SkipNotAllowed");
+        Assert.Single(host.Hub.Received, e => e.Name == "TokensChanged");
+        Assert.False(host.Hub.HasReceived("TrackDrawn"));
+        Assert.False(guest.Hub.HasReceived("GameError"));
+    }
+
+    [Fact]
+    public async Task UseSkipToken_ConcurrentCalls_SpendOnlyOneTokenAndDrawOnce()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        await SetSessionAsync(code, session =>
+        {
+            session.FindSeat(host.PlayerId)!.AwardToken();
+            session.FindSeat(host.PlayerId)!.AwardToken();
+        });
+        await Task.WhenAll(host.Hub.InvokeAsync("UseSkipToken"), host.Hub.InvokeAsync("UseSkipToken"));
+        await host.Hub.WaitForErrorAsync("SkipNotAllowed");
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            await hub.WaitForAsync("TrackDrawn");
+            Assert.Single(hub.Received, e => e.Name == "TrackDrawn");
+            Assert.Equal(1, (await hub.WaitForAsync("TokensChanged")).GetProperty("tokens").GetInt32());
+            Assert.Single(hub.Received, e => e.Name == "TokensChanged");
+        }
+        Assert.False(guest.Hub.HasReceived("GameError"));
+    }
+
+}

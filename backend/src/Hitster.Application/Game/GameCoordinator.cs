@@ -206,8 +206,7 @@ public sealed class GameCoordinator(
         SeatConnection caller, string title, string artist, CancellationToken cancellationToken = default) =>
         AsSeatAsync(caller, (session, seat) =>
         {
-            if (session.Phase != GamePhase.AwaitingPlacement || session.PlacementLocked
-                || session.CurrentTrack is null || session.PhaseDeadline is not { } deadline || deadline <= time.GetUtcNow())
+            if (!IsPlacementOpen(session))
             {
                 return Task.FromResult<IReadOnlyList<GameEvent>>(
                     [new GameError(GameErrorCodes.GuessNotAllowed, "Guesses must be submitted before placement and the turn deadline.")]);
@@ -226,19 +225,46 @@ public sealed class GameCoordinator(
             }
 
             session.HasGuessedCurrentTrack = true;
-            session.TokenAwardedForCurrentTrack = GuessMatcher.IsCorrect(session.CurrentTrack, title, artist) && seat.AwardToken();
+            session.TokenAwardedForCurrentTrack = GuessMatcher.IsCorrect(session.CurrentTrack!, title, artist) && seat.AwardToken();
             IReadOnlyList<GameEvent> events = session.TokenAwardedForCurrentTrack
                 ? [new TokensChanged(seat.Id, seat.Tokens)]
                 : NoEvents;
             return Task.FromResult(events);
         }, cancellationToken);
 
+    public Task<IReadOnlyList<GameEvent>> UseSkipTokenAsync(
+        SeatConnection caller, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (!IsPlacementOpen(session))
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.SkipNotAllowed, "Skip before placement and the turn deadline.")]);
+            }
+
+            if (session.ActivePlayerId != seat.Id)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can skip a track.")]);
+            }
+
+            if (!seat.TrySpendTokenToSkip(session.HasSkippedThisTurn))
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.SkipNotAllowed, "Skipping needs a token and is allowed once per turn.")]);
+            }
+
+            session.HasSkippedThisTurn = true;
+            session.DrawPile!.ReturnToBottom(session.CurrentTrack!);
+            session.CurrentTrack = session.DrawPile.Draw();
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new TokensChanged(seat.Id, seat.Tokens), new TrackDrawn()]);
+        }, cancellationToken);
+
     public Task<IReadOnlyList<GameEvent>> SubmitPlacementAsync(
         SeatConnection caller, YearInterval interval, CancellationToken cancellationToken = default) =>
         AsSeatAsync(caller, (session, seat) =>
         {
-            if (session.Phase != GamePhase.AwaitingPlacement || session.PlacementLocked
-                || session.CurrentTrack is null || session.PhaseDeadline is not { } deadline || deadline <= time.GetUtcNow())
+            if (!IsPlacementOpen(session))
             {
                 return Task.FromResult<IReadOnlyList<GameEvent>>(
                     [new GameError(GameErrorCodes.PlacementNotAllowed, "Placements must be submitted before the turn deadline and may only be locked once.")]);
@@ -252,6 +278,10 @@ public sealed class GameCoordinator(
 
             return Task.FromResult(ResolvePlacement(session, seat, interval));
         }, cancellationToken);
+
+    private bool IsPlacementOpen(GameSession session) =>
+        session.Phase == GamePhase.AwaitingPlacement && !session.PlacementLocked
+        && session.CurrentTrack is not null && session.PhaseDeadline is { } deadline && deadline > time.GetUtcNow();
 
     // Manual placements and the scanner share resolution under the room lock. Snapshot the mystery track and
     // actual token award before EndTurn clears them; only the reveal and later events carry the card face.

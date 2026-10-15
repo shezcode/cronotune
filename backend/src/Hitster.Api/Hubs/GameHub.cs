@@ -88,6 +88,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
             new YearInterval(request.LowerBoundYear, request.UpperBoundYear)));
     }
 
+    public Task UseSkipToken() => AsAttachedSeatAsync(seat => coordinator.UseSkipTokenAsync(seat));
+
     public Task StartGame() => AsAttachedSeatAsync(seat => coordinator.StartGameAsync(seat));
 
     public Task LeaveRoom() => AsAttachedSeatAsync(async seat =>

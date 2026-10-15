@@ -91,6 +91,9 @@ public sealed class GameSession
         }
     }
 
+    // Reset only when a turn begins; changing CurrentTrack must not permit another skip.
+    public bool HasSkippedThisTurn { get; set; }
+
     public bool HasGuessedCurrentTrack { get; set; }
 
     // Reports the actual award, including false at the cap; RoundResolved consumes this before EndTurn clears the track.

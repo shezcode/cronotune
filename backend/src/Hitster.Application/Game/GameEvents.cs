@@ -64,6 +64,9 @@ public sealed record GameStarted(
 public sealed record TurnStarted(Guid RoundId, Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc)
     : GameEvent(Audience.Room);
 
+// Temporary new-track signal for skips until step 8.2 supplies AudioReady; carries no track identity.
+public sealed record TrackDrawn() : GameEvent(Audience.Room);
+
 public sealed record PlacementLocked(Guid PlayerId, int? LowerBoundYear, int? UpperBoundYear) : GameEvent(Audience.Room);
 
 public sealed record RoundResolved(
@@ -86,6 +89,7 @@ public sealed record GameError(string Code, string Message) : GameEvent(Audience
 // is not here: REST join answers a full room with 409 and the hub never seats anyone.
 public static class GameErrorCodes
 {
+    public const string SkipNotAllowed = nameof(SkipNotAllowed);
     public const string PlacementNotAllowed = nameof(PlacementNotAllowed);
     public const string InvalidPlacement = nameof(InvalidPlacement);
     public const string InvalidGuess = nameof(InvalidGuess);

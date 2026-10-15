@@ -53,6 +53,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             ended.WinnerId,
             FinalStandings = ended.FinalStandings.Select(standing => new { standing.PlayerId, standing.Cards }),
         },
+        TrackDrawn => new { },
         PlacementLocked locked => new { locked.PlayerId, locked.LowerBoundYear, locked.UpperBoundYear },
         RoundResolved resolved => new
         {

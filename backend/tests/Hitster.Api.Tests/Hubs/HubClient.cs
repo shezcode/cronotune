@@ -15,7 +15,7 @@ public sealed class HubClient : IAsyncDisposable
     [
         "PlayerJoined", "PlayerLeft", "PlayerConnectionChanged", "PlayerReadyChanged", "HostChanged", "GameStarted",
         "GameError", "TurnStarted", "GameEnded", "TokensChanged", "PlacementLocked", "RoundResolved",
-        "TimelineChanged", "AudioReady", "GameState",
+        "TimelineChanged", "TrackDrawn", "AudioReady", "GameState",
     ];
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
