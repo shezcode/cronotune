@@ -25,6 +25,10 @@ step's branch: a stacked PR merges into its parent branch, not into `main`.
 When a step lands: tick it in the checklist with its commit, change its status line in §4 to DONE, move
 **NEXT UP** to the following step, update the chunk row, and refresh "Current state" below.
 
+The remaining steps are tagged with the model that should implement them: `[opus]` for steps with
+concurrency, state-machine, anti-cheat or cross-cutting integration risk; `[sonnet]` for well-specified,
+self-contained work.
+
 ### By chunk
 
 | Chunk | Area | Done | Status |
@@ -94,59 +98,59 @@ When a step lands: tick it in the checklist with its commit, change its status l
 **Chunk 6 — SignalR hub skeleton + live-truth registry**
 
 - [x] 6.1 GameSessionRegistry with real concurrency control · `992b1eb`
-- [ ] **6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame ← next**
-- [ ] 6.3 Round state machine skeleton
-- [ ] 6.4 Deadline scanner background service
+- [ ] **6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame ← next** `[opus]`
+- [ ] 6.3 Round state machine skeleton `[opus]`
+- [ ] 6.4 Deadline scanner background service `[opus]`
 
 **Chunk 7 — Round loop completion**
 
-- [ ] 7.1 SubmitGuess and token award
-- [ ] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant
-- [ ] 7.3 UseSkipToken
-- [ ] 7.4 Win condition and audit persistence
+- [ ] 7.1 SubmitGuess and token award `[sonnet]`
+- [ ] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant `[opus]`
+- [ ] 7.3 UseSkipToken `[sonnet]`
+- [ ] 7.4 Win condition and audit persistence `[opus]`
 
 **Chunk 8 — Audio proxy & anti-cheat**
 
-- [ ] 8.1 Deezer preview URL resolution and caching
-- [ ] 8.2 Audio token issuance and AudioReady
-- [ ] 8.3 Streaming proxy endpoint
+- [ ] 8.1 Deezer preview URL resolution and caching `[sonnet]`
+- [ ] 8.2 Audio token issuance and AudioReady `[opus]`
+- [ ] 8.3 Streaming proxy endpoint `[sonnet]`
 
 **Chunk 9 — Reconnect & disconnect handling**
 
-- [ ] 9.1 Disconnect marking and turn auto-skip
-- [ ] 9.2 Grace window and removal
-- [ ] 9.3 Idempotent reconnect and GameState snapshot
-- [ ] 9.4 Host transfer on disconnect
+- [ ] 9.1 Disconnect marking and turn auto-skip `[sonnet]`
+- [ ] 9.2 Grace window and removal `[opus]`
+- [ ] 9.3 Idempotent reconnect and GameState snapshot `[opus]`
+- [ ] 9.4 Host transfer on disconnect `[sonnet]`
 
 **Chunk 10 — Frontend foundations**
 
-- [ ] 10.1 Auth service, token storage, HTTP interceptor
-- [ ] 10.2 SignalR service
-- [ ] 10.3 game.store
-- [ ] 10.4 Home feature
-- [ ] 10.5 Lobby feature
+- [ ] 10.1 Auth service, token storage, HTTP interceptor `[sonnet]`
+- [ ] 10.2 SignalR service `[sonnet]`
+- [ ] 10.3 game.store `[sonnet]`
+- [ ] 10.4 Home feature `[sonnet]`
+- [ ] 10.5 Lobby feature `[sonnet]`
 
 **Chunk 11 — Frontend game board**
 
-- [ ] 11.1 Timeline component (CDK drag-drop)
-- [ ] 11.2 Audio player component
-- [ ] 11.3 Guess panel
-- [ ] 11.4 Reveal component
-- [ ] 11.5 Game board orchestrator (the integration step)
+- [ ] 11.1 Timeline component (CDK drag-drop) `[sonnet]`
+- [ ] 11.2 Audio player component `[sonnet]`
+- [ ] 11.3 Guess panel `[sonnet]`
+- [ ] 11.4 Reveal component `[sonnet]`
+- [ ] 11.5 Game board orchestrator (the integration step) `[opus]`
 
 **Chunk 12 — Deployment & CI hardening**
 
-- [ ] 12.1 CI correctness re-check
-- [ ] 12.2 Production image builds
-- [ ] 12.3 Nginx Proxy Manager / WebSocket configuration notes
-- [ ] 12.4 Environment and CORS wiring
+- [ ] 12.1 CI correctness re-check `[sonnet]`
+- [ ] 12.2 Production image builds `[sonnet]`
+- [ ] 12.3 Nginx Proxy Manager / WebSocket configuration notes `[sonnet]`
+- [ ] 12.4 Environment and CORS wiring `[sonnet]`
 
 **Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule)**
 
-- [ ] 13.1 Stats and history endpoints
-- [ ] 13.2 Admin track verification endpoints
-- [ ] 13.3 Profile screen (frontend)
-- [ ] 13.4 Admin screen (frontend)
+- [ ] 13.1 Stats and history endpoints `[sonnet]`
+- [ ] 13.2 Admin track verification endpoints `[sonnet]`
+- [ ] 13.3 Profile screen (frontend) `[sonnet]`
+- [ ] 13.4 Admin screen (frontend) `[sonnet]`
 
 ### Current state (verified at the last commit)
 
@@ -1086,7 +1090,7 @@ UTC ticks in a long, because the scanner reads it without the lock and a DateTim
 PhaseDeadline needs the same treatment when 6.3 starts writing it. A lobby GET counts as activity.)
 ```
 
-**Step 6.2 · NEXT UP** · start here
+**Step 6.2 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.
@@ -1127,7 +1131,7 @@ JwtBearerEvents.OnMessageReceived to read access_token from the query string ONL
 Confirm green tests.
 ```
 
-**Step 6.3 · to do**
+**Step 6.3 · to do** `[opus]`
 
 ```text
 Step 6.3 — Round state machine skeleton.
@@ -1158,7 +1162,7 @@ this step: the first TurnStarted fires when the scanner (6.4) sees the 5 s Betwe
 test lives in 6.4. Confirm green tests.
 ```
 
-**Step 6.4 · to do**
+**Step 6.4 · to do** `[opus]`
 
 ```text
 Step 6.4 — Deadline scanner background service.
@@ -1191,7 +1195,7 @@ a room, ready up, start a game, and see a TurnStarted — this is spec §12's We
 
 ### Chunk 7 — Round loop completion · not started (0/4)
 
-**Step 7.1 · to do**
+**Step 7.1 · to do** `[sonnet]`
 
 ```text
 Step 7.1 — SubmitGuess and token award.
@@ -1217,7 +1221,7 @@ Implement the SubmitGuess hub method using GuessMatcher.IsCorrect and GamePlayer
 1.8/1.9) against the active GameSession. Confirm green tests.
 ```
 
-**Step 7.2 · to do**
+**Step 7.2 · to do** `[opus]`
 
 ```text
 Step 7.2 — SubmitPlacement, resolution, and the anti-cheat invariant.
@@ -1250,7 +1254,7 @@ RoundResolved broadcast → 5s pause → next TurnStarted via RoundStateMachine 
 Confirm green tests, especially the adversarial one.
 ```
 
-**Step 7.3 · to do**
+**Step 7.3 · to do** `[sonnet]`
 
 ```text
 Step 7.3 — UseSkipToken.
@@ -1274,7 +1278,7 @@ PhaseDeadline (the 45 s is NOT extended); only the Track and the audio token cha
 unchanged after a skip. Confirm green tests.
 ```
 
-**Step 7.4 · to do**
+**Step 7.4 · to do** `[opus]`
 
 ```text
 Step 7.4 — Win condition and audit persistence.
@@ -1309,7 +1313,7 @@ every rule from chunk 1 is now exercised for real.
 
 ### Chunk 8 — Audio proxy & anti-cheat · not started (0/3)
 
-**Step 8.1 · to do**
+**Step 8.1 · to do** `[sonnet]`
 
 ```text
 Step 8.1 — Deezer preview URL resolution and caching.
@@ -1325,7 +1329,7 @@ Implement Hitster.Infrastructure/ExternalServices/DeezerPreviewResolver.cs using
 green tests. Not wired into the round loop yet — that's 8.2.
 ```
 
-**Step 8.2 · to do**
+**Step 8.2 · to do** `[opus]`
 
 ```text
 Step 8.2 — Audio token issuance and AudioReady.
@@ -1343,7 +1347,7 @@ and wire its issuance into the round-start path from chunk 7 step 7.2's TurnStar
 tests.
 ```
 
-**Step 8.3 · to do**
+**Step 8.3 · to do** `[sonnet]`
 
 ```text
 Step 8.3 — Streaming proxy endpoint.
@@ -1368,7 +1372,7 @@ model, as a final manual confirmation alongside the automated adversarial tests 
 
 ### Chunk 9 — Reconnect & disconnect handling · not started (0/4)
 
-**Step 9.1 · to do**
+**Step 9.1 · to do** `[sonnet]`
 
 ```text
 Step 9.1 — Disconnect marking and turn auto-skip.
@@ -1383,7 +1387,7 @@ Write hub integration tests FIRST:
 Implement OnDisconnectedAsync in GameHub updating GameSession/game_players state. Confirm green tests.
 ```
 
-**Step 9.2 · to do**
+**Step 9.2 · to do** `[opus]`
 
 ```text
 Step 9.2 — Grace window and removal.
@@ -1404,7 +1408,7 @@ inventing a second timing mechanism, if that fits naturally — otherwise justif
 green tests.
 ```
 
-**Step 9.3 · to do**
+**Step 9.3 · to do** `[opus]`
 
 ```text
 Step 9.3 — Idempotent reconnect and GameState snapshot.
@@ -1423,7 +1427,7 @@ Implement the reconnect branch of JoinRoom (extending chunk 6 step 6.2's impleme
 GameState snapshot builder. Confirm green tests.
 ```
 
-**Step 9.4 · to do**
+**Step 9.4 · to do** `[sonnet]`
 
 ```text
 Step 9.4 — Host transfer on disconnect.
@@ -1450,7 +1454,7 @@ a full regression pass before starting the frontend chunks.
 Chunks 10–11 run in parallel with the backend: follow `docs/frontend_plan.md` for their order, extra
 steps, and amendments to the prompts below.
 
-**Step 10.1 · to do**
+**Step 10.1 · to do** `[sonnet]`
 
 ```text
 Step 10.1 — Auth service, token storage, HTTP interceptor.
@@ -1469,7 +1473,7 @@ core/auth/auth.interceptor.ts. Confirm green tests. Nothing calls bootstrapGuest
 that's step 10.4.
 ```
 
-**Step 10.2 · to do**
+**Step 10.2 · to do** `[sonnet]`
 
 ```text
 Step 10.2 — SignalR service.
@@ -1488,7 +1492,7 @@ Implement the service. Confirm green tests. No component uses it yet — that's 
 below.
 ```
 
-**Step 10.3 · to do**
+**Step 10.3 · to do** `[sonnet]`
 
 ```text
 Step 10.3 — game.store.
@@ -1505,7 +1509,7 @@ Write Vitest tests FIRST for state/game.store.ts:
 Implement the store using computed()/signals per CLAUDE.md's state-management rules. Confirm green tests.
 ```
 
-**Step 10.4 · to do**
+**Step 10.4 · to do** `[sonnet]`
 
 ```text
 Step 10.4 — Home feature.
@@ -1521,7 +1525,7 @@ to a live route — run `npm start` (already fixed to bind 0.0.0.0 with the allo
 in this session) and manually click through create/join against the real backend from chunks 4–5.
 ```
 
-**Step 10.5 · to do**
+**Step 10.5 · to do** `[sonnet]`
 
 ```text
 Step 10.5 — Lobby feature.
@@ -1545,7 +1549,7 @@ This closes chunk 10.
 
 ### Chunk 11 — Frontend game board · not started (0/5)
 
-**Step 11.1 · to do**
+**Step 11.1 · to do** `[sonnet]`
 
 ```text
 Step 11.1 — Timeline component (CDK drag-drop).
@@ -1564,7 +1568,7 @@ v22 default — don't set it explicitly). Confirm green tests. Nothing calls Sub
 output yet — that's 11.5.
 ```
 
-**Step 11.2 · to do**
+**Step 11.2 · to do** `[sonnet]`
 
 ```text
 Step 11.2 — Audio player component.
@@ -1580,7 +1584,7 @@ Implement following spec §10.5's code sketch almost verbatim — it's already b
 improvise a different pattern. Confirm green tests.
 ```
 
-**Step 11.3 · to do**
+**Step 11.3 · to do** `[sonnet]`
 
 ```text
 Step 11.3 — Guess panel.
@@ -1594,7 +1598,7 @@ Write component tests FIRST for features/game/guess-panel/:
 Implement. Confirm green tests.
 ```
 
-**Step 11.4 · to do**
+**Step 11.4 · to do** `[sonnet]`
 
 ```text
 Step 11.4 — Reveal component.
@@ -1609,7 +1613,7 @@ Write component tests FIRST for features/game/reveal/:
 Implement. Confirm green tests.
 ```
 
-**Step 11.5 · to do**
+**Step 11.5 · to do** `[opus]`
 
 ```text
 Step 11.5 — Game board orchestrator (the integration step).
@@ -1637,7 +1641,7 @@ is now feature-complete on both ends.
 
 ### Chunk 12 — Deployment & CI hardening · not started (0/4)
 
-**Step 12.1 · to do**
+**Step 12.1 · to do** `[sonnet]`
 
 ```text
 Step 12.1 — CI correctness re-check.
@@ -1652,7 +1656,7 @@ the frontend job's ChromeHeadless flag, which may not apply to Vitest's default 
 frontend/client/package.json if the flags are stale from an older Karma-based scaffold).
 ```
 
-**Step 12.2 · to do**
+**Step 12.2 · to do** `[sonnet]`
 
 ```text
 Step 12.2 — Production image builds.
@@ -1665,7 +1669,7 @@ what frontend/client's nginx.conf's try_files rule is for — confirm it's actua
 step 0's file-move landed it where the Dockerfile's COPY expects it).
 ```
 
-**Step 12.3 · to do**
+**Step 12.3 · to do** `[sonnet]`
 
 ```text
 Step 12.3 — Nginx Proxy Manager / WebSocket configuration notes.
@@ -1678,7 +1682,7 @@ note on what it looks like when it's silently falling back to long-polling, so f
 failure mode fast.
 ```
 
-**Step 12.4 · to do**
+**Step 12.4 · to do** `[sonnet]`
 
 ```text
 Step 12.4 — Environment and CORS wiring.
@@ -1696,7 +1700,7 @@ This closes chunk 12 — spec §12's Week 11 milestone, "live at a public URL."
 
 ### Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule) · not started (0/4)
 
-**Step 13.1 · to do**
+**Step 13.1 · to do** `[sonnet]`
 
 ```text
 Step 13.1 — Stats and history endpoints.
@@ -1709,7 +1713,7 @@ Implement Hitster.Api/Controllers/MeController.cs against the repositories from 
 tests.
 ```
 
-**Step 13.2 · to do**
+**Step 13.2 · to do** `[sonnet]`
 
 ```text
 Step 13.2 — Admin track verification endpoints.
@@ -1727,7 +1731,7 @@ The rebuild must count playable tracks only, as seed does.
 Implement Hitster.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
 ```
 
-**Step 13.3 · to do**
+**Step 13.3 · to do** `[sonnet]`
 
 ```text
 Step 13.3 — Profile screen (frontend).
@@ -1737,7 +1741,7 @@ Write component tests FIRST for features/profile/: renders stats and paged histo
 Implement. Confirm green tests.
 ```
 
-**Step 13.4 · to do**
+**Step 13.4 · to do** `[sonnet]`
 
 ```text
 Step 13.4 — Admin screen (frontend).
