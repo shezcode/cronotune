@@ -92,15 +92,16 @@ public sealed class GameCoordinator(
     public async Task<LeaveRoomResult> LeaveRoomAsync(SeatConnection caller, CancellationToken cancellationToken = default)
     {
         var left = false;
-        var events = await AsSeatAsync(caller, (session, seat) =>
+        var events = await AsSeatAsync(caller, async (session, seat) =>
         {
             if (session.Phase != GamePhase.Lobby)
             {
-                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+                return [AlreadyStarted];
             }
 
+            var removed = await RemoveFromLobbyAsync(session, seat, cancellationToken);
             left = true;
-            return Task.FromResult(RemoveFromLobby(session, seat));
+            return removed;
         }, cancellationToken);
         return new LeaveRoomResult(left, events);
     }
@@ -120,7 +121,7 @@ public sealed class GameCoordinator(
 
             if (session.Phase == GamePhase.Lobby)
             {
-                return await PublishAsync(caller, RemoveFromLobby(session, seat));
+                return await PublishAsync(caller, await RemoveFromLobbyAsync(session, seat, cancellationToken));
             }
 
             session.Detach(seat);
@@ -233,7 +234,7 @@ public sealed class GameCoordinator(
                 List<GameEvent> removed = [];
                 foreach (var seat in expired)
                 {
-                    removed.AddRange(RemoveFromLobby(session, seat));
+                    removed.AddRange(await RemoveFromLobbyAsync(session, seat, cancellationToken));
                 }
 
                 return await PublishAsync(roomCode, callerConnectionId: null, removed);
@@ -292,14 +293,19 @@ public sealed class GameCoordinator(
 
     // A lobby seat goes for good, and the room goes with its last seat (spec.md §6 Rooms). The host's seat going leaves
     // the room without a host until the creator is seated again (CONTEXT.md "Host").
-    private IReadOnlyList<GameEvent> RemoveFromLobby(GameSession session, GamePlayer seat)
+    private async Task<IReadOnlyList<GameEvent>> RemoveFromLobbyAsync(
+        GameSession session, GamePlayer seat, CancellationToken cancellationToken)
     {
-        var wasHost = seat.Id == session.HostSeatId;
-        session.RemoveSeat(seat);
-        if (session.Players.Count == 0)
+        // Last-seat departures and timed expiry share the same audit write. Keep the seat and room
+        // intact on failure, so a later departure or scanner pass can retry.
+        if (!session.IsRemoved && session.Players.Count == 1)
         {
+            await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
             sessions.Remove(session.RoomCode);
         }
+
+        var wasHost = seat.Id == session.HostSeatId;
+        session.RemoveSeat(seat);
 
         return wasHost ? [new PlayerLeft(seat.Id), new HostChanged(null)] : [new PlayerLeft(seat.Id)];
     }

@@ -217,6 +217,41 @@ public sealed class GameCoordinatorTests
         Assert.Empty(_storedSessions.Abandoned);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LastSeatLeaving_MarksLobbyAbandoned(bool disconnect)
+    {
+        var session = AddRoom();
+        var caller = await AttachAsync(session, Seat(session, session.CreatorIdentityId));
+        if (disconnect)
+        {
+            await _coordinator.DisconnectAsync(caller);
+        }
+        else
+        {
+            await _coordinator.LeaveRoomAsync(caller);
+        }
+
+        Assert.False(_registry.TryGet(session.RoomCode, out _));
+        Assert.Equal(session.Id, Assert.Single(_storedSessions.Abandoned));
+    }
+
+    [Fact]
+    public async Task LastSeatLeaving_WhenAbandonmentWriteFails_KeepsLobbyForRetry()
+    {
+        var session = AddRoom();
+        var caller = await AttachAsync(session, Seat(session, session.CreatorIdentityId));
+        _storedSessions.OnAbandon = () => throw new InvalidOperationException("Database unavailable");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _coordinator.LeaveRoomAsync(caller));
+        Assert.True(_registry.TryGet(session.RoomCode, out _));
+        Assert.Equal(caller.SeatId, Assert.Single(session.Players).Id);
+        _storedSessions.OnAbandon = null;
+        await _coordinator.LeaveRoomAsync(caller);
+        Assert.False(_registry.TryGet(session.RoomCode, out _));
+        Assert.Equal(session.Id, Assert.Single(_storedSessions.Abandoned));
+    }
+
     // ---------------------------------------------------------------- JoinRoom
 
     [Fact]
@@ -735,8 +770,11 @@ public sealed class GameCoordinatorTests
     {
         public List<Guid> Abandoned { get; } = [];
 
+        public Action? OnAbandon { get; set; }
+
         public Task MarkAbandonedAsync(Guid sessionId, CancellationToken cancellationToken = default)
         {
+            OnAbandon?.Invoke();
             Abandoned.Add(sessionId);
             return Task.CompletedTask;
         }

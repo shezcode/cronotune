@@ -100,7 +100,7 @@ self-contained work.
 - [x] 6.1 GameSessionRegistry with real concurrency control · `992b1eb`
 - [x] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame · `b51274d`
 - [x] 6.3 Round state machine skeleton · `348f9c3`
-- [x] 6.4 Deadline scanner background service
+- [x] 6.4 Deadline scanner background service · `f5c3495`
 
 **Chunk 7 — Round loop completion**
 
@@ -159,7 +159,7 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 216 passing, 128 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 88 in-memory deadline decision, registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 219 passing, 128 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -1189,7 +1189,7 @@ Tests use the repo's ManualTimeProvider, not FakeTimeProvider. Tests: Api `Game/
 "turns" section in `Game/GameCoordinatorTests.cs`.)
 ```
 
-**Step 6.4 · DONE** `[opus]`
+**Step 6.4 · DONE** `[opus]` · commit `f5c3495`
 
 ```text
 Step 6.4 — Deadline scanner background service.
@@ -1222,7 +1222,8 @@ an Ended room alone.)
 As built: DeadlineDecision is the pure policy; ProcessDeadlinesAsync re-checks under the room lock without
 refreshing LastActivityAt. Each never-attached seat has its own clock, cleared permanently on first attachment;
 only lobby seats expire here (in-game grace windows remain chunk 9). Audit abandonment is written before removal
-so a failed write can retry. DeadlineScannerService uses one PeriodicTimer and a fresh DI scope per room, catches
+so a failed write can retry; last-seat LeaveRoom and disconnect use the same persistence-before-removal rule.
+DeadlineScannerService uses one PeriodicTimer and a fresh DI scope per room, catches
 room failures, and exposes ScanOnceAsync. Tests use the existing ManualTimeProvider, as in 6.3. The two-client test
 advances the 45 s turn timeout AND the following 5 s pause before expecting the next TurnStarted.
 
