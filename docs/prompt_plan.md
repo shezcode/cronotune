@@ -113,11 +113,11 @@ self-contained work.
 
 - [x] 8.1 Deezer preview URL resolution and caching · `dfcb374`
 - [x] 8.2 Audio token issuance and AudioReady · `1c3176f`, `8b47714`
-- [ ] **8.3 Streaming proxy endpoint ← next** `[sonnet]`
+- [x] 8.3 Streaming proxy endpoint · `bca1e15`
 
 **Chunk 9 — Reconnect & disconnect handling**
 
-- [ ] 9.1 Disconnect marking and turn auto-skip `[sonnet]`
+- [ ] **9.1 Disconnect marking and turn auto-skip ← next** `[sonnet]`
 - [ ] 9.2 Grace window and removal `[opus]`
 - [ ] 9.3 Idempotent reconnect and GameState snapshot `[opus]`
 - [ ] 9.4 Host transfer on disconnect `[sonnet]`
@@ -1401,7 +1401,7 @@ retry, plus a complete 17-turn game through two HubConnections (10 vs 9 cards). 
 passing (154 Domain, 22 Tools, 276 Api), zero warnings/errors. Standards/spec reviews: no material findings.
 ```
 
-### Chunk 8 — Audio proxy & anti-cheat · in progress (1/3)
+### Chunk 8 — Audio proxy & anti-cheat · DONE (3/3)
 
 **Step 8.1 · DONE** `[sonnet]` · commit `dfcb374`
 
@@ -1460,7 +1460,7 @@ anti-cheat payload scanning through `AudioReady`, plus a blocked-preview regress
 handling. Standards review: no findings. Spec review: the cross-room scanner stall was fixed and re-reviewed
 with no remaining findings. The streaming endpoint remains step 8.3.
 
-**Step 8.3 · NEXT UP** `[sonnet]` · start here
+**Step 8.3 · DONE** `[sonnet]` · commit `bca1e15`
 
 ```text
 Step 8.3 — Streaming proxy endpoint.
@@ -1483,9 +1483,23 @@ manually) — check the Network tab shows no cdns-preview-*.dzcdn.net URL anywhe
 model, as a final manual confirmation alongside the automated adversarial tests from 7.2/8.2.
 ```
 
+**As built:** `AudioController` exposes anonymous `GET /api/audio/{token}`: the audio token is the
+credential. Missing or expired tokens return 404; valid tokens stream Deezer bytes as `audio/mpeg` using
+`ResponseHeadersRead` and `CopyToAsync`, with the upstream response kept alive until copying completes.
+The endpoint never redirects or forwards upstream headers. Provider connection errors and unsuccessful
+upstream responses produce a generic 502, keeping the preview URL out of those responses.
+
+Validation: all 466 Release backend tests pass (154 Domain, 22 Tools, 290 Api), with no build warnings or
+errors. Five endpoint tests cover unauthenticated playback, no redirect or CDN URL in response headers,
+unknown/expired tokens, repeat playback without extending expiry, incremental streaming and sanitized
+connection failures. The streaming test was verified to fail with deliberate whole-response buffering.
+A manual HTTP smoke check using a real Deezer preview returned HTTP 200, `audio/mpeg` and 479,827 bytes
+through the proxy without authorization or CDN response headers; `ffprobe` confirmed a 29.99-second MP3.
+Standards review: no findings. Spec review: no findings.
+
 ### Chunk 9 — Reconnect & disconnect handling · not started (0/4)
 
-**Step 9.1 · to do** `[sonnet]`
+**Step 9.1 · NEXT UP** `[sonnet]` · start here
 
 ```text
 Step 9.1 — Disconnect marking and turn auto-skip.
