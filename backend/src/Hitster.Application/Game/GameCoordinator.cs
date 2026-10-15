@@ -211,6 +211,46 @@ public sealed class GameCoordinator(
         RoomCode roomCode, bool cardAwarded, CancellationToken cancellationToken = default) =>
         WithoutCallerAsync(roomCode, session => _rounds.EndTurn(session, cardAwarded), cancellationToken);
 
+    // Scanner work is not client activity. Re-evaluate after taking the lock: a client may have already
+    // resolved this turn or refreshed the lobby since the scanner read its snapshot.
+    public async Task<IReadOnlyList<GameEvent>> ProcessDeadlinesAsync(
+        RoomCode roomCode, CancellationToken cancellationToken = default)
+    {
+        var result = await sessions.WithSessionAsync(roomCode, async session =>
+        {
+            var action = DeadlineDecision.Evaluate(
+                session.Phase, session.PhaseDeadline, session.LastActivityAt, time.GetUtcNow());
+            if (session.Phase == GamePhase.Lobby)
+            {
+                var expired = session.ExpiredUnattachedSeats(time.GetUtcNow());
+                if (action == DeadlineAction.RemoveLobby || (expired.Count > 0 && expired.Count == session.Players.Count))
+                {
+                    // Persist first: a failed audit write leaves the live lobby available for a retry.
+                    await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
+                    sessions.Remove(roomCode);
+                }
+
+                List<GameEvent> removed = [];
+                foreach (var seat in expired)
+                {
+                    removed.AddRange(RemoveFromLobby(session, seat));
+                }
+
+                return await PublishAsync(roomCode, callerConnectionId: null, removed);
+            }
+
+            IReadOnlyList<GameEvent> events = action switch
+            {
+                DeadlineAction.BeginTurn => [_rounds.BeginTurn(session)],
+                // Step 7.2 replaces this with real auto-placement and RoundResolved.
+                DeadlineAction.AutoSubmit => _rounds.EndTurn(session, cardAwarded: false),
+                _ => NoEvents,
+            };
+            return await PublishAsync(roomCode, callerConnectionId: null, events);
+        }, cancellationToken, recordActivity: false);
+        return result.Found ? result.Value! : NoEvents;
+    }
+
     private IReadOnlyList<GameEvent> StartFailed(Exception exception, GameSession session)
     {
         logger.LogError(exception, "Could not start room {RoomCode}.", session.RoomCode);

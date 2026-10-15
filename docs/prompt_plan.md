@@ -13,9 +13,9 @@
 
 ## Progress
 
-**30 of 60 steps done (50%).** Last updated 2026-10-15.
+**31 of 60 steps done (52%).** Last updated 2026-10-15.
 
-**Next up: Step 6.4 — Deadline scanner background service.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 7.1 — SubmitGuess and token award.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -39,7 +39,7 @@ self-contained work.
 | 3 | Seeder CLI | 5/5 | DONE |
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
-| 6 | SignalR hub skeleton + live-truth registry | 3/4 | in progress |
+| 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
 | 7 | Round loop completion | 0/4 | not started |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
@@ -100,11 +100,11 @@ self-contained work.
 - [x] 6.1 GameSessionRegistry with real concurrency control · `992b1eb`
 - [x] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame · `b51274d`
 - [x] 6.3 Round state machine skeleton · `348f9c3`
-- [ ] **6.4 Deadline scanner background service ← next** `[opus]`
+- [x] 6.4 Deadline scanner background service
 
 **Chunk 7 — Round loop completion**
 
-- [ ] 7.1 SubmitGuess and token award `[sonnet]`
+- [ ] **7.1 SubmitGuess and token award ← next** `[sonnet]`
 - [ ] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant `[opus]`
 - [ ] 7.3 UseSkipToken `[sonnet]`
 - [ ] 7.4 Win condition and audit persistence `[opus]`
@@ -159,7 +159,7 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 191 passing, 125 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 66 in-memory registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 216 passing, 128 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 88 in-memory deadline decision, registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -1189,7 +1189,7 @@ Tests use the repo's ManualTimeProvider, not FakeTimeProvider. Tests: Api `Game/
 "turns" section in `Game/GameCoordinatorTests.cs`.)
 ```
 
-**Step 6.4 · NEXT UP** `[opus]` · start here
+**Step 6.4 · DONE** `[opus]`
 
 ```text
 Step 6.4 — Deadline scanner background service.
@@ -1219,13 +1219,20 @@ Confirm the unit tests are green and the hosted service starts without error und
 GameEnded when the pile is empty after a turn, so BeginTurn never draws from an empty pile; test that the scanner leaves
 an Ended room alone.)
 
+As built: DeadlineDecision is the pure policy; ProcessDeadlinesAsync re-checks under the room lock without
+refreshing LastActivityAt. Each never-attached seat has its own clock, cleared permanently on first attachment;
+only lobby seats expire here (in-game grace windows remain chunk 9). Audit abandonment is written before removal
+so a failed write can retry. DeadlineScannerService uses one PeriodicTimer and a fresh DI scope per room, catches
+room failures, and exposes ScanOnceAsync. Tests use the existing ManualTimeProvider, as in 6.3. The two-client test
+advances the 45 s turn timeout AND the following 5 s pause before expecting the next TurnStarted.
+
 This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) should now be able to join
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
 ```
 
 ### Chunk 7 — Round loop completion · not started (0/4)
 
-**Step 7.1 · to do** `[sonnet]`
+**Step 7.1 · NEXT UP** `[sonnet]` · start here
 
 ```text
 Step 7.1 — SubmitGuess and token award.

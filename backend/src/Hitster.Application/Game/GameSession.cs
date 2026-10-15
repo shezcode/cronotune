@@ -15,6 +15,9 @@ public sealed class GameSession
     // Each attached seat's one live connection (spec.md §7.1 JoinRoom). Seats absent here are disconnected.
     private readonly Dictionary<Guid, string> _connections = [];
 
+    // Only seats which have never reached the hub; attachment removes their entry permanently.
+    private readonly Dictionary<Guid, DateTimeOffset> _unattachedSince = [];
+
     private volatile bool _isRemoved;
 
     private long _lastActivityUtcTicks;
@@ -120,8 +123,15 @@ public sealed class GameSession
         }
 
         _players.Add(seat);
+        // REST join runs under WithSessionAsync, which stamps LastActivityAt from the injected clock.
+        _unattachedSince[seat.Id] = LastActivityAt;
         return true;
     }
+
+    // Lobby cleanup only. Call under the room's lock, like Players.
+    public IReadOnlyList<GamePlayer> ExpiredUnattachedSeats(DateTimeOffset now) =>
+        [.. _players.Where(seat => _unattachedSince.TryGetValue(seat.Id, out var seatedAt)
+            && DeadlineDecision.UnattachedSeatExpired(seatedAt, now))];
 
     // Call under the room's lock.
     public GamePlayer? FindSeat(Guid seatId) => _players.FirstOrDefault(player => player.Id == seatId);
@@ -135,6 +145,7 @@ public sealed class GameSession
     {
         _connections.TryGetValue(seat.Id, out var previous);
         _connections[seat.Id] = connectionId;
+        _unattachedSince.Remove(seat.Id);
         seat.IsConnected = true;
         return previous == connectionId ? null : previous;
     }
@@ -156,6 +167,7 @@ public sealed class GameSession
     public void RemoveSeat(GamePlayer seat)
     {
         _players.Remove(seat);
+        _unattachedSince.Remove(seat.Id);
         _connections.Remove(seat.Id);
         if (HostSeatId == seat.Id)
         {

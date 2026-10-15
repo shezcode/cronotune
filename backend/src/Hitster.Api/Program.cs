@@ -1,5 +1,6 @@
 using System.Text;
 using Hitster.Api.Hubs;
+using Hitster.Api.BackgroundServices;
 using Hitster.Application.Auth;
 using Hitster.Application.Game;
 using Hitster.Infrastructure;
@@ -17,6 +18,8 @@ builder.Services.AddHitsterInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddSingleton<GameSessionRegistry>();
 builder.Services.AddScoped<GameCoordinator>();
+builder.Services.AddSingleton<DeadlineScannerService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DeadlineScannerService>());
 builder.Services.AddSingleton<IGameEventPublisher, GameEventBroadcaster>();
 builder.Services.AddSignalR();
 

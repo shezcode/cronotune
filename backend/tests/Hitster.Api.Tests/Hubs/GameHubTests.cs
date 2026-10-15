@@ -1,9 +1,12 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Hitster.Api.BackgroundServices;
 using Hitster.Api.Tests.Auth;
 using Hitster.Api.Tests.TestInfrastructure;
 using Hitster.Application.Auth;
+using Hitster.Application.Game;
+using Hitster.Domain.ValueObjects;
 using Hitster.Domain.Entities;
 using Hitster.Infrastructure.Persistence;
 using Hitster.Infrastructure.Persistence.Audit;
@@ -15,6 +18,7 @@ namespace Hitster.Api.Tests.Hubs;
 // The lobby over /hubs/game (spec.md §7.1, §7.2): real HubConnections against the TestServer, seats from REST join.
 public sealed class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
 {
+    private readonly ManualTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly TestDatabase _database;
     private readonly AuthApiFactory _factory;
     private readonly List<IDisposable> _disposables = [];
@@ -23,7 +27,7 @@ public sealed class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
     public GameHubTests(TestDatabase database)
     {
         _database = database;
-        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString };
+        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString, Time = _time };
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -274,6 +278,73 @@ public sealed class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
         Assert.Equal(
             new[] { host.PlayerId, guest.PlayerId }.Order(),
             (await context.GamePlayers.Where(seat => seat.SessionId == sessionId).Select(seat => seat.Id).ToListAsync()).Order());
+    }
+
+    [Fact]
+    public async Task Scanner_StartsTurnsForBothClientsAndCyclesAfterTimeout()
+    {
+        var (_, _, host, guest) = await LobbyAsync();
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+        await host.Hub.InvokeAsync("StartGame");
+        await host.Hub.WaitForAsync("GameStarted");
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+        Guid? firstRound = null;
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            var turn = await hub.WaitForAsync("TurnStarted");
+            firstRound ??= turn.GetProperty("roundId").GetGuid();
+            Assert.Equal(firstRound, turn.GetProperty("roundId").GetGuid());
+            Assert.Equal(host.PlayerId, turn.GetProperty("activePlayerId").GetGuid());
+            Assert.Equal(1, turn.GetProperty("roundNumber").GetInt32());
+            Assert.Equal(_time.GetUtcNow().AddSeconds(45), turn.GetProperty("deadlineUtc").GetDateTimeOffset());
+            Assert.Equal(["activePlayerId", "deadlineUtc", "roundId", "roundNumber"],
+                turn.EnumerateObject().Select(property => property.Name).Order());
+        }
+
+        _time.Advance(TimeSpan.FromSeconds(45));
+        await scanner.ScanOnceAsync();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            var turn = await hub.WaitForAsync("TurnStarted", nth: 2);
+            Assert.Equal(guest.PlayerId, turn.GetProperty("activePlayerId").GetGuid());
+            Assert.Equal(2, turn.GetProperty("roundNumber").GetInt32());
+            Assert.NotEqual(firstRound, turn.GetProperty("roundId").GetGuid());
+            Assert.Equal(_time.GetUtcNow().AddSeconds(45), turn.GetProperty("deadlineUtc").GetDateTimeOffset());
+        }
+    }
+
+    [Fact]
+    public async Task Scanner_RemovesIdleLobbyAndMarksAuditEvenWhenAnotherRoomFails()
+    {
+        var host = NewGuest("Host");
+        var (code, sessionId) = await CreateRoomAsync(host, await AddDeckAsync(20));
+        var registry = _factory.Services.GetRequiredService<GameSessionRegistry>();
+        // Invalid live state makes BeginTurn fail; the scanner must contain that failure to this room.
+        Assert.True(registry.TryAdd(new GameSession
+        {
+            RoomCode = RoomCode.Generate(),
+            DeckId = Guid.NewGuid(),
+            TargetCards = 10,
+            CreatorIdentityId = Guid.NewGuid(),
+            Phase = GamePhase.BetweenTurns,
+            PhaseDeadline = _time.GetUtcNow(),
+        }));
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(TimeSpan.FromMinutes(29));
+        await scanner.ScanOnceAsync();
+        Assert.True(RoomCode.TryParse(code, out var roomCode));
+        Assert.True(registry.TryGet(roomCode, out _));
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await scanner.ScanOnceAsync();
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await host.Http.GetAsync($"/api/rooms/{code}")).StatusCode);
+        await using var context = _database.CreateDbContext();
+        Assert.Equal(GameStatus.Abandoned, (await context.GameSessions.SingleAsync(row => row.Id == sessionId)).Status);
     }
 
     [Fact]

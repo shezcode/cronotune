@@ -57,6 +57,19 @@ public class GameSessionRepositoryTests(TestDatabase database) : IClassFixture<T
         Assert.False(await context.GamePlayers.AnyAsync(row => row.SessionId == session.Id));
     }
 
+    [Fact]
+    public async Task MarkAbandoned_UpdatesOnlyTheRequestedSessionAndCanBeRetried()
+    {
+        var abandoned = await CreateStoredSessionAsync();
+        var other = await CreateStoredSessionAsync();
+        await UsingRepositoryAsync(sessions => sessions.MarkAbandonedAsync(abandoned.Id));
+        await UsingRepositoryAsync(sessions => sessions.MarkAbandonedAsync(abandoned.Id));
+
+        await using var context = database.CreateDbContext();
+        Assert.Equal(GameStatus.Abandoned, (await context.GameSessions.SingleAsync(row => row.Id == abandoned.Id)).Status);
+        Assert.Equal(GameStatus.Lobby, (await context.GameSessions.SingleAsync(row => row.Id == other.Id)).Status);
+    }
+
     private async Task<GameSession> CreateStoredSessionAsync()
     {
         var deck = new Deck { Name = "Deck", Region = Region.ES, SourcePlaylistId = Guid.NewGuid().ToString("N"), IsActive = true };

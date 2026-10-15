@@ -85,6 +85,138 @@ public sealed class GameCoordinatorTests
         Assert.False(string.IsNullOrWhiteSpace(error.Message));
     }
 
+    [Fact]
+    public async Task Deadlines_ExpireTurnThenBeginTheNextAfterThePause()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        _time.Advance(TimeSpan.FromSeconds(5));
+        var first = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.ProcessDeadlinesAsync(session.RoomCode)));
+        Assert.Equal(host.SeatId, first.ActivePlayerId);
+        _time.Advance(TimeSpan.FromSeconds(45));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
+        Assert.Single(session.FindSeat(host.SeatId)!.Timeline.Cards);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        var next = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.ProcessDeadlinesAsync(session.RoomCode)));
+        Assert.Equal(guest.SeatId, next.ActivePlayerId);
+    }
+
+    [Fact]
+    public async Task Deadlines_RemoveIdleLobbyWithoutKeepingItAliveByScanning()
+    {
+        var session = AddRoom();
+        var lastActivity = session.LastActivityAt;
+        _time.Advance(TimeSpan.FromMinutes(29));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Equal(lastActivity, session.LastActivityAt);
+        Assert.True(_registry.TryGet(session.RoomCode, out _));
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.False(_registry.TryGet(session.RoomCode, out _));
+        Assert.Contains(session.Id, _storedSessions.Abandoned);
+    }
+
+    [Fact]
+    public async Task Deadlines_RemoveOnlySeatsThatNeverAttachedUsingEachSeatsOwnClock()
+    {
+        var session = AddRoom();
+        var host = Seat(session, session.CreatorIdentityId);
+        _time.Advance(TimeSpan.FromSeconds(40));
+        await _registry.WithSessionAsync(session.RoomCode, room =>
+        {
+            Seat(room, Guid.NewGuid(), "Recent");
+            return Task.CompletedTask;
+        });
+        _time.Advance(TimeSpan.FromSeconds(21));
+        var events = await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.Equal(host.Id, Assert.IsType<PlayerLeft>(events[0]).PlayerId);
+        Assert.Null(Assert.IsType<HostChanged>(events[1]).PlayerId);
+        Assert.Equal("Recent", Assert.Single(session.Players).DisplayName);
+        Assert.True(_registry.TryGet(session.RoomCode, out _));
+        _time.Advance(TimeSpan.FromSeconds(40));
+        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.False(_registry.TryGet(session.RoomCode, out _));
+        Assert.Contains(session.Id, _storedSessions.Abandoned);
+    }
+
+    [Fact]
+    public async Task Deadlines_KeepAttachedSeatsAndInGameDisconnectedSeats()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        _time.Advance(TimeSpan.FromSeconds(61));
+        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.Equal(2, session.Players.Count);
+        await _coordinator.StartGameAsync(host);
+        await _coordinator.DisconnectAsync(guest);
+        _time.Advance(TimeSpan.FromSeconds(61));
+        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.Equal(2, session.Players.Count);
+    }
+
+    [Fact]
+    public async Task Deadlines_RecheckAfterWaitingForTheLock_WhenTurnWasAlreadyResolved()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        await _coordinator.BeginTurnAsync(session.RoomCode);
+        _time.Advance(TimeSpan.FromSeconds(45));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resolve = _registry.WithSessionAsync(session.RoomCode, async room =>
+        {
+            entered.SetResult();
+            await release.Task;
+            new RoundStateMachine(_time).EndTurn(room, cardAwarded: true);
+        });
+        await entered.Task;
+        var scan = _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.False(scan.IsCompleted);
+        release.SetResult();
+        await resolve;
+        Assert.Empty(await scan);
+        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
+        Assert.Equal(2, session.FindSeat(host.SeatId)!.Timeline.Cards.Count);
+    }
+
+    [Fact]
+    public async Task Deadlines_RecheckIdleTimeAndAttachmentAfterWaitingForTheLock()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, session.CreatorIdentityId);
+        _time.Advance(TimeSpan.FromMinutes(30));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var join = _registry.WithSessionAsync(session.RoomCode, async room =>
+        {
+            entered.SetResult();
+            await release.Task;
+            room.Attach(seat, "new-connection");
+        });
+        await entered.Task;
+        var scan = _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.False(scan.IsCompleted);
+        release.SetResult();
+        await join;
+        Assert.Empty(await scan);
+        Assert.True(_registry.TryGet(session.RoomCode, out _));
+        Assert.True(Assert.Single(session.Players).IsConnected);
+        Assert.Empty(_storedSessions.Abandoned);
+    }
+
+    [Fact]
+    public async Task Deadlines_LeaveEndedRoomsAloneEvenWithAnExpiredDeadline()
+    {
+        var session = AddRoom();
+        session.Phase = GamePhase.Ended;
+        session.PhaseDeadline = _time.GetUtcNow().AddMinutes(-1);
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Equal(GamePhase.Ended, session.Phase);
+        Assert.Empty(_storedSessions.Abandoned);
+    }
+
     // ---------------------------------------------------------------- JoinRoom
 
     [Fact]
@@ -601,6 +733,14 @@ public sealed class GameCoordinatorTests
 
     private sealed class FakeStoredSessions : IGameSessionRepository
     {
+        public List<Guid> Abandoned { get; } = [];
+
+        public Task MarkAbandonedAsync(Guid sessionId, CancellationToken cancellationToken = default)
+        {
+            Abandoned.Add(sessionId);
+            return Task.CompletedTask;
+        }
+
         public Action<GameSession, IReadOnlyList<GamePlayer>>? OnStart { get; set; }
 
         public int Starts { get; private set; }

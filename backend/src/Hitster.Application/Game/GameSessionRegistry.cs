@@ -38,7 +38,8 @@ public sealed class GameSessionRegistry(TimeProvider time)
     // Runs work holding the room's lock, so two hub calls for one room never interleave. The room can be removed
     // while a caller waits, so IsRemoved is checked again once the lock is held; work then does not run.
     public async Task<SessionWorkResult<T>> WithSessionAsync<T>(
-        RoomCode roomCode, Func<GameSession, Task<T>> work, CancellationToken cancellationToken = default)
+        RoomCode roomCode, Func<GameSession, Task<T>> work, CancellationToken cancellationToken = default,
+        bool recordActivity = true)
     {
         if (!_sessions.TryGetValue(roomCode.Value, out var session))
         {
@@ -53,7 +54,10 @@ public sealed class GameSessionRegistry(TimeProvider time)
                 return SessionWorkResult<T>.NotFound;
             }
 
-            session.LastActivityAt = time.GetUtcNow();
+            if (recordActivity)
+            {
+                session.LastActivityAt = time.GetUtcNow();
+            }
             return new SessionWorkResult<T>(true, await work(session));
         }
         finally
