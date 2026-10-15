@@ -99,7 +99,7 @@ self-contained work.
 
 - [x] 6.1 GameSessionRegistry with real concurrency control · `992b1eb`
 - [x] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame · `b51274d`
-- [x] 6.3 Round state machine skeleton
+- [x] 6.3 Round state machine skeleton · `348f9c3`
 - [ ] **6.4 Deadline scanner background service ← next** `[opus]`
 
 **Chunk 7 — Round loop completion**
@@ -1147,7 +1147,7 @@ up the patched runtime on rebuild. Tests: Domain `Entities/DrawPileTests.cs`; Ap
 `Hubs/GameHubTests.cs`, `Persistence/GameSessionRepositoryTests.cs`.)
 ```
 
-**Step 6.3 · DONE** `[opus]` · commit `(pending)`
+**Step 6.3 · DONE** `[opus]` · commit `348f9c3`
 
 ```text
 Step 6.3 — Round state machine skeleton.
