@@ -13,9 +13,9 @@
 
 ## Progress
 
-**37 of 60 steps done (62%).** Last updated 2026-10-15.
+**39 of 60 steps done (65%).** Last updated 2026-10-15.
 
-**Next up: Step 8.3 — Streaming proxy endpoint.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 9.2 — Grace window and removal.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -41,8 +41,8 @@ self-contained work.
 | 5 | Decks & Rooms REST | 3/3 | DONE |
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
 | 7 | Round loop completion | 4/4 | DONE |
-| 8 | Audio proxy & anti-cheat | 2/3 | in progress |
-| 9 | Reconnect & disconnect handling | 0/4 | not started |
+| 8 | Audio proxy & anti-cheat | 3/3 | DONE |
+| 9 | Reconnect & disconnect handling | 1/4 | in progress |
 | 10 | Frontend foundations | 0/5 | not started |
 | 11 | Frontend game board | 0/5 | not started |
 | 12 | Deployment & CI hardening | 0/4 | not started |
@@ -117,8 +117,8 @@ self-contained work.
 
 **Chunk 9 — Reconnect & disconnect handling**
 
-- [ ] **9.1 Disconnect marking and turn auto-skip ← next** `[sonnet]`
-- [ ] 9.2 Grace window and removal `[opus]`
+- [x] 9.1 Disconnect marking and turn auto-skip · `ea5362d`
+- [ ] **9.2 Grace window and removal ← next** `[opus]`
 - [ ] 9.3 Idempotent reconnect and GameState snapshot `[opus]`
 - [ ] 9.4 Host transfer on disconnect `[sonnet]`
 
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 285 passing, 191 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 94 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
+| Database integration tests (`Hitster.Api.Tests`) | 295 passing, 201 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 94 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 8.2 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.1 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -1497,9 +1497,9 @@ A manual HTTP smoke check using a real Deezer preview returned HTTP 200, `audio/
 through the proxy without authorization or CDN response headers; `ffprobe` confirmed a 29.99-second MP3.
 Standards review: no findings. Spec review: no findings.
 
-### Chunk 9 — Reconnect & disconnect handling · not started (0/4)
+### Chunk 9 — Reconnect & disconnect handling · in progress (1/4)
 
-**Step 9.1 · NEXT UP** `[sonnet]` · start here
+**Step 9.1 · DONE** `[sonnet]` · commit `ea5362d`
 
 ```text
 Step 9.1 — Disconnect marking and turn auto-skip.
@@ -1514,7 +1514,22 @@ Write hub integration tests FIRST:
 Implement OnDisconnectedAsync in GameHub updating GameSession/game_players state. Confirm green tests.
 ```
 
-**Step 9.2 · to do** `[opus]`
+**As built:** The hub's existing `OnDisconnectedAsync` → `GameCoordinator.DisconnectAsync` path already
+marks the live Seat disconnected, retains its Timeline, tokens and turn order, and broadcasts
+`PlayerConnectionChanged`. The deadline scanner already uses the same auto-placement path for connected
+and disconnected players. No production change or database write was needed: live state remains in memory
+per ADR-0001; the `game_players` rows are the audit trail.
+
+Validation: all 471 Release backend tests pass (154 Domain, 22 Tools, 295 Api), with no build warnings or
+errors. Five new hub integration cases cover preserved Seat identity, Timeline, tokens and turn order;
+the connection event and REST connection flag; no early resolution at 44 seconds; exactly one normal
+placement at 45 seconds, including both correct and incorrect outcomes; and the disconnected player's
+next turn. Tests were also verified against deliberate failures: omitting disconnect marking fails the
+REST connection assertion, and suppressing disconnected auto-placement fails both timeout cases. Both
+mutations were restored before the full suite. Reconnect grace expiry and host transfer remain in the
+following steps.
+
+**Step 9.2 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 9.2 — Grace window and removal.
