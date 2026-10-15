@@ -13,9 +13,9 @@
 
 ## Progress
 
-**27 of 60 steps done (45%).** Last updated 2026-10-15.
+**28 of 60 steps done (47%).** Last updated 2026-10-15.
 
-**Next up: Step 6.1 — GameSessionRegistry with real concurrency control.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -35,7 +35,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | 3 | Seeder CLI | 5/5 | DONE |
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
-| 6 | SignalR hub skeleton + live-truth registry | 0/4 | not started |
+| 6 | SignalR hub skeleton + live-truth registry | 1/4 | in progress |
 | 7 | Round loop completion | 0/4 | not started |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
@@ -93,8 +93,8 @@ When a step lands: tick it in the checklist with its commit, change its status l
 
 **Chunk 6 — SignalR hub skeleton + live-truth registry**
 
-- [ ] **6.1 GameSessionRegistry with real concurrency control ← next**
-- [ ] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame
+- [x] 6.1 GameSessionRegistry with real concurrency control · `COMMIT`
+- [ ] **6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame ← next**
 - [ ] 6.3 Round state machine skeleton
 - [ ] 6.4 Deadline scanner background service
 
@@ -155,7 +155,7 @@ When a step lands: tick it in the checklist with its commit, change its status l
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 148 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 107 passing, against real Postgres (includes the seeder's `seed` and `verify` commands, and the REST API through `WebApplicationFactory`) |
+| Database integration tests (`Hitster.Api.Tests`) | 120 passing, 108 against real Postgres (includes the seeder's `seed` and `verify` commands, and the REST API through `WebApplicationFactory`) and 12 in-memory registry tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -1052,9 +1052,9 @@ database has no catalogue rows. A creator who joins after eight others filled th
 host: unlikely, and left as is. `GET` answers 404 if the deck row has vanished. Tests: `Rooms/RoomJoinTests.cs`.)
 ```
 
-### Chunk 6 — SignalR hub skeleton + live-truth registry · not started (0/4)
+### Chunk 6 — SignalR hub skeleton + live-truth registry · in progress (1/4)
 
-**Step 6.1 · NEXT UP** · start here
+**Step 6.1 · DONE** · commit `COMMIT`
 
 ```text
 Step 6.1 — GameSessionRegistry with real concurrency control.
@@ -1075,9 +1075,18 @@ PhaseDeadline (DateTimeOffset?) and the current round fields (RoundId, RoundNumb
 Track, which is NEVER put on the wire before RoundResolved); extend GameSessionRegistry with WithSessionAsync and
 Snapshot() (a copy for the scanner to iterate), taking a TimeProvider. Do not introduce a second registry and do not
 add GetOrCreate. Step 5.2's TryAdd, TryGet and Remove stay. Confirm green tests.
+(As built: tests are in Hitster.Api.Tests/Game, since Application has no test project. The registry takes a
+TimeProvider, registered by AddHitsterInfrastructure. WithSessionAsync has two overloads: one returns
+SessionWorkResult<T>(Found, Value), the other a bool. GameSession.Gate is internal, so the registry is the only way
+to take the lock. TryAdd stamps LastActivityAt, so a lobby nobody touches still has an idle clock for step 6.4.
+Remove sets IsRemoved before dropping the entry. REST join and lobby GET now run under WithSessionAsync, so the
+seat list's private lock is gone and a join response is an atomic snapshot (this closes 5.3's "not atomic yet"
+caveat); Players and TrySeat must be called under the room's lock, as the hub in 6.2 will. LastActivityAt is held as
+UTC ticks in a long, because the scanner reads it without the lock and a DateTimeOffset read can tear;
+PhaseDeadline needs the same treatment when 6.3 starts writing it. A lobby GET counts as activity.)
 ```
 
-**Step 6.2 · to do**
+**Step 6.2 · NEXT UP** · start here
 
 ```text
 Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.

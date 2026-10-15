@@ -97,6 +97,30 @@ public sealed class RoomJoinTests : IClassFixture<TestDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task Join_ManyAtOnce_SeatsExactlyEightWithDistinctTurnOrders()
+    {
+        var creator = await NewGuestAsync();
+        var guests = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => NewGuestAsync()));
+        var deck = await AddDeckAsync();
+        var (code, _) = await CreateRoomAsync(creator, deck.Id);
+
+        var responses = await Task.WhenAll(guests.Select(guest =>
+            Task.Run(() => guest.Client.PostAsync($"/api/rooms/{code}/join", content: null))));
+
+        Assert.Equal(8, responses.Count(response => response.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(4, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        Assert.True(_factory.Services.GetRequiredService<GameSessionRegistry>().TryGet(RoomCodeOf(code), out var live));
+        var turnOrders = live!.Players.Select(player => player.TurnOrder).Order().ToArray();
+        Assert.Equal(Enumerable.Range(0, 8), turnOrders);
+    }
+
+    private static RoomCode RoomCodeOf(string code)
+    {
+        Assert.True(RoomCode.TryParse(code, out var roomCode));
+        return roomCode;
+    }
+
+    [Fact]
     public async Task Join_ListsPlayersInJoinOrder_EachSeatedDisconnectedAndNotReady()
     {
         var creator = await NewGuestAsync();

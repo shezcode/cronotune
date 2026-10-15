@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Hitster.Application.Abstractions;
 using Hitster.Application.Game;
 using Hitster.Domain.Entities;
@@ -51,37 +50,35 @@ public sealed class RoomsController(
     [HttpGet("{code}")]
     public async Task<ActionResult<LobbyStateResponse>> Get(string code, CancellationToken cancellationToken)
     {
-        if (!TryFindLive(code, out var session))
+        if (!RoomCode.TryParse(code, out var roomCode))
         {
             return NotFound();
         }
 
-        var deck = await decks.GetByIdAsync(session.DeckId, cancellationToken);
+        // Read under the room's lock so the roster, host and status are one moment; the deck lookup waits outside it.
+        var read = await liveSessions.WithSessionAsync(roomCode, session => Task.FromResult(
+            (session.Id, session.DeckId, session.TargetCards, session.Phase, session.HostSeatId, Players: Roster(session))),
+            cancellationToken);
+        if (!read.Found)
+        {
+            return NotFound();
+        }
+
+        var lobby = read.Value;
+        var deck = await decks.GetByIdAsync(lobby.DeckId, cancellationToken);
         if (deck is null)
         {
             return NotFound();
         }
 
         return new LobbyStateResponse(
-            session.RoomCode.Value,
-            session.Id,
-            StatusName(session.Phase),
+            roomCode.Value,
+            lobby.Id,
+            StatusName(lobby.Phase),
             new LobbyDeckDto(deck.Id, deck.Name, deck.Region.ToString()),
-            session.TargetCards,
-            session.HostSeatId,
-            Roster(session));
-    }
-
-    // A malformed code and an unknown one are the same answer: there is no such room.
-    private bool TryFindLive(string code, [NotNullWhen(true)] out GameSession? session)
-    {
-        if (RoomCode.TryParse(code, out var roomCode))
-        {
-            return liveSessions.TryGet(roomCode, out session) && session is not null;
-        }
-
-        session = null;
-        return false;
+            lobby.TargetCards,
+            lobby.HostSeatId,
+            lobby.Players);
     }
 
     private static IReadOnlyList<PlayerDto> Roster(GameSession session) =>
@@ -96,19 +93,29 @@ public sealed class RoomsController(
     };
 
     [HttpPost("{code}/join")]
-    public ActionResult<JoinRoomResponse> Join(string code)
+    public async Task<ActionResult<JoinRoomResponse>> Join(string code, CancellationToken cancellationToken)
     {
-        if (!TryFindLive(code, out var session))
+        // A malformed code and an unknown one are the same answer: there is no such room.
+        if (!RoomCode.TryParse(code, out var roomCode))
         {
             return NotFound();
         }
 
-        if (!session.TrySeat(User.IdentityId(), User.IsGuest(), User.DisplayName(), out var seat))
+        var identityId = User.IdentityId();
+        var isGuest = User.IsGuest();
+        var displayName = User.DisplayName();
+
+        // Seating and the response share one hold of the room's lock, so the roster is the one the seat joined.
+        var joined = await liveSessions.WithSessionAsync(roomCode, session =>
+            Task.FromResult(session.TrySeat(identityId, isGuest, displayName, out var seat)
+                ? new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session))
+                : null), cancellationToken);
+        if (!joined.Found)
         {
-            return Conflict();
+            return NotFound();
         }
 
-        return new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session));
+        return joined.Value is { } response ? response : Conflict();
     }
 
     [HttpPost]
