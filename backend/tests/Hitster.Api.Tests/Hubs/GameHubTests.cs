@@ -118,9 +118,9 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
 
     // A host and a guest in one room, both attached.
     private async Task<(string Code, Guid SessionId, Player Host, Player Guest)> LobbyAsync(
-        int playableTracks = 20, string? trackTitle = null)
+        int playableTracks = 20, string? trackTitle = null, Guest? hostIdentity = null)
     {
-        var hostGuest = NewGuest("Host");
+        var hostGuest = hostIdentity ?? NewGuest("Host");
         var (code, sessionId) = await CreateRoomAsync(hostGuest, await AddDeckAsync(playableTracks, trackTitle));
         var hostId = await SeatAsync(hostGuest, code);
         var hostHub = await ConnectAsync(hostGuest);

@@ -77,6 +77,20 @@ public sealed record TimelineChanged(Guid PlayerId, IReadOnlyList<CardFace> Card
 
 public sealed record TokensChanged(Guid PlayerId, int Tokens) : GameEvent(Audience.Room);
 
+public sealed record PlayerTimeline(Guid PlayerId, IReadOnlyList<CardFace> Cards);
+
+public sealed record CurrentRoundSnapshot(Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc);
+
+// Rebuilds the returning caller's board from public state; never includes the mystery track.
+public sealed record GameState(
+    IReadOnlyList<SeatSnapshot> Players,
+    IReadOnlyList<Guid> TurnOrder,
+    Guid? HostPlayerId,
+    IReadOnlyDictionary<Guid, int> Tokens,
+    IReadOnlyList<PlayerTimeline> Timelines,
+    CurrentRoundSnapshot? CurrentRound,
+    Guid? AudioToken) : GameEvent(Audience.Caller);
+
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
 

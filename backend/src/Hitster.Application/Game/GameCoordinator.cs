@@ -51,7 +51,11 @@ public sealed class GameCoordinator(
 
             var wasConnected = seat.IsConnected;
             var replaced = session.Attach(seat, connectionId);
-            List<GameEvent> events = [new PlayerJoined(seat.Id, seat.DisplayName, seat.TurnOrder)];
+            List<GameEvent> events = [];
+            if (session.Phase == GamePhase.Lobby)
+            {
+                events.Add(new PlayerJoined(seat.Id, seat.DisplayName, seat.TurnOrder));
+            }
             if (!wasConnected)
             {
                 events.Add(new PlayerConnectionChanged(seat.Id, true));
@@ -60,6 +64,11 @@ public sealed class GameCoordinator(
             if (replaced is not null)
             {
                 events.Add(TakenOver with { Audience = Audience.Connection(replaced) });
+            }
+
+            if (session.Phase != GamePhase.Lobby)
+            {
+                events.Add(ReconnectSnapshot(session));
             }
 
             return new JoinRoomResult(
@@ -437,6 +446,26 @@ public sealed class GameCoordinator(
     private static SeatSnapshot Snapshot(GamePlayer player) =>
         new(player.Id, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady);
 
+    // Copy live truth while the room is locked. Only owned card faces may appear in this event.
+    private static GameState ReconnectSnapshot(GameSession session)
+    {
+        var players = session.Players.OrderBy(player => player.TurnOrder).ToList();
+        var currentRound = session.Phase == GamePhase.AwaitingPlacement
+            && session.CurrentTrack is not null
+            && session.ActivePlayerId is { } activePlayerId && session.PhaseDeadline is { } deadline
+                ? new CurrentRoundSnapshot(activePlayerId, session.RoundNumber, deadline)
+                : null;
+        return new GameState(
+            [.. players.Select(Snapshot)],
+            [.. players.Select(player => player.Id)],
+            session.HostSeatId,
+            players.ToDictionary(player => player.Id, player => player.Tokens),
+            [.. players.Select(player => new PlayerTimeline(player.Id,
+                [.. player.Timeline.Cards.Select(card => new CardFace(card.Title, card.Artist, card.ReleaseYear))]))],
+            currentRound,
+            currentRound is not null ? session.CurrentAudioToken : null);
+    }
+
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the
     // caller's connection is still the seat's live one, then publishes what it produced.
     private async Task<IReadOnlyList<GameEvent>> AsSeatAsync(
@@ -529,6 +558,7 @@ public sealed class GameCoordinator(
     {
         var token = await audio.IssueAsync(session.CurrentTrack!.DeezerId, session.RoundId!.Value,
             session.Id, cancellationToken);
+        session.CurrentAudioToken = token;
         return token is { } value ? [.. events, new AudioReady(value)] : events;
     }
 

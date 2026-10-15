@@ -96,10 +96,14 @@ public sealed class GameSession
         set
         {
             _currentTrack = value;
+            CurrentAudioToken = null;
             HasGuessedCurrentTrack = false;
             TokenAwardedForCurrentTrack = false;
         }
     }
+
+    // The shared opaque credential for CurrentTrack; replacing or resolving that track clears it.
+    public Guid? CurrentAudioToken { get; set; }
 
     // Reset only when a turn begins; changing CurrentTrack must not permit another skip.
     public bool HasSkippedThisTurn { get; set; }

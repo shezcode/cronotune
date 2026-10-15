@@ -69,6 +69,25 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             Cards = changed.Cards.Select(card => new { card.Title, card.Artist, card.ReleaseYear }),
         },
         TokensChanged changed => new { changed.PlayerId, changed.Tokens },
+        GameState state => new
+        {
+            Players = state.Players.Select(player => new
+            {
+                player.PlayerId, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady,
+            }),
+            state.TurnOrder,
+            state.HostPlayerId,
+            state.Tokens,
+            Timelines = state.Timelines.Select(timeline => new
+            {
+                timeline.PlayerId,
+                Cards = timeline.Cards.Select(card => new { card.Title, card.Artist, card.ReleaseYear }),
+            }),
+            CurrentRound = state.CurrentRound is { } round
+                ? new { round.ActivePlayerId, round.RoundNumber, round.DeadlineUtc }
+                : null,
+            state.AudioToken,
+        },
         GameError error => new { error.Code, error.Message },
         _ => throw new InvalidOperationException($"No wire shape for {gameEvent.GetType().Name}."),
     };
