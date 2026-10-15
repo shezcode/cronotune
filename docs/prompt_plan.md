@@ -13,9 +13,9 @@
 
 ## Progress
 
-**35 of 60 steps done (58%).** Last updated 2026-10-15.
+**36 of 60 steps done (60%).** Last updated 2026-10-15.
 
-**Next up: Step 8.1 — Deezer preview URL resolution and caching.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 8.2 — Audio token issuance and AudioReady.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -41,7 +41,7 @@ self-contained work.
 | 5 | Decks & Rooms REST | 3/3 | DONE |
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
 | 7 | Round loop completion | 4/4 | DONE |
-| 8 | Audio proxy & anti-cheat | 0/3 | not started |
+| 8 | Audio proxy & anti-cheat | 1/3 | in progress |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
 | 10 | Frontend foundations | 0/5 | not started |
 | 11 | Frontend game board | 0/5 | not started |
@@ -111,8 +111,8 @@ self-contained work.
 
 **Chunk 8 — Audio proxy & anti-cheat**
 
-- [ ] **8.1 Deezer preview URL resolution and caching ← next** `[sonnet]`
-- [ ] 8.2 Audio token issuance and AudioReady `[opus]`
+- [x] 8.1 Deezer preview URL resolution and caching · `dfcb374`
+- [ ] **8.2 Audio token issuance and AudioReady ← next** `[opus]`
 - [ ] 8.3 Streaming proxy endpoint `[sonnet]`
 
 **Chunk 9 — Reconnect & disconnect handling**
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 276 passing, 185 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 279 passing, 185 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 94 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 7.4 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 8.1 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -1401,9 +1401,9 @@ retry, plus a complete 17-turn game through two HubConnections (10 vs 9 cards). 
 passing (154 Domain, 22 Tools, 276 Api), zero warnings/errors. Standards/spec reviews: no material findings.
 ```
 
-### Chunk 8 — Audio proxy & anti-cheat · not started (0/3)
+### Chunk 8 — Audio proxy & anti-cheat · in progress (1/3)
 
-**Step 8.1 · NEXT UP** `[sonnet]` · start here
+**Step 8.1 · DONE** `[sonnet]` · commit `dfcb374`
 
 ```text
 Step 8.1 — Deezer preview URL resolution and caching.
@@ -1419,7 +1419,15 @@ Implement Hitster.Infrastructure/ExternalServices/DeezerPreviewResolver.cs using
 green tests. Not wired into the round loop yet — that's 8.2.
 ```
 
-**Step 8.2 · to do** `[opus]`
+**As built:** `DeezerPreviewResolver.ResolveAsync` resolves the public Deezer track endpoint through a typed
+`HttpClient` and shares preview URLs through `IMemoryCache` with absolute ten-minute expiry. Only nonblank
+preview URLs are cached; nothing is persisted. Tests use a mocked HTTP handler and a fake cache clock to
+verify resolution, reuse, and expiry even after a recent hit. Round-loop wiring remains in 8.2.
+
+Validation: backend build has zero warnings/errors; all 455 backend tests pass (154 Domain, 22 Tools,
+279 Api). Standards review: no findings. Spec review: no findings.
+
+**Step 8.2 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 8.2 — Audio token issuance and AudioReady.
