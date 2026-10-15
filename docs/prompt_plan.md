@@ -13,9 +13,9 @@
 
 ## Progress
 
-**33 of 60 steps done (55%).** Last updated 2026-10-15.
+**34 of 60 steps done (57%).** Last updated 2026-10-15.
 
-**Next up: Step 7.3 — UseSkipToken.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 7.4 — Win condition and audit persistence.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -40,7 +40,7 @@ self-contained work.
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
-| 7 | Round loop completion | 2/4 | in progress |
+| 7 | Round loop completion | 3/4 | in progress |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
 | 10 | Frontend foundations | 0/5 | not started |
@@ -106,8 +106,8 @@ self-contained work.
 
 - [x] 7.1 SubmitGuess and token award · `1e40d7d`
 - [x] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant · `22b9cdf`
-- [ ] **7.3 UseSkipToken ← next** `[sonnet]`
-- [ ] 7.4 Win condition and audit persistence `[opus]`
+- [x] 7.3 UseSkipToken · `7f3df2a`
+- [ ] **7.4 Win condition and audit persistence ← next** `[opus]`
 
 **Chunk 8 — Audio proxy & anti-cheat**
 
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 259 passing, 168 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 271 passing, 180 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 7.2 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 7.3 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -1231,7 +1231,7 @@ This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) s
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
 ```
 
-### Chunk 7 — Round loop completion · in progress (2/4)
+### Chunk 7 — Round loop completion · in progress (3/4)
 
 **Step 7.1 · DONE** `[sonnet]` · commit `1e40d7d`
 
@@ -1319,7 +1319,7 @@ unregistered-event leak was detected by both secrecy cases, then removed. The ol
 expects real resolution events. Release backend suite: 435 passing (154 domain, 22 seeder, 259 API); no warnings.
 ```
 
-**Step 7.3 · NEXT UP** `[sonnet]` · start here
+**Step 7.3 · DONE** `[sonnet]` · commit `7f3df2a`
 
 ```text
 Step 7.3 — UseSkipToken.
@@ -1343,9 +1343,19 @@ Implement using GamePlayer.TrySpendTokenToSkip (chunk 1 step 1.9) and the sessio
 ReturnToBottom(track), then Draw()). Per the grill decision, a skip keeps the turn's roundId, roundNumber and
 PhaseDeadline (the 45 s is NOT extended); only the Track and the audio token change, so assert the deadline is
 unchanged after a skip. Confirm green tests.
+As built: UseSkipToken runs under the room lock, checks the attached active seat and open placement/deadline,
+then uses TrySpendTokenToSkip with session.HasSkippedThisTurn. BeginTurn alone resets the turn-scoped flag.
+ReturnToBottom precedes Draw; assigning CurrentTrack resets only the per-track guess/award flags. The turn's
+roundId, roundNumber, deadline and placement state stay unchanged. TokensChanged precedes an empty room-wide
+TrackDrawn event (temporary until step 8.2 replaces it with AudioReady; never exposes track identity). Refusals
+use caller-only SkipNotAllowed or NotYourTurn errors. Guess, skip and placement share IsPlacementOpen.
+Tests: 12 real-hub cases cover the bottom-of-pile return, original-deadline resolution, fresh-track guessing and
+award-flag reset, next-turn skip reset, insufficient tokens, non-active callers, placement/phase/deadline guards,
+and duplicate requests. Full backend suite: 447 passing, 0 warnings/errors; all 68 hub tests pass after review's
+shared-eligibility cleanup. Standards review's optional duplication finding addressed; spec review: no findings.
 ```
 
-**Step 7.4 · to do** `[opus]`
+**Step 7.4 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 7.4 — Win condition and audit persistence.
