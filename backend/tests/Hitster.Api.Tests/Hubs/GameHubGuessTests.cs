@@ -22,6 +22,11 @@ public sealed partial class GameHubTests
         await _factory.Services.GetRequiredService<DeadlineScannerService>().ScanOnceAsync();
         await host.Hub.WaitForAsync("TurnStarted");
         await guest.Hub.WaitForAsync("TurnStarted");
+        if (_previewHttp.Preview is not null && _previewHttp.Status == System.Net.HttpStatusCode.OK)
+        {
+            await host.Hub.WaitForAsync("AudioReady");
+            await guest.Hub.WaitForAsync("AudioReady");
+        }
         return (code, host, guest);
     }
 

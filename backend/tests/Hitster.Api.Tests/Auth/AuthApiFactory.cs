@@ -18,8 +18,17 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
 
     public TimeProvider? Time { get; init; }
 
+    public Func<HttpMessageHandler>? PreviewHandler { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        if (PreviewHandler is not null)
+        {
+            builder.ConfigureTestServices(services => services
+                .AddHttpClient<Hitster.Infrastructure.ExternalServices.DeezerPreviewResolver>()
+                .ConfigurePrimaryHttpMessageHandler(PreviewHandler));
+        }
+
         if (Time is not null)
         {
             builder.ConfigureTestServices(services =>

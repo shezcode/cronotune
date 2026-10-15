@@ -19,6 +19,7 @@ namespace Hitster.Api.Tests.Hubs;
 public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
 {
     private readonly ManualTimeProvider _time = new(DateTimeOffset.UtcNow);
+    private readonly PreviewHttpHandler _previewHttp = new();
     private readonly TestDatabase _database;
     private readonly AuthApiFactory _factory;
     private readonly List<IDisposable> _disposables = [];
@@ -27,7 +28,7 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     public GameHubTests(TestDatabase database)
     {
         _database = database;
-        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString, Time = _time };
+        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString, Time = _time, PreviewHandler = () => _previewHttp };
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

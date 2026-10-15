@@ -1,6 +1,8 @@
 using Hitster.Api.Tests.TestInfrastructure;
 using Hitster.Application.Abstractions;
 using Hitster.Application.Game;
+using Hitster.Infrastructure.ExternalServices;
+using Microsoft.Extensions.Caching.Memory;
 using Hitster.Domain.Entities;
 using Hitster.Domain.ValueObjects;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -21,7 +23,9 @@ public sealed class GameCoordinatorTests
     {
         _registry = new GameSessionRegistry(_time);
         _coordinator = new GameCoordinator(
-            _registry, _decks, _storedSessions, new StubResults(), _publisher, _time, NullLogger<GameCoordinator>.Instance);
+            _registry, _decks, _storedSessions, new StubResults(), _publisher, new AudioTokenService(
+                new DeezerPreviewResolver(new HttpClient(new PreviewHttpHandler { Preview = null }), new MemoryCache(new MemoryCacheOptions())),
+                new MemoryCache(new MemoryCacheOptions()), _time, NullLogger<AudioTokenService>.Instance), _time, NullLogger<GameCoordinator>.Instance);
         _decks.Playable.AddRange(Enumerable.Range(1970, 30).Select(TrackFrom));
     }
 

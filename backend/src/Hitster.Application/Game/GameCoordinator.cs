@@ -16,6 +16,7 @@ public sealed class GameCoordinator(
     IGameSessionRepository storedSessions,
     IGameResultRepository results,
     IGameEventPublisher publisher,
+    IAudioTokenIssuer audio,
     TimeProvider time,
     ILogger<GameCoordinator> logger)
 {
@@ -235,30 +236,27 @@ public sealed class GameCoordinator(
 
     public Task<IReadOnlyList<GameEvent>> UseSkipTokenAsync(
         SeatConnection caller, CancellationToken cancellationToken = default) =>
-        AsSeatAsync(caller, (session, seat) =>
+        AsSeatAsync(caller, async (session, seat) =>
         {
             if (!IsPlacementOpen(session))
             {
-                return Task.FromResult<IReadOnlyList<GameEvent>>(
-                    [new GameError(GameErrorCodes.SkipNotAllowed, "Skip before placement and the turn deadline.")]);
+                return [new GameError(GameErrorCodes.SkipNotAllowed, "Skip before placement and the turn deadline.")];
             }
 
             if (session.ActivePlayerId != seat.Id)
             {
-                return Task.FromResult<IReadOnlyList<GameEvent>>(
-                    [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can skip a track.")]);
+                return [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can skip a track.")];
             }
 
             if (!seat.TrySpendTokenToSkip(session.HasSkippedThisTurn))
             {
-                return Task.FromResult<IReadOnlyList<GameEvent>>(
-                    [new GameError(GameErrorCodes.SkipNotAllowed, "Skipping needs a token and is allowed once per turn.")]);
+                return [new GameError(GameErrorCodes.SkipNotAllowed, "Skipping needs a token and is allowed once per turn.")];
             }
 
             session.HasSkippedThisTurn = true;
             session.DrawPile!.ReturnToBottom(session.CurrentTrack!);
             session.CurrentTrack = session.DrawPile.Draw();
-            return Task.FromResult<IReadOnlyList<GameEvent>>([new TokensChanged(seat.Id, seat.Tokens), new TrackDrawn()]);
+            return await WithAudioAsync(session, [new TokensChanged(seat.Id, seat.Tokens)], cancellationToken);
         }, cancellationToken);
 
     public Task<IReadOnlyList<GameEvent>> SubmitPlacementAsync(
@@ -437,6 +435,10 @@ public sealed class GameCoordinator(
     private async Task<IReadOnlyList<GameEvent>> CompleteAndPublishAsync(
         GameSession session, string? callerConnectionId, IReadOnlyList<GameEvent> events, CancellationToken cancellationToken)
     {
+        if (events.Any(gameEvent => gameEvent is TurnStarted))
+        {
+            events = await WithAudioAsync(session, events, cancellationToken);
+        }
         var ended = events.OfType<GameEnded>().SingleOrDefault();
         if (ended is not null)
         {
@@ -458,6 +460,15 @@ public sealed class GameCoordinator(
             session.PendingCompletion = null;
         }
         return published;
+    }
+
+    // Called under the room lock: a skip or placement cannot replace the track while its preview is resolving.
+    private async Task<IReadOnlyList<GameEvent>> WithAudioAsync(
+        GameSession session, IReadOnlyList<GameEvent> events, CancellationToken cancellationToken)
+    {
+        var token = await audio.IssueAsync(session.CurrentTrack!.DeezerId, session.RoundId!.Value,
+            session.Id, cancellationToken);
+        return token is { } value ? [.. events, new AudioReady(value)] : events;
     }
 
     private Task<IReadOnlyList<GameEvent>> PublishAsync(SeatConnection caller, IReadOnlyList<GameEvent> events) =>

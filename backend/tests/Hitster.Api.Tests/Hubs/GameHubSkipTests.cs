@@ -18,7 +18,7 @@ public sealed partial class GameHubTests
         await SetSessionAsync(code, session => session.DrawPile = new DrawPile(
             [new Track
             {
-                SpotifyId = "replacement", Title = "Replacement", Artist = "New Artist",
+                DeezerId = 987654321, SpotifyId = "replacement", Title = "Replacement", Artist = "New Artist",
                 ReleaseYear = 2000, YearSource = YearSource.Deezer,
             }], new Random(0)));
         var turn = await host.Hub.WaitForAsync("TurnStarted");
@@ -30,9 +30,9 @@ public sealed partial class GameHubTests
             var changed = await hub.WaitForAsync("TokensChanged", nth: 2);
             Assert.Equal(host.PlayerId, changed.GetProperty("playerId").GetGuid());
             Assert.Equal(0, changed.GetProperty("tokens").GetInt32());
-            var drawn = await hub.WaitForAsync("TrackDrawn");
-            Assert.Empty(drawn.EnumerateObject()); // No track identity before the reveal.
-            Assert.Equal(new[] { "TokensChanged", "TrackDrawn" }, hub.Received
+            var drawn = await hub.WaitForAsync("AudioReady", nth: 2);
+            Assert.Equal(["audioToken"], drawn.EnumerateObject().Select(property => property.Name)); // No track identity before the reveal.
+            Assert.Equal(new[] { "TokensChanged", "AudioReady" }, hub.Received
                 .SkipWhile(e => e.Name != "TokensChanged" || e.Payload.GetProperty("tokens").GetInt32() != 0)
                 .Select(e => e.Name));
             Assert.Single(hub.Received, e => e.Name == "TurnStarted");
@@ -75,12 +75,12 @@ public sealed partial class GameHubTests
             session.FindSeat(host.PlayerId)!.AwardToken();
         });
         await host.Hub.InvokeAsync("UseSkipToken");
-        await host.Hub.WaitForAsync("TrackDrawn");
+        await host.Hub.WaitForAsync("AudioReady", nth: 2);
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
         Assert.Equal(2, (await host.Hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForErrorAsync("SkipNotAllowed");
-        Assert.Single(host.Hub.Received, e => e.Name == "TrackDrawn");
+        Assert.Equal(2, host.Hub.Received.Count(e => e.Name == "AudioReady"));
         Assert.Equal(2, host.Hub.Received.Count(e => e.Name == "TokensChanged"));
         Assert.False(guest.Hub.HasReceived("GameError"));
 
@@ -97,7 +97,7 @@ public sealed partial class GameHubTests
         await host.Hub.InvokeAsync("UseSkipToken");
         foreach (var hub in new[] { host.Hub, guest.Hub })
         {
-            await hub.WaitForAsync("TrackDrawn", nth: 2);
+            await hub.WaitForAsync("AudioReady", nth: 5);
             Assert.Equal(1, (await hub.WaitForAsync("TokensChanged", nth: 3)).GetProperty("tokens").GetInt32());
         }
     }
@@ -109,11 +109,11 @@ public sealed partial class GameHubTests
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForErrorAsync("SkipNotAllowed");
         Assert.False(host.Hub.HasReceived("TokensChanged"));
-        Assert.False(host.Hub.HasReceived("TrackDrawn"));
+        Assert.Single(host.Hub.Received, e => e.Name == "AudioReady");
         Assert.False(guest.Hub.HasReceived("GameError"));
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
         await host.Hub.InvokeAsync("UseSkipToken");
-        await host.Hub.WaitForAsync("TrackDrawn");
+        await host.Hub.WaitForAsync("AudioReady", nth: 2);
         Assert.Equal(0, (await host.Hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
     }
 
@@ -126,10 +126,10 @@ public sealed partial class GameHubTests
         await guest.Hub.WaitForErrorAsync("NotYourTurn");
         Assert.False(host.Hub.HasReceived("GameError"));
         Assert.False(guest.Hub.HasReceived("TokensChanged"));
-        Assert.False(guest.Hub.HasReceived("TrackDrawn"));
+        Assert.Single(guest.Hub.Received, e => e.Name == "AudioReady");
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
         await host.Hub.InvokeAsync("UseSkipToken");
-        await host.Hub.WaitForAsync("TrackDrawn");
+        await host.Hub.WaitForAsync("AudioReady", nth: 2);
     }
 
     [Theory]
@@ -154,7 +154,7 @@ public sealed partial class GameHubTests
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForErrorAsync("SkipNotAllowed");
         Assert.False(host.Hub.HasReceived("TokensChanged"));
-        Assert.False(host.Hub.HasReceived("TrackDrawn"));
+        Assert.Single(host.Hub.Received, e => e.Name == "AudioReady");
         Assert.False(guest.Hub.HasReceived("GameError"));
         // Rejection did not spend the token or consume this turn's skip.
         await SetSessionAsync(code, session =>
@@ -164,7 +164,7 @@ public sealed partial class GameHubTests
             session.PhaseDeadline = _time.GetUtcNow() + TimeSpan.FromSeconds(1);
         });
         await host.Hub.InvokeAsync("UseSkipToken");
-        await host.Hub.WaitForAsync("TrackDrawn");
+        await host.Hub.WaitForAsync("AudioReady", nth: 2);
         Assert.Equal(0, (await host.Hub.WaitForAsync("TokensChanged")).GetProperty("tokens").GetInt32());
     }
 
@@ -179,7 +179,7 @@ public sealed partial class GameHubTests
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForErrorAsync("SkipNotAllowed");
         Assert.Single(host.Hub.Received, e => e.Name == "TokensChanged");
-        Assert.False(host.Hub.HasReceived("TrackDrawn"));
+        Assert.Single(host.Hub.Received, e => e.Name == "AudioReady");
         Assert.False(guest.Hub.HasReceived("GameError"));
     }
 
@@ -196,8 +196,8 @@ public sealed partial class GameHubTests
         await host.Hub.WaitForErrorAsync("SkipNotAllowed");
         foreach (var hub in new[] { host.Hub, guest.Hub })
         {
-            await hub.WaitForAsync("TrackDrawn");
-            Assert.Single(hub.Received, e => e.Name == "TrackDrawn");
+            await hub.WaitForAsync("AudioReady", nth: 2);
+            Assert.Equal(2, hub.Received.Count(e => e.Name == "AudioReady"));
             Assert.Equal(1, (await hub.WaitForAsync("TokensChanged")).GetProperty("tokens").GetInt32());
             Assert.Single(hub.Received, e => e.Name == "TokensChanged");
         }

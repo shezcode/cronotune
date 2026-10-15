@@ -1,4 +1,5 @@
 using Hitster.Application.Abstractions;
+using Hitster.Application.Game;
 using Hitster.Infrastructure.ExternalServices;
 using Hitster.Infrastructure.Identity;
 using Hitster.Infrastructure.Persistence;
@@ -26,7 +27,10 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddMemoryCache();
-        services.AddHttpClient<DeezerPreviewResolver>();
+        // Preview resolution runs under a room lock; a provider outage must not hold it for the default 100 s.
+        services.AddHttpClient<DeezerPreviewResolver>(http => http.Timeout = TimeSpan.FromSeconds(5));
+        services.AddScoped<AudioTokenService>();
+        services.AddScoped<IAudioTokenIssuer>(sp => sp.GetRequiredService<AudioTokenService>());
 
         // Stores only: sign-in, tokens and password policy are the API's concern (spec.md §3.2, step 4.2).
         // UserManager needs logging; AddLogging is idempotent, so hosts that already registered it are unaffected.

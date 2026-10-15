@@ -244,12 +244,14 @@ public sealed partial class GameHubTests
             [
                 host.PlayerId.ToString(), guest.PlayerId.ToString(),
                 turn.GetProperty("roundId").GetString()!, turn.GetProperty("deadlineUtc").GetString()!,
+                (await hub.WaitForAsync("AudioReady")).GetProperty("audioToken").GetString()!,
             ];
             var beforeReveal = hub.Received.SkipWhile(e => e.Name != "TurnStarted")
                 .TakeWhile(e => e.Name != "RoundResolved").ToList();
             Assert.Equal("TurnStarted", beforeReveal[0].Name);
             Assert.Equal("PlacementLocked", beforeReveal[^1].Name);
             Assert.Contains(beforeReveal, e => e.Name == "TokensChanged");
+            Assert.Contains(beforeReveal, e => e.Name == "AudioReady");
             foreach (var (name, payload) in beforeReveal)
             {
                 AssertNoTrackIdentity(name, publicValues);

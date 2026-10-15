@@ -64,8 +64,8 @@ public sealed record GameStarted(
 public sealed record TurnStarted(Guid RoundId, Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc)
     : GameEvent(Audience.Room);
 
-// Temporary new-track signal for skips until step 8.2 supplies AudioReady; carries no track identity.
-public sealed record TrackDrawn() : GameEvent(Audience.Room);
+// Only the opaque credential crosses the wire; preview URL and track identity stay on the server.
+public sealed record AudioReady(Guid AudioToken) : GameEvent(Audience.Room);
 
 public sealed record PlacementLocked(Guid PlayerId, int? LowerBoundYear, int? UpperBoundYear) : GameEvent(Audience.Room);
 
