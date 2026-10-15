@@ -36,13 +36,13 @@ public sealed class GameCoordinatorTests
         YearSource = YearSource.Deezer,
     };
 
-    private GameSession AddRoom()
+    private GameSession AddRoom(int targetCards = 10)
     {
         var session = new GameSession
         {
             RoomCode = RoomCode.Generate(),
             DeckId = Guid.NewGuid(),
-            TargetCards = 10,
+            TargetCards = targetCards,
             CreatorIdentityId = Guid.NewGuid(),
         };
         Assert.True(_registry.TryAdd(session));
@@ -63,9 +63,10 @@ public sealed class GameCoordinatorTests
     }
 
     // A host and a guest, both attached; the guest is ready unless told otherwise.
-    private async Task<(GameSession Session, SeatConnection Host, SeatConnection Guest)> ReadyLobbyAsync(bool guestReady = true)
+    private async Task<(GameSession Session, SeatConnection Host, SeatConnection Guest)> ReadyLobbyAsync(
+        bool guestReady = true, int targetCards = 10)
     {
-        var session = AddRoom();
+        var session = AddRoom(targetCards);
         var host = await AttachAsync(session, Seat(session, session.CreatorIdentityId, "Host"));
         var guest = await AttachAsync(session, Seat(session, Guid.NewGuid(), "Guest"));
         if (guestReady)
@@ -475,6 +476,88 @@ public sealed class GameCoordinatorTests
 
         AssertError(await _coordinator.StartGameAsync(host), GameErrorCodes.StartFailed);
         Assert.Equal(GamePhase.Lobby, session.Phase);
+    }
+
+    // ---------------------------------------------------------------- turns
+
+    private async Task<GameSession> StartedGameAsync(int targetCards = 10)
+    {
+        var (session, host, _) = await ReadyLobbyAsync(targetCards: targetCards);
+        await _coordinator.StartGameAsync(host);
+        _publisher.Published.Clear();
+        return session;
+    }
+
+    [Fact]
+    public async Task BeginTurn_StartsTheTurnAndPublishesTurnStartedToTheRoom()
+    {
+        var session = await StartedGameAsync();
+        _time.Advance(RoundStateMachine.BetweenTurnsPause);
+
+        var events = await _coordinator.BeginTurnAsync(session.RoomCode);
+
+        var started = Assert.IsType<TurnStarted>(Assert.Single(events));
+        Assert.Equal(GamePhase.AwaitingPlacement, session.Phase);
+        Assert.Equal(session.ActivePlayerId, started.ActivePlayerId);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromSeconds(45), started.DeadlineUtc);
+        // No client caused it, so there is no caller to address.
+        var (roomCode, caller, published) = Assert.Single(_publisher.Published);
+        Assert.Equal(session.RoomCode, roomCode);
+        Assert.Null(caller);
+        Assert.Same(events, published);
+    }
+
+    [Fact]
+    public async Task EndTurn_WithoutAWinner_PublishesNothingAndPausesBeforeTheNextTurn()
+    {
+        var session = await StartedGameAsync();
+        await _coordinator.BeginTurnAsync(session.RoomCode);
+        _publisher.Published.Clear();
+
+        var events = await _coordinator.EndTurnAsync(session.RoomCode, cardAwarded: false);
+
+        Assert.Empty(events);
+        Assert.Empty(_publisher.Published);
+        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
+        Assert.Equal(_time.GetUtcNow() + RoundStateMachine.BetweenTurnsPause, session.PhaseDeadline);
+    }
+
+    [Fact]
+    public async Task EndTurn_WithAWinner_PublishesGameEnded()
+    {
+        var session = await StartedGameAsync(targetCards: 2);
+        var started = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.BeginTurnAsync(session.RoomCode)));
+
+        var events = await _coordinator.EndTurnAsync(session.RoomCode, cardAwarded: true);
+
+        var ended = Assert.IsType<GameEnded>(Assert.Single(events));
+        Assert.Equal(started.ActivePlayerId, ended.WinnerId);
+        Assert.Equal(GamePhase.Ended, session.Phase);
+        Assert.Same(events, _publisher.Published[^1].Events);
+    }
+
+    [Fact]
+    public async Task BeginTurn_InTheLobby_IsRejected()
+    {
+        var session = AddRoom();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _coordinator.BeginTurnAsync(session.RoomCode));
+        Assert.Equal(GamePhase.Lobby, session.Phase);
+        Assert.Empty(_publisher.Published);
+
+        // The throw released the room's lock.
+        var seat = Seat(session, Guid.NewGuid());
+        Assert.NotNull((await _coordinator.JoinRoomAsync(session.RoomCode, seat.IdentityId, "conn-1")).Attached);
+    }
+
+    [Fact]
+    public async Task Turns_ForAnUnknownRoom_DoNothing()
+    {
+        var roomCode = RoomCode.Generate();
+
+        Assert.Empty(await _coordinator.BeginTurnAsync(roomCode));
+        Assert.Empty(await _coordinator.EndTurnAsync(roomCode, cardAwarded: false));
+        Assert.Empty(_publisher.Published);
     }
 
     // ---------------------------------------------------------------- fakes

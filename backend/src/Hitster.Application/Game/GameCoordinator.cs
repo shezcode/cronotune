@@ -22,9 +22,6 @@ public sealed class GameCoordinator(
     // spec.md §7.3: a deck needs a starting card per player plus this many tracks to play.
     public const int MinimumTracksBeyondStartingCards = 10;
 
-    // spec.md §7.3: the pause before every turn, the first one included.
-    public static readonly TimeSpan BetweenTurnsPause = TimeSpan.FromSeconds(5);
-
     private static readonly IReadOnlyList<GameEvent> NoEvents = [];
 
     private static readonly GameError NoSuchRoom = new(GameErrorCodes.NoSuchSeat, "There is no such room.");
@@ -32,6 +29,8 @@ public sealed class GameCoordinator(
     private static readonly GameError TakenOver = new(GameErrorCodes.SeatTakenOver, "This seat was opened somewhere else.");
 
     private static readonly GameError AlreadyStarted = new(GameErrorCodes.GameAlreadyStarted, "The game has already started.");
+
+    private readonly RoundStateMachine _rounds = new(time);
 
     // Attaches the caller's connection to the seat REST join gave their identity. A seat already attached elsewhere
     // is taken over: the old connection is told SeatTakenOver and can no longer act for it.
@@ -191,7 +190,7 @@ public sealed class GameCoordinator(
 
             session.DrawPile = drawPile;
             session.Phase = GamePhase.BetweenTurns;
-            session.PhaseDeadline = now + BetweenTurnsPause;
+            session.PhaseDeadline = now + RoundStateMachine.BetweenTurnsPause;
 
             return [new GameStarted(
                 [.. players.Select(Snapshot)],
@@ -200,6 +199,17 @@ public sealed class GameCoordinator(
                 [.. startingCards.Select(dealt => new StartingCard(
                     dealt.Player.Id, new CardFace(dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear)))])];
         }, cancellationToken);
+
+    // The next turn starts once the pause between turns is over. Driven by the deadline scanner (step 6.4), not by a
+    // client. Throws if the room is not between turns.
+    public Task<IReadOnlyList<GameEvent>> BeginTurnAsync(RoomCode roomCode, CancellationToken cancellationToken = default) =>
+        WithoutCallerAsync(roomCode, session => [_rounds.BeginTurn(session)], cancellationToken);
+
+    // The current turn is over once its round has resolved; cardAwarded keeps the track on the active player's
+    // timeline. Publishes GameEnded if that won the game. Throws if no turn is in progress.
+    public Task<IReadOnlyList<GameEvent>> EndTurnAsync(
+        RoomCode roomCode, bool cardAwarded, CancellationToken cancellationToken = default) =>
+        WithoutCallerAsync(roomCode, session => _rounds.EndTurn(session, cardAwarded), cancellationToken);
 
     private IReadOnlyList<GameEvent> StartFailed(Exception exception, GameSession session)
     {
@@ -230,6 +240,16 @@ public sealed class GameCoordinator(
         return result.Found ? result.Value! : await PublishAsync(caller, [NoSuchRoom]);
     }
 
+    // Runs a transition no client asked for, such as the scanner's, under the room's lock and publishes what it
+    // produced. A room that no longer exists has nothing to move on.
+    private async Task<IReadOnlyList<GameEvent>> WithoutCallerAsync(
+        RoomCode roomCode, Func<GameSession, IReadOnlyList<GameEvent>> work, CancellationToken cancellationToken)
+    {
+        var result = await sessions.WithSessionAsync(
+            roomCode, session => PublishAsync(roomCode, callerConnectionId: null, work(session)), cancellationToken);
+        return result.Found ? result.Value! : NoEvents;
+    }
+
     // A lobby seat goes for good, and the room goes with its last seat (spec.md §6 Rooms). The host's seat going leaves
     // the room without a host until the creator is seated again (CONTEXT.md "Host").
     private IReadOnlyList<GameEvent> RemoveFromLobby(GameSession session, GamePlayer seat)
@@ -248,7 +268,7 @@ public sealed class GameCoordinator(
         PublishAsync(caller.RoomCode, caller.ConnectionId, events);
 
     private async Task<IReadOnlyList<GameEvent>> PublishAsync(
-        RoomCode roomCode, string callerConnectionId, IReadOnlyList<GameEvent> events)
+        RoomCode roomCode, string? callerConnectionId, IReadOnlyList<GameEvent> events)
     {
         if (events.Count > 0)
         {

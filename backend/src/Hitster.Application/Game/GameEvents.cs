@@ -59,6 +59,15 @@ public sealed record GameStarted(
     Guid? HostPlayerId,
     IReadOnlyList<StartingCard> StartingCards) : GameEvent(Audience.Room);
 
+// spec.md §7.2. Nothing about the turn's track: RoundResolved is the first event that may carry it.
+public sealed record TurnStarted(Guid RoundId, Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc)
+    : GameEvent(Audience.Room);
+
+// A seat's place at the end of a game, most cards first.
+public sealed record PlayerStanding(Guid PlayerId, int Cards);
+
+public sealed record GameEnded(Guid? WinnerId, IReadOnlyList<PlayerStanding> FinalStandings) : GameEvent(Audience.Room);
+
 // Sent to the caller unless Audience says otherwise. Codes are GameErrorCodes.
 public sealed record GameError(string Code, string Message) : GameEvent(Audience.Caller);
 

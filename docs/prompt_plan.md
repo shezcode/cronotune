@@ -13,9 +13,9 @@
 
 ## Progress
 
-**29 of 60 steps done (48%).** Last updated 2026-10-15.
+**30 of 60 steps done (50%).** Last updated 2026-10-15.
 
-**Next up: Step 6.3 — Round state machine skeleton.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 6.4 — Deadline scanner background service.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -39,7 +39,7 @@ self-contained work.
 | 3 | Seeder CLI | 5/5 | DONE |
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
-| 6 | SignalR hub skeleton + live-truth registry | 2/4 | in progress |
+| 6 | SignalR hub skeleton + live-truth registry | 3/4 | in progress |
 | 7 | Round loop completion | 0/4 | not started |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
@@ -99,8 +99,8 @@ self-contained work.
 
 - [x] 6.1 GameSessionRegistry with real concurrency control · `992b1eb`
 - [x] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame · `b51274d`
-- [ ] **6.3 Round state machine skeleton ← next** `[opus]`
-- [ ] 6.4 Deadline scanner background service `[opus]`
+- [x] 6.3 Round state machine skeleton
+- [ ] **6.4 Deadline scanner background service ← next** `[opus]`
 
 **Chunk 7 — Round loop completion**
 
@@ -159,12 +159,12 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 167 passing, 125 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 42 in-memory registry and coordinator tests |
+| Database integration tests (`Hitster.Api.Tests`) | 188 passing, 125 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 63 in-memory registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
-| `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
+| `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
 Environment facts the remaining steps rely on:
 
@@ -205,7 +205,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 5.3 | Lobby seats live in memory only; `game_players` rows, host and `InProgress` are written together at `StartGame` (step 6.2). REST join is the only thing that creates a seat; hub `JoinRoom` attaches to it. Host is the room creator's identity, exposed as `hostPlayerId`. 8 seats max; a new identity gets 409 for a full or started room; join order is turn order; `DisplayName` and `IsReady` live on `GamePlayer`; `PlayerId()` renamed `IdentityId()` | ADR-0001 says the audit trail is written at game end, and seat rows written at join would need deleting on every lobby leave and could drift from live state; a hub-created seat would leave ghost seats; the frontend's derived host breaks when the creator is absent or a stranger joins first; `playerId` meant two different ids (identity vs seat) |
 | 6.1 | No `GetOrCreate`; `WithSessionAsync(roomCode, work)` takes the lock and re-checks `IsRemoved` after acquiring it; `TimeProvider` is injected | Sessions are created by REST with explicit ids; a caller waiting on the lock while the room is removed must not mutate a dead session |
 | 6.2 | A thin hub over a framework-free `GameCoordinator` that returns domain events, mapped to SignalR by `GameEventBroadcaster`; `DrawPile` in Domain, built at `StartGame`; one live connection per seat; the host is ready implicitly and `StartGame` needs ≥ 2 seats, all connected and ready; the audit write happens before any in-memory change | The scanner and chunk 9 need the same transitions without a hub; no step built a draw pile and starting cards plus round tracks must not repeat; a stale socket closing after its replacement attached must not mark the seat disconnected; a failed write must leave the room in `Lobby` |
-| 6.3 | The session stores four phases (`Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`) and one `PhaseDeadline`; `Resolving` isn't stored; the first turn starts after the same 5 s pause as every other; a skip keeps `roundId`, `roundNumber` and the deadline (CONTEXT.md gained Turn, Draw pile and a reworded Round) | `TurnStarted`/`RoundResolved` are events and resolution runs under the lock; one deadline gives the scanner one rule; the first `TurnStarted` needs clients to reach the board and unlock audio; a skip can't be used to stall |
+| 6.3 | The session stores four phases (`Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`) and one `PhaseDeadline`; `Resolving` isn't stored; the first turn starts after the same 5 s pause as every other; a skip keeps `roundId`, `roundNumber` and the deadline (CONTEXT.md gained Turn, Draw pile and a reworded Round) | `TurnStarted`/`RoundResolved` are events and resolution runs under the lock; one deadline gives the scanner one rule; the first `TurnStarted` needs clients to reach the board and unlock audio; a skip can't be used to stall. As built: `EndTurn(bool cardAwarded)`, not `EndTurn(Track?)`, because the only card a turn can award is the session's own track; `GameEnded` standings are `{ playerId, cards }`, ranks left to 7.4; a wrong-phase transition throws |
 | 6.4 | The auto-submit stub ends the turn with no card (turns cycle until 7.2); the scanner re-checks under the lock; lobbies idle 30 min, and seats never attached after 60 s, are removed and the audit row marked `Abandoned`; the hub-level `TurnStarted` test moved here from 6.3 | A do-nothing stub would be re-flagged every 500 ms; a late placement mustn't be overridden; REST seats may never reach the hub; the first `TurnStarted` is produced by the scanner |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
@@ -1147,7 +1147,7 @@ up the patched runtime on rebuild. Tests: Domain `Entities/DrawPileTests.cs`; Ap
 `Hubs/GameHubTests.cs`, `Persistence/GameSessionRepositoryTests.cs`.)
 ```
 
-**Step 6.3 · NEXT UP** `[opus]` · start here
+**Step 6.3 · DONE** `[opus]` · commit `(pending)`
 
 ```text
 Step 6.3 — Round state machine skeleton.
@@ -1176,9 +1176,18 @@ Write unit tests FIRST (FakeTimeProvider from Microsoft.Extensions.Time.Testing)
 Expose these through GameCoordinator (6.2) as methods returning events. There is no hub-level TurnStarted test in
 this step: the first TurnStarted fires when the scanner (6.4) sees the 5 s BetweenTurns deadline pass, so that
 test lives in 6.4. Confirm green tests.
+(As built: RoundStateMachine takes the TimeProvider and owns TurnDuration (45 s) and BetweenTurnsPause (5 s), which
+moved from GameCoordinator. EndTurn takes `bool cardAwarded` instead of a card: the only card a turn can award is the
+session's CurrentTrack, which EndTurn adds to the active player's timeline; CurrentTrack is cleared either way.
+GameEnded is { winnerId, finalStandings[] { playerId, cards } }, most cards first, then turn order; ranks and the audit
+write are 7.4's. A transition from the wrong phase, or BeginTurn after the first turn when the last active seat is
+gone, throws InvalidOperationException; the coordinator's BeginTurnAsync/EndTurnAsync let it propagate, so 6.4's
+scanner must check due-ness under the lock first (an unknown room returns no events). Both publish with a null caller.
+Tests use the repo's ManualTimeProvider, not FakeTimeProvider. Tests: Api `Game/RoundStateMachineTests.cs` and a
+"turns" section in `Game/GameCoordinatorTests.cs`.)
 ```
 
-**Step 6.4 · to do** `[opus]`
+**Step 6.4 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 6.4 — Deadline scanner background service.
@@ -1196,7 +1205,7 @@ scan and the lock is not overridden: test that a session that stopped being due 
 Implement Hitster.Api/BackgroundServices/DeadlineScannerService.cs as a BackgroundService (PeriodicTimer, 500 ms)
 that calls a public ScanOnceAsync() — tests call that directly after advancing the FakeTimeProvider. Iterate
 registry.Snapshot(); catch and log per session so one bad room never stops the loop. The auto-submit hook is a
-STUB: on expiry it ends the turn with no card awarded (EndTurn(null)), so turns cycle and the chunk 6 milestone is
+STUB: on expiry it ends the turn with no card awarded (EndTurnAsync(roomCode, cardAwarded: false)), so turns cycle and the chunk 6 milestone is
 visible; step 7.2 replaces its body with the real "after latest card" auto-placement and RoundResolved. A removed
 lobby also needs its audit row marked: add IGameSessionRepository.MarkAbandonedAsync(sessionId) and call it.
 Register the service in Program.cs. Then the hub-level integration test deferred from 6.3: with a FakeTimeProvider
@@ -1204,6 +1213,9 @@ registered in the WebApplicationFactory, two HubConnections join, ready up and S
 calling ScanOnceAsync, both receive TurnStarted { roundId, activePlayerId, roundNumber, deadlineUtc } with
 deadlineUtc exactly now + 45 s; advancing 45 s more and scanning leads to a TurnStarted for the other player.
 Confirm the unit tests are green and the hosted service starts without error under WebApplicationFactory.
+(Note from 6.3: BeginTurn throws when the DrawPile is empty. Wrong cards are discarded, and this stub discards every
+card, so a long game drains the pile and the scanner would hit the throw every 500 ms. Until 7.4's deck-exhaustion
+rule lands, make sure a room that throws is logged once per occurrence without stopping the loop, or end the game.)
 
 This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) should now be able to join
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
