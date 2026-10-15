@@ -50,7 +50,7 @@ public sealed partial class GameHubTests
         await returning.InvokeAsync("JoinRoom", new { roomCode = code });
 
         var state = await returning.WaitForAsync("GameState");
-        Assert.Equal(host.PlayerId, state.GetProperty("hostPlayerId").GetGuid());
+        Assert.Equal(guest.PlayerId, state.GetProperty("hostPlayerId").GetGuid());
         Assert.Equal(new[] { host.PlayerId, guest.PlayerId },
             state.GetProperty("turnOrder").EnumerateArray().Select(id => id.GetGuid()));
         var players = state.GetProperty("players").EnumerateArray().ToList();

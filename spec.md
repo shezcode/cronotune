@@ -290,6 +290,7 @@ GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, tar
   already holds a seat can always re-join. An unknown or malformed room code is 404.
 - `playerId` here and in every hub payload is the **seat id**, not the auth `playerId` (the identity id).
 - The host is the identity that created the room. `hostPlayerId` is the host's seat id, or null until they join.
+  It moves when the host disconnects (§7.6), and the creator does not take it back.
 - A seat created over REST is `isConnected = false` until its owner calls `JoinRoom`. Turn order is the join
   order. A player is `{ playerId, displayName, turnOrder, isConnected, isReady }`.
 - A lobby is removed when its last seat leaves, and one with no activity for 30 minutes is removed too.
@@ -437,7 +438,11 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
 - After the grace window expires the seat is gone; there is no spectator mode, so the removed player can
   only join a *different* room. Reconnection also does not survive a server restart — state is in-memory
   (§7.4, ADR-0001).
-- Host disconnect: host role transfers to the lowest `turn_order` connected player.
+- Host disconnect: host role transfers to the lowest `turn_order` connected player, announced by `HostChanged
+  { playerId }`. **[DECIDED]** The old host does not reclaim it on return. In the lobby the departing seat is
+  removed first and the new host is marked ready. With no connected player, a lobby is left without a host
+  (`HostChanged { playerId: null }`) and an in-game host keeps the role until another player connects (it then passes to them) or the host
+  returns. The audit row's `host_player_id` stays the host at game start.
 
 ---
 

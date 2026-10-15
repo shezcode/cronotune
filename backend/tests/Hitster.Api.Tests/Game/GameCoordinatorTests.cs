@@ -457,14 +457,116 @@ public sealed class GameCoordinatorTests
     }
 
     [Fact]
-    public async Task LeaveRoom_ByTheHost_LeavesTheRoomWithoutAHost()
+    public async Task LeaveRoom_ByTheHost_PassesHostToTheConnectedGuest()
     {
-        var (session, host, _) = await ReadyLobbyAsync();
+        var (session, host, guest) = await ReadyLobbyAsync();
+
+        var result = await _coordinator.LeaveRoomAsync(host);
+
+        Assert.Equal(guest.SeatId, session.HostSeatId);
+        Assert.True(session.FindSeat(guest.SeatId)!.IsReady);
+        Assert.Equal<GameEvent>([new PlayerLeft(host.SeatId), new HostChanged(guest.SeatId)], result.Events);
+    }
+
+    [Fact]
+    public async Task LeaveRoom_ByTheHost_WithNobodyElseConnected_LeavesTheRoomWithoutAHost()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.DisconnectAsync(guest);
+        var other = Seat(session, Guid.NewGuid());
 
         var result = await _coordinator.LeaveRoomAsync(host);
 
         Assert.Null(session.HostSeatId);
+        Assert.False(other.IsConnected);
         Assert.Equal<GameEvent>([new PlayerLeft(host.SeatId), new HostChanged(null)], result.Events);
+    }
+
+    [Fact]
+    public async Task Creator_ReseatedAfterTheHostPassed_DoesNotReclaimTheHost()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.DisconnectAsync(host);
+
+        var returned = Seat(session, session.CreatorIdentityId, "Host again");
+
+        Assert.Equal(guest.SeatId, session.HostSeatId);
+        Assert.False(returned.IsReady);
+    }
+
+    [Fact]
+    public async Task Disconnect_ByTheHostInTheLobby_PassesHostToTheLowestConnectedTurnOrder()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        var third = await AttachAsync(session, Seat(session, Guid.NewGuid(), "Third"));
+
+        var events = await _coordinator.DisconnectAsync(host);
+
+        Assert.Equal<GameEvent>([new PlayerLeft(host.SeatId), new HostChanged(guest.SeatId)], events);
+        Assert.Equal(guest.SeatId, session.HostSeatId);
+        AssertError(await _coordinator.StartGameAsync(third), GameErrorCodes.NotHost);
+    }
+
+    [Fact]
+    public async Task Disconnect_ByTheHostDuringAGame_PassesHostAfterMarkingThemDisconnected()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        var third = await AttachAsync(session, Seat(session, Guid.NewGuid(), "Third"));
+        await _coordinator.SetReadyAsync(third, true);
+        await _coordinator.StartGameAsync(host);
+        _publisher.Published.Clear();
+
+        var events = await _coordinator.DisconnectAsync(host);
+
+        Assert.Equal<GameEvent>(
+            [new PlayerConnectionChanged(host.SeatId, false), new HostChanged(guest.SeatId)], events);
+        Assert.Equal(guest.SeatId, session.HostSeatId);
+        Assert.NotNull(session.FindSeat(host.SeatId));
+    }
+
+    [Fact]
+    public async Task Disconnect_ByTheHostDuringAGame_WithNobodyElseConnected_KeepsTheHost()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        session.Phase = GamePhase.BetweenTurns;
+        await _coordinator.DisconnectAsync(guest);
+
+        var events = await _coordinator.DisconnectAsync(host);
+
+        Assert.Equal<GameEvent>([new PlayerConnectionChanged(host.SeatId, false)], events);
+        Assert.Equal(host.SeatId, session.HostSeatId);
+    }
+
+    [Fact]
+    public async Task AnEvictedHostConnectionClosing_DoesNotTransferTheHost()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        session.Phase = GamePhase.BetweenTurns;
+        var seat = session.FindSeat(host.SeatId)!;
+        await AttachAsync(session, seat, "conn-new");
+
+        var events = await _coordinator.DisconnectAsync(host);
+
+        Assert.Empty(events);
+        Assert.Equal(host.SeatId, session.HostSeatId);
+    }
+
+    [Fact]
+    public async Task Reconnect_OfASeat_WhileTheDisconnectedHostKeptTheRole_PassesHostToThemBeforeTheSnapshot()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        session.Phase = GamePhase.BetweenTurns;
+        await _coordinator.DisconnectAsync(guest);
+        await _coordinator.DisconnectAsync(host);
+        Assert.Equal(host.SeatId, session.HostSeatId);
+
+        var result = await _coordinator.JoinRoomAsync(session.RoomCode, session.FindSeat(guest.SeatId)!.IdentityId, "conn-guest-again");
+
+        Assert.Equal(guest.SeatId, session.HostSeatId);
+        Assert.Equal(
+            [typeof(PlayerConnectionChanged), typeof(HostChanged), typeof(GameState)],
+            result.Events.Select(e => e.GetType()));
+        Assert.Equal(guest.SeatId, Assert.IsType<HostChanged>(result.Events[1]).PlayerId);
     }
 
     [Fact]

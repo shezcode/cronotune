@@ -68,6 +68,13 @@ public sealed class GameCoordinator(
 
             if (session.Phase != GamePhase.Lobby)
             {
+                // A host who kept the role because nobody else was connected hands it over now someone is. Lobby
+                // seats start unattached, so there the host being offline proves nothing.
+                if (session.FindSeat(session.HostSeatId ?? Guid.Empty) is { IsConnected: false })
+                {
+                    events.AddRange(PassHost(session));
+                }
+
                 events.Add(ReconnectSnapshot(session));
             }
 
@@ -137,11 +144,18 @@ public sealed class GameCoordinator(
             }
 
             session.Detach(seat);
+            List<GameEvent> events = [new PlayerConnectionChanged(seat.Id, false)];
             if (session.Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement)
             {
                 session.StartReconnectGrace(seat, time.GetUtcNow());
+                // After Detach: NextHost only considers connected seats, so it can't name the one who just left.
+                // The seat is not the host again on return (spec.md §7.6 gives the role to whoever is connected).
+                if (seat.Id == session.HostSeatId)
+                {
+                    events.AddRange(PassHost(session));
+                }
             }
-            return await PublishAsync(caller, [new PlayerConnectionChanged(seat.Id, false)]);
+            return await PublishAsync(caller, events);
         }, cancellationToken);
         return result.Found ? result.Value! : NoEvents;
     }
@@ -402,7 +416,7 @@ public sealed class GameCoordinator(
             events.Add(new PlayerLeft(seat.Id));
             if (wasHost)
             {
-                events.Add(new HostChanged(null));
+                events.AddRange(PassHost(session));
             }
         }
         if (expired.Count == 0)
@@ -512,7 +526,26 @@ public sealed class GameCoordinator(
         var wasHost = seat.Id == session.HostSeatId;
         session.RemoveSeat(seat);
 
-        return wasHost ? [new PlayerLeft(seat.Id), new HostChanged(null)] : [new PlayerLeft(seat.Id)];
+        return wasHost ? [new PlayerLeft(seat.Id), .. PassHost(session)] : [new PlayerLeft(seat.Id)];
+    }
+
+    // spec.md §7.6: the host role passes to the lowest turn order among connected seats (TurnSequencer.NextHost). With
+    // nobody connected there is no one to pass it to: a seat that is gone leaves the room without a host, while a
+    // disconnected host keeps the role until they return or their grace window ends. Call under the room's lock.
+    private static IReadOnlyList<GameEvent> PassHost(GameSession session)
+    {
+        var next = TurnSequencer.NextHost(session.Players);
+        if (next is null)
+        {
+            return session.HostSeatId is null ? [new HostChanged(null)] : NoEvents;
+        }
+
+        var wasReady = next.IsReady;
+        session.AssignHost(next);
+        // The host is ready from the moment they hold the role (spec.md §7.1), so StartGame never waits on them.
+        return session.Phase == GamePhase.Lobby && !wasReady
+            ? [new HostChanged(next.Id), new PlayerReadyChanged(next.Id, true)]
+            : [new HostChanged(next.Id)];
     }
 
     private async Task<IReadOnlyList<GameEvent>> CompleteAndPublishAsync(

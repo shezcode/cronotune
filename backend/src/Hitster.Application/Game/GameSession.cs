@@ -119,7 +119,7 @@ public sealed class GameSession
     // The identity that created the room. It is the host once it has a seat (CONTEXT.md).
     public required Guid CreatorIdentityId { get; init; }
 
-    // The host's seat id, or null until the creator joins. Step 9.4 reassigns it when the host disconnects.
+    // The host's seat id, or null until the creator joins. It passes to a connected seat when the host leaves or disconnects (spec.md §7.6).
     public Guid? HostSeatId { get; private set; }
 
     // A copy, so a caller can enumerate while the seat list changes. Call under the room's lock.
@@ -152,16 +152,23 @@ public sealed class GameSession
             // Seated over REST; the seat connects when its owner attaches over the hub (spec.md §6 Rooms).
             IsConnected = false,
         };
-        if (identityId == CreatorIdentityId)
+        // Only while the room has no host: once the role has passed to someone else the creator does not take it back.
+        if (identityId == CreatorIdentityId && HostSeatId is null)
         {
-            HostSeatId = seat.Id;
-            seat.IsReady = true;
+            AssignHost(seat);
         }
 
         _players.Add(seat);
         // REST join runs under WithSessionAsync, which stamps LastActivityAt from the injected clock.
         _unattachedSince[seat.Id] = LastActivityAt;
         return true;
+    }
+
+    // The host is ready from the moment they hold the role (spec.md §7.1). Call under the room's lock.
+    public void AssignHost(GamePlayer seat)
+    {
+        HostSeatId = seat.Id;
+        seat.IsReady = true;
     }
 
     // Lobby cleanup only. Call under the room's lock, like Players.

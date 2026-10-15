@@ -108,7 +108,9 @@ Lobby is removed.
 
 **Host**:
 The Seat of the identity that created the room. It alone may start the game. If that identity has not
-joined, the room has no host.
+joined, the room has no host. When the host disconnects (or leaves the Lobby), the role passes to the
+connected Seat with the lowest turn order, and stays there if the old host returns. With nobody connected a
+Lobby host is left without one; an in-game host keeps the role until they return or another player connects.
 
 **Guest**:
 An anonymous player identified by a short-lived guest token and a server-generated English display name
