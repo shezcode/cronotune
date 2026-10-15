@@ -16,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddHitsterInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
+builder.Services.AddHttpClient("AudioProxy");
 builder.Services.AddSingleton<GameSessionRegistry>();
 builder.Services.AddScoped<GameCoordinator>();
 builder.Services.AddSingleton<DeadlineScannerService>();
