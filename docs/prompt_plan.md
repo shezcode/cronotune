@@ -19,7 +19,8 @@
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
-and committed to `main`. Nothing has been pushed.
+and committed to `main`, which is pushed to `origin`. Open PRs against `main`, never against another
+step's branch: a stacked PR merges into its parent branch, not into `main`.
 
 When a step lands: tick it in the checklist with its commit, change its status line in §4 to DONE, move
 **NEXT UP** to the following step, update the chunk row, and refresh "Current state" below.
