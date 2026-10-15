@@ -43,7 +43,7 @@ Ground rules for working alongside the backend agent:
 - [x] 11.5 Game board orchestrator
 - [x] Gate A
 - [x] Gate B
-- [ ] Gate C
+- [x] Gate C
 - [ ] Gate D
 
 (Each gate opens when its backend chunks land.)
@@ -211,8 +211,8 @@ the gate shown, against the backend's C# DTOs and hub.
 | Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule). **Backend decision (grill, chunk 5–6):** the server sends an explicit `hostPlayerId: PlayerId \| null` on the join response, the lobby state, `GameStarted` and `GameState`, and step 9.4 adds `HostChanged { playerId }`. At Gate A, replace the derivation with that field | A (field), D (`HostChanged`) → **field settled at A:** the store holds `hostPlayerId` from `applyJoin` / `GameStarted` / `GameState`; `HostChanged` (payload `{ playerId: Guid? }`) is still Gate D |
 | Card shape (`startingCards[]`, `TimelineChanged.cards[]`, `GameState.timelines[]`) | `{ title, artist, releaseYear }`; `startingCards` as `{ playerId, card }[]` | B → **settled:** the default is exact, in all four places; `turnOrder` is `PlayerId[]`, `timelines` is `{ playerId, cards }[]`, and open placement ends are JSON `null` in `SubmitPlacement` and `PlacementLocked` |
 | `GameState.tokens` | `{ playerId, tokens }[]` | D (seen at A) → **settled early at B** (the store threw on the real snapshot): `tokens` is an object keyed by seat id, `{ "<id>": 0 }`, and `currentRound` is `null` between turns and before the first turn (the store keeps no round and phase `revealed`) |
-| `GameError.code` values | free strings; show `message` to the player and branch on no codes | C |
-| Session abandoned (prompt 9.2 leaves the event to the backend) | handle a `GameEnded` with `winnerId: null`; add an event at Gate D if the backend defines one | D |
+| `GameError.code` values | free strings; show `message` to the player and branch on no codes | C → **settled:** 15 fixed codes, now `GameErrorCode` in `contract.ts`: `SkipNotAllowed`, `PlacementNotAllowed`, `InvalidPlacement`, `InvalidGuess`, `GuessNotAllowed`, `GuessAlreadySubmitted`, `NotYourTurn`, `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`. Sent to the calling connection only (the takeover notice to the evicted one). The client still shows `message` and branches only on `SeatTakenOver`. `RoomFull` is a REST 409, never a hub code |
+| Session abandoned (prompt 9.2 leaves the event to the backend) | handle a `GameEnded` with `winnerId: null`; add an event at Gate D if the backend defines one | D → **shape read from the C# at C:** the server sends `GameEnded { winnerId: null, finalStandings: [] }` (no separate event); the results view already handles it. Gate D still has to run it for real |
 
 ### Found at Gate A (beyond the table)
 
@@ -242,6 +242,58 @@ the gate shown, against the backend's C# DTOs and hub.
   codes (`NotReady`, `RoomNotFound`, `InvalidState`, ...) differ from the server's (`PlayersNotReady`,
   `NoSuchSeat`, `GameAlreadyStarted`, ...); nothing branches on them, so align them at C when the
   remaining codes are known.
+
+### Found at Gate C (beyond the table)
+
+- **A skip is reported by `TokensChanged`, then `AudioReady`.** `UseSkipToken` spends a token
+  (`TokensChanged { playerId, tokens }`, one fewer), draws a new track and, if its preview resolves, sends
+  `AudioReady` with a fresh token. There is no `TurnStarted`, and the `roundId` stays. The store now reads
+  the active player's token count dropping mid-turn as the skip (`skippedThisTurn`) and drops the old audio
+  token at once, since `AudioReady` is absent when the new track has no preview. The old inference ("a second
+  `AudioReady` is a skip") is gone. The skip resets the guess for the new track (the server clears it with
+  the track), so a guess can follow a skip.
+- **Token award flow.** A correct guess sends `TokensChanged` to the whole room at guess time (before
+  `RoundResolved`); a wrong guess sends nothing; at the cap of 3 a right guess sends nothing and
+  `RoundResolved.tokenAwarded` is `false`. One guess per track (`GuessAlreadySubmitted`) and both `title` and
+  `artist` must be non-blank, at most 200 characters, or the hub answers `InvalidGuess`. The guess panel now
+  needs both fields (it accepted either), caps the fields at 200 and locks after one guess until a skip.
+  The lock is client-side only: a rejected guess leaves it locked for the turn, and a reconnect forgets it
+  (Gate D with the `GameState` snapshot).
+- **Resolution batch** is `PlacementLocked`, `RoundResolved`, `TimelineChanged` (only when the card is
+  awarded), then `GameEnded` if the game is over, all in one publish. `RoundResolved` carries
+  `{ roundId, track, outcome, awardedToPlayerId, tokenAwarded }` as typed; `outcome` is only
+  `Correct`/`Incorrect`. An illegal interval is `InvalidPlacement` and resolves nothing; so is an inverted one
+  (checked before any turn check).
+- **Audio.** `AudioReady { audioToken }` follows `TurnStarted` in the same batch, and again after a skip.
+  `GET /api/audio/{token}` is `[AllowAnonymous]` by design: an `<audio src>` cannot send a bearer header, so
+  the opaque 90 s GUID is the credential. No contract problem, backend untouched. The response is `audio/mpeg`
+  streamed through the API with no `Location` header and no upstream header; unknown or expired tokens are
+  404, provider failure is 502 (the player's quiet "audio unavailable" state covers both). A track with no
+  Deezer id, or a Deezer outage, produces no `AudioReady` at all (a silent but playable round). The
+  discarded track's old token stays valid until its 90 s are up; harmless, since only the room holds it.
+- **`GameEnded`.** `finalStandings[]` is `{ playerId, cards, finalRank }` (the contract assumed `cardCount`),
+  winner first, then most cards, competition ranking (1, 2, 2, 4). `winnerId` is the first seat to reach the
+  target, the single leader when the pile runs out, and `null` for a tied lead or an abandoned game
+  (`finalStandings: []`). After a placement it directly follows `TimelineChanged`; after a grace expiry
+  (abandoned game, empty pile) no `RoundResolved` precedes it. The results view ranks by `finalRank` and
+  shows it.
+- **F2 fake aligned** to the server: the error codes above, the token granted and announced at guess time,
+  the skip sequence and its reset, `InvalidGuess`/`GuessAlreadySubmitted`, an inverted interval, ranked
+  standings with a tie for the lead giving `winnerId: null`, and `GameEnded` straight after the resolve that
+  empties the pile. Not modelled: the abandoned game and a silent (no-`AudioReady`) round.
+- **Automated smoke run** (substitute for the two-tab manual check; script kept out of the repo): API on port
+  5080 over a throwaway database seeded with 15 real Deezer tracks, two guests playing to `GameEnded` with a
+  target of 3 through the SignalR client. It covered a correct guess, a skip, a wrong guess, a duplicate
+  guess, an out-of-turn and an illegal placement, a correct and an incorrect placement, and a win. It
+  fetched `/api/audio/{token}` with no `Authorization` header: 200, `audio/mpeg`, about 480 KB, byte-identical
+  to the Deezer preview, no redirect and no `dzcdn.net`/`deezer` in any header or event. Each in-flight
+  track was identified from its audio. Every event on both connections was swept: no title, artist, year,
+  `track` key or URL appeared before its `RoundResolved`, and the skipped track never appeared at all
+  (spec §9.1). Every event's key set matched `contract.ts` exactly. Not exercised: `GameState` mid-round,
+  `HostChanged`, `PlayerLeft` (Gate D).
+- **Still open for Gate D:** `HostChanged` and the `GameState` gaps (no `roundId`, and the snapshot cannot say
+  whether a guess, skip or placement already happened; the two `PROVISIONAL (Gate D)` markers in the
+  store).
 
 ## Integration gates
 
