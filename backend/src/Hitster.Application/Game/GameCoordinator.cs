@@ -14,6 +14,7 @@ public sealed class GameCoordinator(
     GameSessionRegistry sessions,
     IDeckRepository decks,
     IGameSessionRepository storedSessions,
+    IGameResultRepository results,
     IGameEventPublisher publisher,
     TimeProvider time,
     ILogger<GameCoordinator> logger)
@@ -332,6 +333,10 @@ public sealed class GameCoordinator(
     {
         var result = await sessions.WithSessionAsync(roomCode, async session =>
         {
+            if (session.PendingCompletion is not null)
+            {
+                return await CompleteAndPublishAsync(session, null, session.PendingCompletion, cancellationToken);
+            }
             var action = DeadlineDecision.Evaluate(
                 session.Phase, session.PhaseDeadline, session.LastActivityAt, time.GetUtcNow());
             if (session.Phase == GamePhase.Lobby)
@@ -359,7 +364,7 @@ public sealed class GameCoordinator(
                 DeadlineAction.AutoSubmit => AutoPlace(session),
                 _ => NoEvents,
             };
-            return await PublishAsync(roomCode, callerConnectionId: null, events);
+            return await CompleteAndPublishAsync(session, null, events, cancellationToken);
         }, cancellationToken, recordActivity: false);
         return result.Found ? result.Value! : NoEvents;
     }
@@ -395,7 +400,7 @@ public sealed class GameCoordinator(
                 : session.IsAttached(seat.Id, caller.ConnectionId)
                     ? await work(session, seat)
                     : [TakenOver];
-            return await PublishAsync(caller, events);
+            return await CompleteAndPublishAsync(session, caller.ConnectionId, events, cancellationToken);
         }, cancellationToken);
         return result.Found ? result.Value! : await PublishAsync(caller, [NoSuchRoom]);
     }
@@ -406,7 +411,7 @@ public sealed class GameCoordinator(
         RoomCode roomCode, Func<GameSession, IReadOnlyList<GameEvent>> work, CancellationToken cancellationToken)
     {
         var result = await sessions.WithSessionAsync(
-            roomCode, session => PublishAsync(roomCode, callerConnectionId: null, work(session)), cancellationToken);
+            roomCode, session => CompleteAndPublishAsync(session, null, work(session), cancellationToken), cancellationToken);
         return result.Found ? result.Value! : NoEvents;
     }
 
@@ -427,6 +432,32 @@ public sealed class GameCoordinator(
         session.RemoveSeat(seat);
 
         return wasHost ? [new PlayerLeft(seat.Id), new HostChanged(null)] : [new PlayerLeft(seat.Id)];
+    }
+
+    private async Task<IReadOnlyList<GameEvent>> CompleteAndPublishAsync(
+        GameSession session, string? callerConnectionId, IReadOnlyList<GameEvent> events, CancellationToken cancellationToken)
+    {
+        var ended = events.OfType<GameEnded>().SingleOrDefault();
+        if (ended is not null)
+        {
+            session.PendingCompletion = events;
+            if (!session.ResultsSaved)
+            {
+                await results.SaveResultsAsync(session.Id, ended.FinalStandings.Select(standing =>
+                {
+                    var player = session.FindSeat(standing.PlayerId)!;
+                    return new FinalStanding(standing.PlayerId, standing.FinalRank, standing.Cards,
+                        standing.PlayerId == ended.WinnerId, player.CardsPlaced, player.CardsCorrect, player.TokensEarned);
+                }).ToList(), cancellationToken);
+                session.ResultsSaved = true;
+            }
+        }
+        var published = await PublishAsync(session.RoomCode, callerConnectionId, events);
+        if (ended is not null)
+        {
+            session.PendingCompletion = null;
+        }
+        return published;
     }
 
     private Task<IReadOnlyList<GameEvent>> PublishAsync(SeatConnection caller, IReadOnlyList<GameEvent> events) =>

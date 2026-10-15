@@ -21,7 +21,7 @@ public sealed class GameCoordinatorTests
     {
         _registry = new GameSessionRegistry(_time);
         _coordinator = new GameCoordinator(
-            _registry, _decks, _storedSessions, _publisher, _time, NullLogger<GameCoordinator>.Instance);
+            _registry, _decks, _storedSessions, new StubResults(), _publisher, _time, NullLogger<GameCoordinator>.Instance);
         _decks.Playable.AddRange(Enumerable.Range(1970, 30).Select(TrackFrom));
     }
 
@@ -806,5 +806,10 @@ public sealed class GameCoordinatorTests
 
         public Task CreateAsync(GameSession session, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+    }
+    private sealed class StubResults : IGameResultRepository
+    {
+        public Task SaveResultsAsync(Guid sessionId, IReadOnlyCollection<FinalStanding> standings,
+            CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

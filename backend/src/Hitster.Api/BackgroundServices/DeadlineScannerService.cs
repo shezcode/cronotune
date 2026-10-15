@@ -19,7 +19,7 @@ public sealed class DeadlineScannerService(
             var action = DeadlineDecision.Evaluate(
                 session.Phase, session.PhaseDeadline, session.LastActivityAt, time.GetUtcNow());
             // Lobby seat clocks are read only under the lock. Other phases need work only when due.
-            if (session.Phase != GamePhase.Lobby && action == DeadlineAction.None)
+            if (session.Phase != GamePhase.Lobby && session.PendingCompletion is null && action == DeadlineAction.None)
             {
                 continue;
             }

@@ -77,6 +77,11 @@ public sealed class GameSession
     // The seat whose turn it is.
     public Guid? ActivePlayerId { get; set; }
 
+    // Kept until the audit write and publication succeed, so the scanner can retry a failed completion.
+    public IReadOnlyList<GameEvent>? PendingCompletion { get; set; }
+
+    public bool ResultsSaved { get; set; }
+
     // The mystery track. Its identity must NEVER reach a client before RoundResolved (spec.md §7.4, §9).
     private Track? _currentTrack;
 

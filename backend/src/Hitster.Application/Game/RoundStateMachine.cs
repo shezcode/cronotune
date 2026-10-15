@@ -48,6 +48,7 @@ public sealed class RoundStateMachine(TimeProvider time)
         RequirePhase(session, GamePhase.AwaitingPlacement);
         var active = session.FindSeat(session.ActivePlayerId!.Value)
             ?? throw new InvalidOperationException("The active player has no seat.");
+        active.RecordPlacement(cardAwarded);
         if (cardAwarded)
         {
             active.Timeline.AddCard(session.CurrentTrack!);
@@ -77,17 +78,29 @@ public sealed class RoundStateMachine(TimeProvider time)
     {
         session.Phase = GamePhase.Ended;
         session.PhaseDeadline = null;
-        return [new GameEnded(winnerId, Standings(session))];
+        return [new GameEnded(winnerId, Standings(session, winnerId))];
     }
 
-    // Most cards first, then turn order. Ranks and the audit write are step 7.4's.
-    private static IReadOnlyList<PlayerStanding> Standings(GameSession session) =>
-    [
-        .. session.Players
-            .OrderByDescending(player => player.Timeline.Cards.Count)
-            .ThenBy(player => player.TurnOrder)
-            .Select(player => new PlayerStanding(player.Id, player.Timeline.Cards.Count)),
-    ];
+    // Competition ranking: equal card counts share a rank; the next rank skips the tied seats.
+    // Turn order keeps ties deterministic. The first player to reach the target always ranks first.
+    private static IReadOnlyList<PlayerStanding> Standings(GameSession session, Guid? winnerId)
+    {
+        var ordered = session.Players.OrderByDescending(player => player.Id == winnerId)
+            .ThenByDescending(player => player.Timeline.Cards.Count).ThenBy(player => player.TurnOrder).ToList();
+        List<PlayerStanding> standings = [];
+        var rank = 1;
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            var player = ordered[index];
+            if (index > 0 && (ordered[index - 1].Id == winnerId
+                || player.Timeline.Cards.Count != ordered[index - 1].Timeline.Cards.Count))
+            {
+                rank = index + 1;
+            }
+            standings.Add(new PlayerStanding(player.Id, player.Timeline.Cards.Count, rank));
+        }
+        return standings;
+    }
 
     private static void RequirePhase(GameSession session, GamePhase expected)
     {

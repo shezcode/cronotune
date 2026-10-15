@@ -78,7 +78,7 @@ public sealed record TimelineChanged(Guid PlayerId, IReadOnlyList<CardFace> Card
 public sealed record TokensChanged(Guid PlayerId, int Tokens) : GameEvent(Audience.Room);
 
 // A seat's place at the end of a game, most cards first.
-public sealed record PlayerStanding(Guid PlayerId, int Cards);
+public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
 
 public sealed record GameEnded(Guid? WinnerId, IReadOnlyList<PlayerStanding> FinalStandings) : GameEvent(Audience.Room);
 

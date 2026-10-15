@@ -38,6 +38,22 @@ public class GamePlayer
 
     public Timeline Timeline { get; } = new();
 
+    // Per-game aggregates; starting cards and skipped tracks are not placements.
+    public int CardsPlaced { get; private set; }
+
+    public int CardsCorrect { get; private set; }
+
+    public int TokensEarned { get; private set; }
+
+    public void RecordPlacement(bool correct)
+    {
+        CardsPlaced++;
+        if (correct)
+        {
+            CardsCorrect++;
+        }
+    }
+
     // Token rules live on the player rather than in a separate rules class so the private setter can guard
     // the 0..MaxTokens range.
     public int Tokens { get; private set; }
@@ -52,6 +68,7 @@ public class GamePlayer
         }
 
         Tokens++;
+        TokensEarned++;
         return true;
     }
 
