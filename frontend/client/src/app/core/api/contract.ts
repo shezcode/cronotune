@@ -144,6 +144,7 @@ export const HubEvent = {
   PlayerLeft: 'PlayerLeft',
   PlayerConnectionChanged: 'PlayerConnectionChanged',
   PlayerReadyChanged: 'PlayerReadyChanged',
+  HostChanged: 'HostChanged',
   GameStarted: 'GameStarted',
   TurnStarted: 'TurnStarted',
   AudioReady: 'AudioReady',
@@ -163,12 +164,29 @@ export interface PlayerJoinedEvent {
   displayName: string;
   turnOrder: number;
 }
+/**
+ * Settled at Gate D. Sent to the room when a seat is removed for good: a lobby leave or disconnect, or (in a
+ * game) its 2-minute reconnect grace running out. The timeline and tokens go with the seat. In a game, when it
+ * was the active player's seat the server sends no `RoundResolved`: it drops the track and waits for the next
+ * `TurnStarted`, unless fewer than two seats stay connected, in which case `GameEnded` (abandoned) follows in
+ * the same batch. A host's departure is followed in the same batch by `HostChanged`.
+ */
 export interface PlayerLeftEvent {
   playerId: PlayerId;
 }
+/** To the room when a seat's connection drops or (re)attaches, in the lobby and in a game. */
 export interface PlayerConnectionChangedEvent {
   playerId: PlayerId;
   isConnected: boolean;
+}
+/**
+ * Settled at Gate D. Sent to the room when the host role moves: the host's seat disconnected or left, or a
+ * host who kept the role because nobody else was connected hands it over when someone attaches. `playerId`
+ * is the lowest-turn-order connected seat, or `null` when a lobby host left and nobody is connected. The old
+ * host does not get the role back on return. In the lobby the new host also gets a `PlayerReadyChanged`.
+ */
+export interface HostChangedEvent {
+  playerId: PlayerId | null;
 }
 /**
  * Sent to the whole room, sender included, when a non-host seat sets ready in the lobby. The host is ready
@@ -257,11 +275,23 @@ export interface GameEndedEvent {
   finalStandings: FinalStanding[];
 }
 
+/**
+ * Settled at Gate D: exactly these three fields. There is no `roundId` (nothing on the client needs one;
+ * `RoundResolved` carries its own), and nothing says whether the caller already guessed, skipped or placed.
+ * A placement cannot be pending: it locks and resolves in one batch, so a non-null `currentRound` is always
+ * still open. A guess or skip is not in the snapshot; the server answers a repeat with `GuessAlreadySubmitted`
+ * / `SkipNotAllowed`, which the store reads as the answer.
+ */
 export interface CurrentRound {
   activePlayerId: PlayerId;
   roundNumber: number;
   deadlineUtc: string;
 }
+/**
+ * Settled at Gate D, sent to the reconnecting caller only, after `PlayerConnectionChanged` (and any
+ * `HostChanged`). Sent for any non-lobby phase, finished or abandoned games included: the snapshot has no
+ * phase, so a seat that rejoins an ended game sees no current round. Never carries the current track.
+ */
 export interface GameStateEvent {
   players: PlayerDto[];
   turnOrder: PlayerId[];
@@ -272,7 +302,8 @@ export interface GameStateEvent {
   timelines: { playerId: PlayerId; cards: Card[] }[];
   /** `null` between turns (after a resolve, before the next `TurnStarted`) and before the first turn. */
   currentRound: CurrentRound | null;
-  audioToken?: string;
+  /** The in-flight round's token, the same GUID `AudioReady` sent; absent (null) when none is live. */
+  audioToken?: string | null;
 }
 /**
  * Every `GameError.code` the server sends (`GameErrorCodes` in GameEvents.cs), settled at Gate C. Errors go to
@@ -317,6 +348,7 @@ export interface HubEventMap {
   PlayerLeft: PlayerLeftEvent;
   PlayerConnectionChanged: PlayerConnectionChangedEvent;
   PlayerReadyChanged: PlayerReadyChangedEvent;
+  HostChanged: HostChangedEvent;
   GameStarted: GameStartedEvent;
   TurnStarted: TurnStartedEvent;
   AudioReady: AudioReadyEvent;

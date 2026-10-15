@@ -80,12 +80,40 @@ describe('Results', () => {
     expect(el.textContent).toContain('without a winner');
   });
 
-  it('handles an abandoned game (no winner)', async () => {
+  // The server abandons a session when too few seats stay connected (spec §7.6): GameEnded with no winner
+  // and no standings, so this is neither a win nor a tie.
+  it('says an abandoned game was abandoned, not that it ended in a tie', async () => {
     const { fixture, el, emit } = await setup();
     emit('GameEnded', { winnerId: null, finalStandings: [] });
     await fixture.whenStable();
+
     expect(el.querySelector('[data-testid="winner"]')).toBeNull();
-    expect(el.textContent).toContain('ended');
+    expect(el.querySelector('[data-testid="abandoned"]')?.textContent).toContain('abandoned');
+    expect(el.textContent).not.toContain('without a winner');
+    expect(el.querySelectorAll('[data-testid="standing"]')).toHaveLength(0);
+  });
+
+  it('does not call a tie or a win abandoned', async () => {
+    const { fixture, el, emit } = await setup();
+    emit('GameEnded', { winnerId: 'ann', finalStandings: [{ playerId: 'ann', cards: 10, finalRank: 1 }] });
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="abandoned"]')).toBeNull();
+  });
+
+  it('with no result at all (a late rejoin of a finished game) says the standings are not available', async () => {
+    const { fixture, el, store } = await setup();
+    store.markEnded('Finished');
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="abandoned"]')).toBeNull();
+    expect(el.textContent).toContain('over');
+    expect(el.textContent).toContain('not available');
+  });
+
+  it('shows an abandoned game that was found out on a late rejoin', async () => {
+    const { fixture, el, store } = await setup();
+    store.markEnded('Abandoned');
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="abandoned"]')).not.toBeNull();
   });
 
   it('"Back to home" disconnects, clears the store and navigates home', async () => {

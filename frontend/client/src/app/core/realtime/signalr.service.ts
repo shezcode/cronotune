@@ -1,4 +1,4 @@
-import { inject, Service, signal } from '@angular/core';
+import { DOCUMENT, inject, Service, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { API_BASE } from '../api/api-base';
 import {
@@ -25,10 +25,12 @@ export class SignalrService {
   private readonly apiBase = inject(API_BASE);
   private readonly auth = inject(AuthService);
   private readonly createConnection = inject(HUB_CONNECTION_FACTORY);
+  private readonly document = inject(DOCUMENT);
 
   private connection: HubConnectionLike | null = null;
   private connecting: Promise<void> | null = null;
   private currentRoom: RoomCode | null = null;
+  private stopWaitingForTab: (() => void) | null = null;
 
   private readonly streams = new Map<HubEventName, Subject<unknown>>(
     Object.values(HubEvent).map((name) => [name, new Subject<unknown>()]),
@@ -49,6 +51,7 @@ export class SignalrService {
 
   async disconnect(): Promise<void> {
     this.currentRoom = null;
+    this.stopWaitingForTab?.();
     const connection = this.connection;
     this.connection = null;
     await connection?.stop();
@@ -62,6 +65,7 @@ export class SignalrService {
 
   leaveRoom(): Promise<void> {
     this.currentRoom = null;
+    this.stopWaitingForTab?.();
     return this.send(HubMethod.LeaveRoom);
   }
 
@@ -114,8 +118,13 @@ export class SignalrService {
     });
     connection.onclose(() => {
       // Retries exhausted: forget the dead connection so the next connect() opens a fresh one.
-      if (this.connection === connection) this.connection = null;
+      const wasCurrent = this.connection === connection;
+      if (wasCurrent) this.connection = null;
       this.state.set('disconnected');
+      // A phone locked through the whole retry window wakes up here. The seat outlives it by the server's
+      // grace window (spec §7.6), so come back when the tab does. A deliberate disconnect() and a seat
+      // takeover have already cleared the room.
+      if (wasCurrent && this.currentRoom) this.resumeWhenVisible();
     });
 
     this.state.set('connecting');
@@ -127,6 +136,33 @@ export class SignalrService {
     }
     this.connection = connection;
     this.state.set('connected');
+  }
+
+  private resumeWhenVisible(): void {
+    if (this.stopWaitingForTab) return;
+    const onVisibility = () => {
+      if (this.document.visibilityState !== 'visible') return;
+      this.stopWaitingForTab?.();
+      void this.resume();
+    };
+    this.document.addEventListener('visibilitychange', onVisibility);
+    this.stopWaitingForTab = () => {
+      this.document.removeEventListener('visibilitychange', onVisibility);
+      this.stopWaitingForTab = null;
+    };
+  }
+
+  /** A fresh connection and `JoinRoom`: reclaims the seat and brings the `GameState` snapshot. */
+  private async resume(): Promise<void> {
+    const room = this.currentRoom;
+    if (!room || this.connection) return;
+    try {
+      await this.connect();
+      await this.joinRoom(room);
+    } catch {
+      // still unreachable: try again at the next visibility change, unless the room was left meanwhile
+      if (this.currentRoom === room) this.resumeWhenVisible();
+    }
   }
 
   private async send(method: string, ...args: unknown[]): Promise<void> {

@@ -52,6 +52,8 @@ export class GuessPanel {
   readonly isMyTurn = input.required<boolean>();
   readonly tokens = input.required<number>();
   readonly skippedThisTurn = input.required<boolean>();
+  /** The server takes one guess per track; the store knows whether mine is spent, even after a refresh. */
+  readonly guessSubmitted = input.required<boolean>();
 
   readonly guess = output<SubmitGuessArgs>();
   readonly skip = output<void>();
@@ -62,14 +64,9 @@ export class GuessPanel {
     () => this.open() && this.tokens() >= 1 && !this.skippedThisTurn(),
   );
 
-  /** Changes when guessing reopens or a skip draws a new track, which is when a fresh guess is allowed. */
+  /** Changes when guessing reopens or a skip draws a new track, which is when the fields start empty. */
   private readonly guessKey = computed(() => [this.open(), this.skippedThisTurn()] as const);
-  /** The server takes one guess per track and never says whether it was right until the reveal. */
-  private readonly guessed = linkedSignal<readonly [boolean, boolean], boolean>({
-    source: this.guessKey,
-    computation: () => false,
-  });
-  protected readonly canGuess = computed(() => this.open() && !this.guessed());
+  protected readonly canGuess = computed(() => this.open() && !this.guessSubmitted());
 
   protected readonly title = linkedSignal<readonly [boolean, boolean], string>({ source: this.guessKey, computation: () => '' });
   protected readonly artist = linkedSignal<readonly [boolean, boolean], string>({ source: this.guessKey, computation: () => '' });
@@ -78,7 +75,6 @@ export class GuessPanel {
 
   protected submit(): void {
     if (!this.canGuess() || !this.hasText()) return;
-    this.guessed.set(true);
     this.guess.emit({ title: this.title().trim(), artist: this.artist().trim() });
   }
 }

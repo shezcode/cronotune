@@ -3,7 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import {
   Card,
+  CurrentRound,
   GameEndedEvent,
+  GameErrorCode,
   GameErrorEvent,
   JoinRoomResponse,
   PlacementLockedEvent,
@@ -15,13 +17,20 @@ import { SignalrService } from '../core/realtime/signalr.service';
 
 export type GamePhase = 'lobby' | 'awaitingPlacement' | 'placementLocked' | 'revealed' | 'ended';
 
-export interface RoundState {
-  // PROVISIONAL (Gate D): GameState's currentRound carries no roundId.
-  roundId: string | null;
-  activePlayerId: PlayerId;
-  roundNumber: number;
-  deadlineUtc: string;
-}
+/**
+ * The turn in progress. Exactly what `GameState.currentRound` carries (settled at Gate D); `TurnStarted`'s
+ * `roundId` is dropped because the snapshot has none and nothing on the client needs it.
+ */
+export type RoundState = CurrentRound;
+
+/** What the server sends when too few seats stayed connected: no winner and no standings. */
+const ABANDONED: GameEndedEvent = { winnerId: null, finalStandings: [] };
+
+const roundOf = ({ activePlayerId, roundNumber, deadlineUtc }: CurrentRound): RoundState => ({
+  activePlayerId,
+  roundNumber,
+  deadlineUtc,
+});
 
 const byYear = (cards: readonly Card[]): Card[] =>
   [...cards].sort((a, b) => a.releaseYear - b.releaseYear);
@@ -49,6 +58,7 @@ export class GameStore {
   private readonly _round = signal<RoundState | null>(null);
   private readonly _audioToken = signal<string | null>(null);
   private readonly _skipped = signal(false);
+  private readonly _guessSubmitted = signal(false);
   private readonly _placement = signal<PlacementLockedEvent | null>(null);
   private readonly _reveal = signal<RoundResolvedEvent | null>(null);
   private readonly _result = signal<GameEndedEvent | null>(null);
@@ -61,9 +71,19 @@ export class GameStore {
   readonly roundState = this._round.asReadonly();
   readonly audioToken = this._audioToken.asReadonly();
   readonly skippedThisTurn = this._skipped.asReadonly();
+  /** I already guessed this track. The server takes one per track and a snapshot does not say (Gate D). */
+  readonly guessSubmitted = this._guessSubmitted.asReadonly();
   readonly placement = this._placement.asReadonly();
   readonly lastReveal = this._reveal.asReadonly();
   readonly result = this._result.asReadonly();
+  /**
+   * The session was abandoned (too few seats stayed connected): `GameEnded` with no winner and no standings.
+   * A finished game always lists its seats, even a tie with no winner.
+   */
+  readonly abandoned = computed(() => {
+    const result = this._result();
+    return result !== null && result.winnerId === null && result.finalStandings.length === 0;
+  });
   readonly lastError = this._error.asReadonly();
   readonly phase = this._phase.asReadonly();
 
@@ -81,8 +101,8 @@ export class GameStore {
       this._phase() === 'awaitingPlacement' && this._round()?.activePlayerId === this.myPlayerId(),
   );
 
-  // The server names the host (join response, lobby state, GameStarted, GameState); the client never
-  // derives it. HostChanged keeps it current from Gate D.
+  // The server names the host (join response, lobby state, GameStarted, GameState, HostChanged); the client
+  // never derives it.
   readonly host = this._hostPlayerId.asReadonly();
   readonly amHost = computed(() => this.host() !== null && this.host() === this.myPlayerId());
   readonly readyCount = computed(() => this._players().filter((p) => p.isConnected && p.isReady).length);
@@ -101,9 +121,8 @@ export class GameStore {
         isReady: this._players().find((p) => p.playerId === e.playerId)?.isReady ?? false,
       }),
     );
-    on(this.hub.on('PlayerLeft'), (e) =>
-      this._players.update((ps) => ps.filter((p) => p.playerId !== e.playerId)),
-    );
+    on(this.hub.on('PlayerLeft'), (e) => this.removeSeat(e.playerId));
+    on(this.hub.on('HostChanged'), (e) => this._hostPlayerId.set(e.playerId));
     on(this.hub.on('PlayerConnectionChanged'), (e) =>
       this.patchPlayer(e.playerId, { isConnected: e.isConnected }),
     );
@@ -119,9 +138,9 @@ export class GameStore {
       this._result.set(null);
     });
     on(this.hub.on('TurnStarted'), (e) => {
-      this._round.set(e);
+      this._round.set(roundOf(e));
       this._audioToken.set(null);
-      this._skipped.set(false);
+      this.clearTurnMemory();
       this._placement.set(null);
       this._reveal.set(null);
       this._phase.set('awaitingPlacement');
@@ -141,6 +160,7 @@ export class GameStore {
       // token now; an AudioReady follows if the new track's preview resolves.
       if (this.isSkip(e.playerId, e.tokens)) {
         this._skipped.set(true);
+        this._guessSubmitted.set(false); // the new track takes a fresh guess
         this._audioToken.set(null);
       }
       this._tokens.update((t) => ({ ...t, [e.playerId]: e.tokens }));
@@ -153,23 +173,35 @@ export class GameStore {
       this._phase.set('ended');
     });
     on(this.hub.on('GameState'), (e) => {
+      // The snapshot has no phase: once GameEnded arrived it cannot say anything the result does not.
+      if (this._phase() === 'ended') return;
       this._players.set(byTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
       this._hostPlayerId.set(e.hostPlayerId);
       this._tokens.set({ ...e.tokens });
       this._timelines.set(Object.fromEntries(e.timelines.map((t) => [t.playerId, byYear(t.cards)])));
+      // The snapshot cannot say whether I already guessed or skipped (the server answers a repeat with an
+      // error, handled below). A reconnect inside this tab on the same turn keeps what it knew; a fresh
+      // tab, or another turn, starts clean. A placement cannot be pending: it resolves in the same batch.
+      if (!this.isSameTurn(e.currentRound)) this.clearTurnMemory();
       // null between turns: nobody is up until the next TurnStarted.
-      this._round.set(e.currentRound && { roundId: null, ...e.currentRound });
+      this._round.set(e.currentRound && roundOf(e.currentRound));
       this._audioToken.set(e.audioToken ?? null);
-      // PROVISIONAL (Gate D): the snapshot cannot say whether a placement or skip already happened.
-      this._skipped.set(false);
       this._placement.set(null);
       this._reveal.set(null);
       this._result.set(null);
       this._gameStarted.set(true);
       this._phase.set(e.currentRound ? 'awaitingPlacement' : 'revealed');
     });
-    on(this.hub.on('GameError'), (e) => this._error.set(e));
+    on(this.hub.on('GameError'), (e) => {
+      // A refreshed tab forgot what it did this turn; the server's refusal is how it finds out.
+      if (e.code === GameErrorCode.GuessAlreadySubmitted) this._guessSubmitted.set(true);
+      if (e.code === GameErrorCode.InvalidGuess) this._guessSubmitted.set(false); // nothing was taken
+      if (e.code === GameErrorCode.SkipNotAllowed && this.isMyTurn() && this.myTokens() >= 1) {
+        this._skipped.set(true);
+      }
+      this._error.set(e);
+    });
   }
 
   timelineOf(playerId: PlayerId | null): Card[] {
@@ -187,6 +219,25 @@ export class GameStore {
     this._hostPlayerId.set(joined.hostPlayerId);
   }
 
+  /** I just sent a guess; the server takes one per track and never says whether it was right until the reveal. */
+  noteGuessSent(): void {
+    this._guessSubmitted.set(true);
+  }
+
+  /**
+   * The game was over before this tab got back (its `GameEnded` was missed). The room's REST status says
+   * only that it finished or was abandoned: an abandoned game has a known result, a finished one's
+   * standings are not recoverable (the server keeps no result to send, spec §7.4).
+   */
+  markEnded(status: 'Finished' | 'Abandoned'): void {
+    if (this._phase() === 'ended') return; // the hub's GameEnded, with the real standings, got here first
+    this._result.set(status === 'Abandoned' ? ABANDONED : null);
+    this._gameStarted.set(true);
+    this._round.set(null);
+    this._audioToken.set(null);
+    this._phase.set('ended');
+  }
+
   clearError(): void {
     this._error.set(null);
   }
@@ -201,12 +252,51 @@ export class GameStore {
     this._timelines.set({});
     this._round.set(null);
     this._audioToken.set(null);
-    this._skipped.set(false);
+    this.clearTurnMemory();
     this._placement.set(null);
     this._reveal.set(null);
     this._result.set(null);
     this._error.set(null);
     this._phase.set('lobby');
+  }
+
+  /** What I did this turn that a snapshot cannot tell me. */
+  private clearTurnMemory(): void {
+    this._skipped.set(false);
+    this._guessSubmitted.set(false);
+  }
+
+  private isSameTurn(incoming: CurrentRound | null): boolean {
+    const held = this._round();
+    return (
+      incoming !== null &&
+      held !== null &&
+      held.activePlayerId === incoming.activePlayerId &&
+      held.roundNumber === incoming.roundNumber
+    );
+  }
+
+  /**
+   * A seat is gone for good: a lobby leave, or a game seat whose reconnect grace ran out (its timeline goes
+   * with it). If it was the active player's seat the server drops the track without a `RoundResolved`, so
+   * the board waits for the next `TurnStarted`. A host who left stays unnamed until `HostChanged`.
+   */
+  private removeSeat(playerId: PlayerId): void {
+    const without = <T>(map: Record<PlayerId, T>) => {
+      const { [playerId]: _gone, ...rest } = map;
+      return rest;
+    };
+    this._players.update((ps) => ps.filter((p) => p.playerId !== playerId));
+    this._turnOrder.update((order) => order.filter((id) => id !== playerId));
+    this._timelines.update(without);
+    this._tokens.update(without);
+    if (this._hostPlayerId() === playerId) this._hostPlayerId.set(null);
+    if (this._round()?.activePlayerId === playerId) {
+      this._round.set(null);
+      this._audioToken.set(null);
+      this.clearTurnMemory();
+      if (this._phase() === 'awaitingPlacement') this._phase.set('revealed');
+    }
   }
 
   private isSkip(playerId: PlayerId, tokens: number): boolean {

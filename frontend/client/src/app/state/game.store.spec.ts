@@ -74,6 +74,20 @@ const turn = (active = ME, roundNumber = 1) => ({
   deadlineUtc: '2026-01-01T00:00:45Z',
 });
 
+/** My open turn with a token in hand, as a reconnecting caller sees it. */
+const snapshotOfMyTurn = (roundNumber = 3): GameStateEvent => ({
+  players: [player(ME, 0), player(BOT, 1)],
+  turnOrder: [ME, BOT],
+  hostPlayerId: ME,
+  tokens: { [ME]: 1, [BOT]: 0 },
+  timelines: [
+    { playerId: ME, cards: [card(1990)] },
+    { playerId: BOT, cards: [card(2000)] },
+  ],
+  currentRound: { activePlayerId: ME, roundNumber, deadlineUtc: '2026-01-01T00:00:45Z' },
+  audioToken: 'live',
+});
+
 describe('GameStore', () => {
   it('starts in the lobby with nothing known', () => {
     const { store } = setup();
@@ -105,6 +119,29 @@ describe('GameStore', () => {
       seat(store, [player(ME, 0), player(BOT, 1)], ME);
       emit('PlayerLeft', { playerId: BOT });
       expect(store.players().map((p) => p.playerId)).toEqual([ME]);
+    });
+
+    it('PlayerLeft in the lobby clears the host when the host left (HostChanged names the next one)', () => {
+      const { store, emit } = setup();
+      seat(store, [player(ME, 0), player(BOT, 1)], BOT);
+      emit('PlayerLeft', { playerId: BOT });
+      expect(store.host()).toBeNull();
+      emit('HostChanged', { playerId: ME });
+      expect(store.host()).toBe(ME);
+      expect(store.amHost()).toBe(true);
+    });
+
+    it('HostChanged moves the host, and null leaves the room without one', () => {
+      const { store, emit } = setup();
+      seat(store, [player(ME, 0), player(BOT, 1)], BOT);
+
+      emit('HostChanged', { playerId: ME });
+      expect(store.host()).toBe(ME);
+      expect(store.amHost()).toBe(true);
+
+      emit('HostChanged', { playerId: null });
+      expect(store.host()).toBeNull();
+      expect(store.amHost()).toBe(false);
     });
 
     it('PlayerConnectionChanged and PlayerReadyChanged update that player', () => {
@@ -178,7 +215,6 @@ describe('GameStore', () => {
       emit('TurnStarted', turn());
 
       expect(store.roundState()).toEqual({
-        roundId: 'r1',
         activePlayerId: ME,
         roundNumber: 1,
         deadlineUtc: '2026-01-01T00:00:45Z',
@@ -214,7 +250,7 @@ describe('GameStore', () => {
 
       expect(store.skippedThisTurn()).toBe(true);
       expect(store.audioToken()).toBeNull();
-      expect(store.roundState()?.roundId).toBe('r1');
+      expect(store.roundState()?.roundNumber).toBe(1);
       expect(store.phase()).toBe('awaitingPlacement');
 
       emit('AudioReady', { audioToken: 'tok-2' });
@@ -338,6 +374,176 @@ describe('GameStore', () => {
       expect(store.result()?.winnerId).toBe(ME);
     });
 
+    describe('a seat removed after its reconnect grace (PlayerLeft in a game)', () => {
+      it('drops the player, their timeline, tokens and place in the turn order', () => {
+        const { store, emit } = setup();
+        emit('GameStarted', started());
+        emit('TokensChanged', { playerId: BOT, tokens: 2 });
+
+        emit('PlayerLeft', { playerId: BOT });
+
+        expect(store.players().map((p) => p.playerId)).toEqual([ME]);
+        expect(store.turnOrder()).toEqual([ME]);
+        expect(store.timelineOf(BOT)).toEqual([]);
+        expect(store.tokensOf(BOT)).toBe(0);
+        expect(store.myTimeline()).toEqual([card(1990)]);
+      });
+
+      it('ends the turn of the active player who left: no round, no audio, the board waits for TurnStarted', () => {
+        const { store, emit } = setup();
+        emit('GameStarted', started());
+        emit('TurnStarted', turn(BOT));
+        emit('AudioReady', { audioToken: 'tok' });
+
+        emit('PlayerLeft', { playerId: BOT });
+
+        expect(store.roundState()).toBeNull();
+        expect(store.audioToken()).toBeNull();
+        expect(store.phase()).toBe('revealed');
+        expect(store.isMyTurn()).toBe(false);
+      });
+
+      it('leaves the turn alone when somebody else left', () => {
+        const { store, emit } = setup();
+        emit('GameStarted', { ...started(), players: [player(ME, 0), player(BOT, 1), player('cleo', 2)] });
+        emit('TurnStarted', turn(ME));
+        emit('AudioReady', { audioToken: 'tok' });
+
+        emit('PlayerLeft', { playerId: 'cleo' });
+
+        expect(store.roundState()?.activePlayerId).toBe(ME);
+        expect(store.audioToken()).toBe('tok');
+        expect(store.phase()).toBe('awaitingPlacement');
+      });
+
+      it('a host who left is gone until HostChanged names the next one', () => {
+        const { store, emit } = setup();
+        emit('GameStarted', started()); // host is BOT
+        emit('PlayerLeft', { playerId: BOT });
+        expect(store.host()).toBeNull();
+        emit('HostChanged', { playerId: ME });
+        expect(store.amHost()).toBe(true);
+      });
+    });
+
+    describe('guess and skip state the server will not repeat', () => {
+      it('noteGuessSent locks the guess for this turn; TurnStarted reopens it', () => {
+        const { store, emit } = setup();
+        emit('TurnStarted', turn());
+        expect(store.guessSubmitted()).toBe(false);
+
+        store.noteGuessSent();
+        expect(store.guessSubmitted()).toBe(true);
+
+        emit('TurnStarted', turn(ME, 2));
+        expect(store.guessSubmitted()).toBe(false);
+      });
+
+      it('a skip draws a new track, which reopens the guess', () => {
+        const { store, emit } = setup();
+        emit('TurnStarted', turn());
+        emit('TokensChanged', { playerId: ME, tokens: 1 });
+        store.noteGuessSent();
+
+        emit('TokensChanged', { playerId: ME, tokens: 0 });
+
+        expect(store.skippedThisTurn()).toBe(true);
+        expect(store.guessSubmitted()).toBe(false);
+      });
+
+      it('GuessAlreadySubmitted tells a refreshed tab that the guess is spent', () => {
+        const { store, emit } = setup();
+        emit('GameState', snapshotOfMyTurn());
+        expect(store.guessSubmitted()).toBe(false);
+
+        emit('GameError', { code: GameErrorCode.GuessAlreadySubmitted, message: 'You have already guessed this track.' });
+
+        expect(store.guessSubmitted()).toBe(true);
+      });
+
+      it('SkipNotAllowed while I hold a token on my open turn means the skip is spent', () => {
+        const { store, emit } = setup();
+        emit('GameState', snapshotOfMyTurn());
+        expect(store.skippedThisTurn()).toBe(false);
+
+        emit('GameError', { code: GameErrorCode.SkipNotAllowed, message: 'Skipping needs a token.' });
+
+        expect(store.skippedThisTurn()).toBe(true);
+      });
+
+      it('SkipNotAllowed without a token (or off-turn) changes nothing', () => {
+        const { store, emit } = setup();
+        emit('GameState', { ...snapshotOfMyTurn(), tokens: { [ME]: 0, [BOT]: 0 } });
+        emit('GameError', { code: GameErrorCode.SkipNotAllowed, message: 'no token' });
+        expect(store.skippedThisTurn()).toBe(false);
+      });
+
+      it('InvalidGuess reopens the guess: the server took nothing', () => {
+        const { store, emit } = setup();
+        emit('GameState', snapshotOfMyTurn());
+        store.noteGuessSent();
+
+        emit('GameError', { code: GameErrorCode.InvalidGuess, message: 'Title and artist must each contain 1–200 characters.' });
+
+        expect(store.guessSubmitted()).toBe(false);
+      });
+
+      it('other errors leave both flags alone', () => {
+        const { store, emit } = setup();
+        emit('GameState', snapshotOfMyTurn());
+        emit('GameError', { code: GameErrorCode.InvalidPlacement, message: 'bad gap' });
+        expect(store.guessSubmitted()).toBe(false);
+        expect(store.skippedThisTurn()).toBe(false);
+      });
+    });
+
+    it('an abandoned game is GameEnded with no winner and no standings', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn(BOT));
+      emit('PlayerLeft', { playerId: BOT });
+      expect(store.abandoned()).toBe(false);
+
+      emit('GameEnded', { winnerId: null, finalStandings: [] });
+
+      expect(store.phase()).toBe('ended');
+      expect(store.abandoned()).toBe(true);
+    });
+
+    it('a snapshot after GameEnded (a reconnect once the game is over) keeps the result and the ended phase', () => {
+      const { store, emit } = setup();
+      const standings = [{ playerId: ME, cards: 10, finalRank: 1 }];
+      emit('GameState', snapshotOfMyTurn());
+      emit('GameEnded', { winnerId: ME, finalStandings: standings });
+
+      emit('GameState', { ...snapshotOfMyTurn(), currentRound: null, audioToken: null });
+
+      expect(store.phase()).toBe('ended');
+      expect(store.result()?.finalStandings).toEqual(standings);
+    });
+
+    it('markEnded never overwrites a result the hub already delivered', () => {
+      const { store, emit } = setup();
+      emit('GameEnded', { winnerId: ME, finalStandings: [{ playerId: ME, cards: 10, finalRank: 1 }] });
+
+      store.markEnded('Abandoned');
+
+      expect(store.result()?.winnerId).toBe(ME);
+      expect(store.abandoned()).toBe(false);
+    });
+
+    it('a finished game, even a tie with no winner, is not abandoned', () => {
+      const { store, emit } = setup();
+      emit('GameEnded', {
+        winnerId: null,
+        finalStandings: [
+          { playerId: ME, cards: 4, finalRank: 1 },
+          { playerId: BOT, cards: 4, finalRank: 1 },
+        ],
+      });
+      expect(store.abandoned()).toBe(false);
+    });
+
     it('GameError is kept for the UI to show', () => {
       const { store, emit } = setup();
       emit('GameError', { code: GameErrorCode.NotYourTurn, message: 'Not your turn' });
@@ -404,6 +610,58 @@ describe('GameStore', () => {
       expect(store.isMyTurn()).toBe(false);
       expect(store.phase()).toBe('revealed');
       expect(store.gameStarted()).toBe(true);
+      expect(store.audioToken()).toBeNull();
+    });
+
+    it('keeps the round as the three fields the server sends: there is no roundId', () => {
+      const { store, emit } = setup();
+      emit('GameState', snapshot());
+      expect(store.roundState()).toEqual({
+        activePlayerId: BOT,
+        roundNumber: 4,
+        deadlineUtc: '2026-01-01T00:01:00Z',
+      });
+      emit('TurnStarted', turn(ME, 5));
+      expect(store.roundState()).toEqual({
+        activePlayerId: ME,
+        roundNumber: 5,
+        deadlineUtc: '2026-01-01T00:00:45Z',
+      });
+    });
+
+    it('an in-tab reconnect on the same turn keeps what I already did: skip and spent guess', () => {
+      const { store, emit } = setup();
+      emit('GameState', snapshotOfMyTurn());
+      store.noteGuessSent();
+      emit('TokensChanged', { playerId: ME, tokens: 0 }); // skip: reopens the guess
+      store.noteGuessSent(); // and the guess on the new track is spent
+      expect(store.skippedThisTurn()).toBe(true);
+
+      emit('GameState', { ...snapshotOfMyTurn(), tokens: { [ME]: 0, [BOT]: 0 }, audioToken: 'live-2' });
+
+      expect(store.skippedThisTurn()).toBe(true);
+      expect(store.guessSubmitted()).toBe(true);
+      expect(store.audioToken()).toBe('live-2');
+    });
+
+    it('a snapshot of a different turn clears them', () => {
+      const { store, emit } = setup();
+      emit('GameState', snapshotOfMyTurn(3));
+      store.noteGuessSent();
+      emit('GameError', { code: GameErrorCode.SkipNotAllowed, message: 'spent' });
+
+      emit('GameState', snapshotOfMyTurn(4));
+
+      expect(store.skippedThisTurn()).toBe(false);
+      expect(store.guessSubmitted()).toBe(false);
+    });
+
+    it('a snapshot between turns clears them too', () => {
+      const { store, emit } = setup();
+      emit('GameState', snapshotOfMyTurn());
+      store.noteGuessSent();
+      emit('GameState', { ...snapshotOfMyTurn(), currentRound: null, audioToken: null });
+      expect(store.guessSubmitted()).toBe(false);
       expect(store.audioToken()).toBeNull();
     });
 

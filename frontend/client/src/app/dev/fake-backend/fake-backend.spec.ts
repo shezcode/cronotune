@@ -158,6 +158,74 @@ describe('fake backend', () => {
     expect(s.store.phase()).toBe('awaitingPlacement');
   });
 
+  describe('reconnecting mid-game and losing a seat (Gate D)', () => {
+    async function inGame(seed = 3) {
+      const s = setup(seed);
+      const code = await enterLobby(s, 5);
+      await s.hub.setReady(true);
+      await s.hub.startGame();
+      await vi.advanceTimersByTimeAsync(1000);
+      const events: { event: HubEventName; payload: unknown }[] = [];
+      for (const name of Object.values(HubEvent)) {
+        s.hub.on(name as HubEventName).subscribe((payload) => events.push({ event: name as HubEventName, payload }));
+      }
+      return { ...s, code, events, server: TestBed.inject(FakeGameServer) };
+    }
+
+    it('a dropped connection that returns is announced, then rebuilt from GameState, like the server does', async () => {
+      const g = await inGame();
+      const me = g.store.myPlayerId()!;
+      const before = { timeline: g.store.myTimeline(), round: g.store.roundState(), audio: g.store.audioToken() };
+
+      await g.hub.disconnect();
+      g.store.reset();
+      g.store.applyJoin(await firstValueFrom(g.http.post<JoinRoomResponse>(`/api/rooms/${g.code}/join`, {})));
+      await g.hub.connect();
+      await g.hub.joinRoom(g.code);
+
+      expect(g.events.map((e) => e.event)).toEqual(['PlayerConnectionChanged', 'GameState']);
+      expect(g.events[0].payload).toEqual({ playerId: me, isConnected: true });
+      expect(g.store.myTimeline()).toEqual(before.timeline);
+      expect(g.store.roundState()).toEqual(before.round);
+      expect(g.store.audioToken()).toBe(before.audio);
+      expect(g.store.phase()).toBe('awaitingPlacement');
+    });
+
+    it('a seat whose grace ran out leaves (PlayerLeft), and with too few connected the game is abandoned', async () => {
+      const g = await inGame();
+
+      g.server.expireGrace('bot-1');
+
+      expect(g.events.map((e) => e.event)).toEqual(['PlayerLeft', 'GameEnded']);
+      expect(g.events[1].payload).toEqual({ winnerId: null, finalStandings: [] });
+      expect(g.store.players().map((p) => p.playerId)).toEqual([g.store.myPlayerId()]);
+      expect(g.store.phase()).toBe('ended');
+      expect(g.store.abandoned()).toBe(true);
+      const lobby = await firstValueFrom(g.http.get<LobbyStateResponse>(`/api/rooms/${g.code}`));
+      expect(lobby.status).toBe('Abandoned');
+    });
+
+    it('a host whose grace ran out hands the role to the lowest-turn-order connected seat, in the server\'s order', async () => {
+      const g = await inGame();
+
+      g.server.expireGrace(g.store.myPlayerId()!);
+
+      expect(g.events.map((e) => e.event)).toEqual(['PlayerLeft', 'HostChanged', 'GameEnded']);
+      expect(g.events[1].payload).toEqual({ playerId: 'bot-1' });
+      expect(g.store.host()).toBe('bot-1');
+    });
+
+    it('stops the clock: nothing more happens in an abandoned game', async () => {
+      const g = await inGame();
+      g.server.expireGrace('bot-1');
+      g.events.length = 0;
+
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      expect(g.events).toEqual([]);
+    });
+  });
+
   it("ignores the host's SetReady without an event: the host is ready from seating (spec §7.1)", async () => {
     const s = setup();
     await enterLobby(s, 3);
@@ -170,7 +238,7 @@ describe('fake backend', () => {
     expect(s.store.players().find((p) => p.playerId === s.store.myPlayerId())?.isReady).toBe(true);
   });
 
-  it('sends currentRound null (and no audioToken) when the snapshot lands between turns', async () => {
+  it('sends currentRound null (and a null audioToken) when the snapshot lands between turns', async () => {
     const s = setup(3);
     const code = await enterLobby(s, 5);
     await s.hub.setReady(true);
@@ -186,7 +254,7 @@ describe('fake backend', () => {
 
     expect(snapshots).toHaveLength(1);
     expect(snapshots[0].currentRound).toBeNull();
-    expect(snapshots[0].audioToken).toBeUndefined();
+    expect(snapshots[0].audioToken).toBeNull(); // the server sends the key with a null, not nothing
     expect(Object.values(snapshots[0].tokens).every((n) => typeof n === 'number')).toBe(true);
     expect(s.store.roundState()).toBeNull();
   });
@@ -358,7 +426,7 @@ describe('fake backend', () => {
       const first = g.track();
       await g.hub.submitGuess({ title: first.title, artist: first.artist }); // earns the token to spend
       expect(g.store.myTokens()).toBe(1);
-      const roundId = g.store.roundState()!.roundId;
+      const roundNumber = g.store.roundState()!.roundNumber;
       const oldAudio = g.store.audioToken();
       g.events.length = 0;
 
@@ -367,7 +435,7 @@ describe('fake backend', () => {
       expect(g.events).toEqual(['TokensChanged', 'AudioReady']);
       expect(g.store.myTokens()).toBe(0);
       expect(g.store.skippedThisTurn()).toBe(true);
-      expect(g.store.roundState()?.roundId).toBe(roundId);
+      expect(g.store.roundState()?.roundNumber).toBe(roundNumber);
       expect(g.store.audioToken()).not.toBe(oldAudio);
       expect(g.track()).not.toBe(first);
 

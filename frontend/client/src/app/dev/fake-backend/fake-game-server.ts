@@ -72,6 +72,8 @@ interface Room {
   hostPlayerId: PlayerId | null;
   started: boolean;
   ended: boolean;
+  /** Ended because too few seats stayed connected (the server's `Abandoned`), not because someone won. */
+  abandoned: boolean;
 }
 
 interface Round {
@@ -132,6 +134,7 @@ export class FakeGameServer {
       hostPlayerId: null,
       started: false,
       ended: false,
+      abandoned: false,
     };
     return { roomCode: this.room.code, sessionId: this.room.sessionId };
   }
@@ -161,7 +164,7 @@ export class FakeGameServer {
     return {
       roomCode: room.code,
       sessionId: room.sessionId,
-      status: room.ended ? 'Finished' : room.started ? 'InProgress' : 'Lobby',
+      status: room.abandoned ? 'Abandoned' : room.ended ? 'Finished' : room.started ? 'InProgress' : 'Lobby',
       deck: { id: deck.id, name: deck.name, region: deck.region },
       targetCards: room.targetCards,
       hostPlayerId: room.hostPlayerId,
@@ -177,6 +180,9 @@ export class FakeGameServer {
 
   detach(): void {
     this.sink = null;
+    // Like the server: in a game a dropped connection only marks the seat disconnected (nobody is left to tell).
+    const me = this.room?.started ? this.room.players.find((p) => p.playerId === this.humanId) : undefined;
+    if (me) me.isConnected = false;
   }
 
   joinHub(roomCode: RoomCode, playerId: PlayerId): void {
@@ -185,9 +191,14 @@ export class FakeGameServer {
       return this.error(GameErrorCode.NoSuchSeat, 'There is no such room (the fake server forgets on restart).');
     }
     const me = room.players.find((p) => p.playerId === playerId)!;
+    const wasConnected = me.isConnected;
     me.isConnected = true;
     this.humanId = playerId;
-    if (room.started && this.round) return this.sendSnapshot();
+    if (room.started) {
+      // In a game the server announces a returning seat, then rebuilds the caller's board (spec §7.6).
+      if (!wasConnected) this.emit('PlayerConnectionChanged', { playerId, isConnected: true });
+      return this.sendSnapshot();
+    }
     this.emit('PlayerJoined', { playerId, displayName: me.displayName, turnOrder: me.turnOrder });
   }
 
@@ -286,6 +297,33 @@ export class FakeGameServer {
       return this.error(GameErrorCode.InvalidPlacement, 'Choose a gap between adjacent cards or an edge of your timeline.');
     }
     this.resolve(round, claim);
+  }
+
+  /**
+   * Stands in for a seat's 2-minute reconnect grace running out (spec §7.6), which no timer here waits for:
+   * `PlayerLeft`, `HostChanged` when it was the host's, and `GameEnded` with no winner and no standings once
+   * fewer than two seats stay connected. Dev and test trigger only.
+   */
+  expireGrace(playerId: PlayerId): void {
+    const room = this.room;
+    const gone = room?.players.find((p) => p.playerId === playerId);
+    if (!room || !gone || !room.started || room.ended) return;
+
+    room.players = room.players.filter((p) => p !== gone);
+    this.timelines.delete(playerId);
+    this.tokens.delete(playerId);
+    this.emit('PlayerLeft', { playerId });
+    if (room.hostPlayerId === playerId) {
+      room.hostPlayerId = this.sortedPlayers().find((p) => p.isConnected)?.playerId ?? null;
+      this.emit('HostChanged', { playerId: room.hostPlayerId });
+    }
+    if (room.players.filter((p) => p.isConnected).length < 2) {
+      // Abandoned: nothing is scored, and the turn clock stops.
+      this.dispose();
+      room.ended = true;
+      room.abandoned = true;
+      this.emit('GameEnded', { winnerId: null, finalStandings: [] });
+    }
   }
 
   dispose(): void {
@@ -415,7 +453,7 @@ export class FakeGameServer {
         roundNumber: round.roundNumber,
         deadlineUtc: round.deadlineUtc,
       },
-      audioToken: round?.audioToken,
+      audioToken: round?.audioToken ?? null,
     });
   }
 

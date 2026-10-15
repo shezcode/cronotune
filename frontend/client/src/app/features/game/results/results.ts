@@ -12,8 +12,10 @@ import { GameStore } from '../../../state/game.store';
   template: `
     <main class="results">
       <h1>Game over</h1>
-      @if (!hasResult()) {
-        <p>No results to show.</p>
+      @if (store.abandoned()) {
+        <p data-testid="abandoned">The game was abandoned: too few players stayed connected.</p>
+      } @else if (!hasResult()) {
+        <p>The game is over. The final standings are not available.</p>
       } @else if (winnerName(); as name) {
         <p data-testid="winner">🏆 {{ name }} wins!</p>
       } @else {
@@ -29,7 +31,7 @@ import { GameStore } from '../../../state/game.store';
   `,
 })
 export class Results {
-  private readonly store = inject(GameStore);
+  protected readonly store = inject(GameStore);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
 

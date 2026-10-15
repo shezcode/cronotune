@@ -11,6 +11,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
     [isMyTurn]="isMyTurn()"
     [tokens]="tokens()"
     [skippedThisTurn]="skipped()"
+    [guessSubmitted]="guessSubmitted()"
     (guess)="guesses.push($event)"
     (skip)="skips = skips + 1"
   />`,
@@ -20,6 +21,7 @@ class Host {
   isMyTurn = signal(true);
   tokens = signal(1);
   skipped = signal(false);
+  guessSubmitted = signal(false);
   guesses: SubmitGuessArgs[] = [];
   skips = 0;
 }
@@ -69,25 +71,38 @@ describe('GuessPanel', () => {
     expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(false);
   });
 
-  // The server takes one guess per track (GuessAlreadySubmitted) and says nothing about a wrong one.
-  it('locks after one guess, until a skip brings a new track', async () => {
+  // The server takes one guess per track (GuessAlreadySubmitted) and says nothing about a wrong one. The
+  // store owns the lock (it survives a reconnect and learns of a spent guess from the server), the panel shows it.
+  it('locks while the store says the guess is spent, until a skip brings a new track', async () => {
     const { fixture, host, q, type } = await setup();
     await type('title', 'a');
     await type('artist', 'b');
     q('submit-guess')!.click();
     await fixture.whenStable();
-
     expect(host.guesses).toHaveLength(1);
+
+    host.guessSubmitted.set(true);
+    await fixture.whenStable();
+
     expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(true);
     expect(q<HTMLInputElement>('title')!.disabled).toBe(true);
     expect(q<HTMLButtonElement>('skip')!.disabled).toBe(false);
 
     host.skipped.set(true);
+    host.guessSubmitted.set(false);
     host.tokens.set(0);
     await fixture.whenStable();
 
     expect(q<HTMLInputElement>('title')!.disabled).toBe(false);
     expect(q<HTMLInputElement>('title')!.value).toBe('');
+  });
+
+  it('opens locked when the guess was already spent (a refreshed tab that the server told so)', async () => {
+    const { fixture, host, q } = await setup();
+    host.guessSubmitted.set(true);
+    await fixture.whenStable();
+    expect(q<HTMLInputElement>('title')!.disabled).toBe(true);
+    expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(true);
   });
 
   it.each<GamePhase>(['placementLocked', 'revealed', 'ended', 'lobby'])(

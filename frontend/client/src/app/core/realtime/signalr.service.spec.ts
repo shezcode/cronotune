@@ -9,6 +9,7 @@ import { signal } from '@angular/core';
 
 function setup(apiBase = '') {
   const connection = new FakeHubConnection();
+  const second = new FakeHubConnection();
   const created: HubConnectionOptions[] = [];
   const token = signal<string | null>('tok-1');
   TestBed.configureTestingModule({
@@ -19,12 +20,12 @@ function setup(apiBase = '') {
         provide: HUB_CONNECTION_FACTORY,
         useValue: (options: HubConnectionOptions) => {
           created.push(options);
-          return connection;
+          return created.length === 1 ? connection : second;
         },
       },
     ],
   });
-  return { service: TestBed.inject(SignalrService), connection, created, token };
+  return { service: TestBed.inject(SignalrService), connection, second, created, token };
 }
 
 describe('SignalrService', () => {
@@ -136,6 +137,97 @@ describe('SignalrService', () => {
     connection.simulateReconnected();
 
     expect(connection.invocations).toEqual([]);
+  });
+
+  describe('when the automatic retries give up (a phone locked through the whole retry window)', () => {
+    const setVisibility = (state: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const flush = () => new Promise((resolve) => setTimeout(resolve));
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    it('opens a fresh connection and rejoins the room once the tab is visible again', async () => {
+      const { service, connection, second, created } = setup();
+      await service.connect();
+      await service.joinRoom('ABC123');
+
+      connection.simulateClosed();
+      expect(service.connectionState()).toBe('disconnected');
+      setVisibility('hidden');
+      await flush();
+      expect(created).toHaveLength(1);
+
+      setVisibility('visible');
+      await flush();
+
+      expect(created).toHaveLength(2);
+      expect(second.started).toBe(true);
+      expect(second.invocations).toEqual([{ method: 'JoinRoom', args: [{ roomCode: 'ABC123' }] }]);
+      expect(service.connectionState()).toBe('connected');
+    });
+
+    it('resumes only once, however often the tab flips back and forth', async () => {
+      const { service, connection, created } = setup();
+      await service.connect();
+      await service.joinRoom('ABC123');
+      connection.simulateClosed();
+
+      setVisibility('visible');
+      setVisibility('visible');
+      await flush();
+
+      expect(created).toHaveLength(2);
+    });
+
+    it('tries again on the next visibility change when the server is still unreachable', async () => {
+      const { service, connection, second, created } = setup();
+      await service.connect();
+      await service.joinRoom('ABC123');
+      connection.simulateClosed();
+      second.startError = new Error('still down');
+
+      setVisibility('visible');
+      await flush();
+      expect(service.connectionState()).toBe('disconnected');
+
+      second.startError = null;
+      setVisibility('visible');
+      await flush();
+
+      expect(created).toHaveLength(3);
+      expect(service.connectionState()).toBe('connected');
+    });
+
+    it.each([
+      ['leaving the room', (service: SignalrService) => service.leaveRoom()],
+      ['disconnecting on purpose', (service: SignalrService) => service.disconnect()],
+    ])('stops waiting for the tab once the player is done: %s', async (_name, finish) => {
+      const { service, connection, created } = setup();
+      await service.connect();
+      await service.joinRoom('ABC123');
+      connection.simulateClosed(); // retries gave up: now waiting for the tab
+      await finish(service).catch(() => undefined); // leaveRoom has no connection left to tell
+
+      setVisibility('visible');
+      await flush();
+
+      expect(created).toHaveLength(1);
+    });
+
+    it('does nothing when no room was joined', async () => {
+      const { service, connection, created } = setup();
+      await service.connect();
+      connection.simulateClosed();
+
+      setVisibility('visible');
+      await flush();
+
+      expect(created).toHaveLength(1);
+    });
   });
 
   describe('SeatTakenOver (a newer connection took this seat)', () => {

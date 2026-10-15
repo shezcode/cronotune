@@ -6,7 +6,7 @@ import { GameBoard } from './game-board';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { RoomsApi } from '../../../core/api/rooms.api';
-import { GameErrorCode, HubEvent, HubEventMap, HubEventName, RoundResolvedEvent } from '../../../core/api/contract';
+import { GameErrorCode, GameStateEvent, HubEvent, HubEventMap, HubEventName, RoundResolvedEvent } from '../../../core/api/contract';
 
 const player = (playerId: string, turnOrder: number) => ({
   playerId,
@@ -14,6 +14,20 @@ const player = (playerId: string, turnOrder: number) => ({
   turnOrder,
   isConnected: true,
   isReady: true,
+});
+
+/** A reconnecting caller's snapshot: me and the bot, one starting card each, nobody up unless a round is given. */
+const snapshot = (currentRound: GameStateEvent['currentRound'] = null): GameStateEvent => ({
+  players: [player('me', 0), player('bot', 1)],
+  turnOrder: ['me', 'bot'],
+  hostPlayerId: 'me',
+  tokens: { me: 0, bot: 0 },
+  timelines: [
+    { playerId: 'me', cards: [{ title: 'Mine', artist: 'A', releaseYear: 1990 }] },
+    { playerId: 'bot', cards: [{ title: 'Theirs', artist: 'B', releaseYear: 2000 }] },
+  ],
+  currentRound,
+  audioToken: currentRound ? 'tok' : null,
 });
 
 const resolved: RoundResolvedEvent = {
@@ -24,7 +38,7 @@ const resolved: RoundResolvedEvent = {
   tokenAwarded: false,
 };
 
-async function setup(seated = true) {
+async function setup({ seated = true, status = 'InProgress', roomGone = false } = {}) {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   const subjects = new Map<HubEventName, Subject<unknown>>(
@@ -39,6 +53,9 @@ async function setup(seated = true) {
     useSkipToken: vi.fn().mockResolvedValue(undefined),
   };
   const rooms = {
+    lobby: roomGone
+      ? vi.fn().mockRejectedValue(new Error('404'))
+      : vi.fn().mockResolvedValue({ status }),
     join: vi.fn().mockResolvedValue({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [player('me', 0)] }),
   };
   const snackBar = { open: vi.fn() };
@@ -100,7 +117,7 @@ describe('GameBoard', () => {
   });
 
   it('a refreshed tab (no seat yet) re-joins over REST for its seat id before the hub; a seated one does not', async () => {
-    const fresh = await setup(false);
+    const fresh = await setup({ seated: false });
     expect(fresh.rooms.join).toHaveBeenCalledWith('ABC123');
     expect(fresh.rooms.join.mock.invocationCallOrder[0]).toBeLessThan(fresh.hub.connect.mock.invocationCallOrder[0]);
     expect(fresh.store.myPlayerId()).toBe('me');
@@ -108,6 +125,53 @@ describe('GameBoard', () => {
     TestBed.resetTestingModule();
     const seated = await setup();
     expect(seated.rooms.join).not.toHaveBeenCalled();
+  });
+
+  describe('a snapshot between turns (a rejoin: the game may have ended while this tab was away)', () => {
+    it.each([
+      ['Abandoned', true],
+      ['Finished', false],
+    ] as const)('a %s room ends the board: the snapshot has no phase, so the room status says so', async (status, abandoned) => {
+      const { rooms, store, emit, settle } = await setup({ status });
+      emit('GameState', snapshot());
+      await settle();
+
+      expect(rooms.lobby).toHaveBeenCalledWith('ABC123');
+      expect(store.phase()).toBe('ended');
+      expect(store.abandoned()).toBe(abandoned);
+    });
+
+    it('a game still in progress just waits for the next TurnStarted', async () => {
+      const { rooms, store, emit, settle, turn } = await setup();
+      emit('GameState', snapshot());
+      await settle();
+
+      expect(rooms.lobby).toHaveBeenCalledTimes(1);
+      expect(store.phase()).toBe('revealed');
+      await turn('me', 2);
+      expect(store.phase()).toBe('awaitingPlacement');
+    });
+
+    it('asks nothing when a round is open, or between turns after a live reveal', async () => {
+      const { rooms, emit, settle, startGame, turn } = await setup();
+      await startGame();
+      await turn('me');
+      emit('RoundResolved', resolved);
+      await settle();
+      emit('GameState', snapshot({ activePlayerId: 'me', roundNumber: 2, deadlineUtc: '2099-01-01T00:00:45Z' }));
+      await settle();
+
+      expect(rooms.lobby).not.toHaveBeenCalled();
+    });
+
+    it('ignores a status lookup that fails: the hub path reports connection trouble', async () => {
+      const { snackBar, store, emit, settle } = await setup({ roomGone: true });
+      emit('GameState', snapshot());
+      await settle();
+
+      expect(store.phase()).toBe('revealed');
+      expect(snackBar.open).not.toHaveBeenCalled();
+    });
   });
 
   it('drives a whole round: turn, audio, placement, lock, reveal, next turn', async () => {
@@ -184,6 +248,29 @@ describe('GameBoard', () => {
 
     expect(hub.submitGuess).toHaveBeenCalledWith({ title: 'Song', artist: 'Band' });
     expect(hub.useSkipToken).toHaveBeenCalled();
+  });
+
+  it('keeps the guess locked through a reconnect on the same turn, and a refused repeat locks a fresh tab', async () => {
+    const { store, emit, settle, q, startGame, turn } = await setup();
+    await startGame();
+    await turn('me');
+    const guess = async () => {
+      q<HTMLInputElement>('title')!.value = 'Song';
+      q<HTMLInputElement>('title')!.dispatchEvent(new Event('input'));
+      q<HTMLInputElement>('artist')!.value = 'Band';
+      q<HTMLInputElement>('artist')!.dispatchEvent(new Event('input'));
+      await settle();
+      q('submit-guess')!.click();
+      await settle();
+    };
+    await guess();
+    expect(store.guessSubmitted()).toBe(true);
+    expect(q<HTMLInputElement>('title')!.disabled).toBe(true);
+
+    // SignalR reconnected and the server re-sent the snapshot of the same turn.
+    emit('GameState', snapshot({ activePlayerId: 'me', roundNumber: 1, deadlineUtc: '2099-01-01T00:00:45Z' }));
+    await settle();
+    expect(q<HTMLInputElement>('title')!.disabled).toBe(true);
   });
 
   it('shows a countdown on the deadline during placement', async () => {

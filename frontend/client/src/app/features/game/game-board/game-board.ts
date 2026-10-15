@@ -50,6 +50,7 @@ const ERROR_MS = 5000;
         [isMyTurn]="store.isMyTurn()"
         [tokens]="store.myTokens()"
         [skippedThisTurn]="store.skippedThisTurn()"
+        [guessSubmitted]="store.guessSubmitted()"
         (guess)="guess($event)"
         (skip)="skip()"
       />
@@ -98,6 +99,15 @@ export class GameBoard implements OnInit {
       this.placing.set(false);
     });
 
+    // A snapshot between turns with no live reveal behind it is either the pause before the next TurnStarted
+    // or a game that ended while this tab was away: GameState carries no phase and the server keeps no result
+    // to resend. The room's status tells them apart.
+    effect(() => {
+      if (this.store.phase() === 'revealed' && this.store.lastReveal() === null) {
+        void this.endIfFinished();
+      }
+    });
+
     effect((onCleanup) => {
       if (this.store.phase() !== 'ended') return;
       const timer = setTimeout(
@@ -119,11 +129,21 @@ export class GameBoard implements OnInit {
   }
 
   protected guess(guess: SubmitGuessArgs): void {
+    this.store.noteGuessSent();
     void this.hub.submitGuess(guess);
   }
 
   protected skip(): void {
     void this.hub.useSkipToken();
+  }
+
+  private async endIfFinished(): Promise<void> {
+    try {
+      const { status } = await this.rooms.lobby(this.roomCode());
+      if (status === 'Finished' || status === 'Abandoned') this.store.markEnded(status);
+    } catch {
+      // the hub path reports connection trouble; an unreachable status is not a reason to end the game
+    }
   }
 
   private async rejoin(): Promise<void> {
