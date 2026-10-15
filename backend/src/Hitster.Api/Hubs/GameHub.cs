@@ -20,6 +20,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public sealed record SubmitGuessRequest(string? Title, string? Artist);
 
+    public sealed record SubmitPlacementRequest(int? LowerBoundYear, int? UpperBoundYear);
+
     public static string GroupName(RoomCode roomCode) => roomCode.Value;
 
     // The seat this connection attached to, or null before JoinRoom.
@@ -73,6 +75,17 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
         }
 
         return AsAttachedSeatAsync(seat => coordinator.SubmitGuessAsync(seat, request.Title, request.Artist));
+    }
+
+    public Task SubmitPlacement(SubmitPlacementRequest? request)
+    {
+        if (request is null || request.LowerBoundYear > request.UpperBoundYear)
+        {
+            return TellCallerAsync(new GameError(GameErrorCodes.InvalidPlacement, "Submit a valid year interval."));
+        }
+
+        return AsAttachedSeatAsync(seat => coordinator.SubmitPlacementAsync(seat,
+            new YearInterval(request.LowerBoundYear, request.UpperBoundYear)));
     }
 
     public Task StartGame() => AsAttachedSeatAsync(seat => coordinator.StartGameAsync(seat));

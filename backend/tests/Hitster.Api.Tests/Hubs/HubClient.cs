@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.SignalR.Protocol;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hitster.Api.Tests.Hubs;
 
@@ -12,7 +14,8 @@ public sealed class HubClient : IAsyncDisposable
     private static readonly string[] EventNames =
     [
         "PlayerJoined", "PlayerLeft", "PlayerConnectionChanged", "PlayerReadyChanged", "HostChanged", "GameStarted",
-        "GameError", "TurnStarted", "GameEnded", "TokensChanged",
+        "GameError", "TurnStarted", "GameEnded", "TokensChanged", "PlacementLocked", "RoundResolved",
+        "TimelineChanged", "AudioReady", "GameState",
     ];
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
@@ -26,13 +29,16 @@ public sealed class HubClient : IAsyncDisposable
         _connection = connection;
         foreach (var name in EventNames)
         {
-            _connection.On<JsonElement>(name, payload => Record(name, payload));
+            _connection.On<JsonElement>(name, _ => { });
         }
     }
 
     public static async Task<HubClient> ConnectAsync(TestServer server, string token)
     {
-        var connection = new HubConnectionBuilder()
+        HubClient? client = null;
+        var builder = new HubConnectionBuilder();
+        builder.Services.AddSingleton<IHubProtocol>(new RecordingHubProtocol((name, payload) => client!.Record(name, payload)));
+        var connection = builder
             .WithUrl(new Uri(server.BaseAddress, $"hubs/game?access_token={Uri.EscapeDataString(token)}"), options =>
             {
                 options.Transports = HttpTransportType.WebSockets;
@@ -41,7 +47,7 @@ public sealed class HubClient : IAsyncDisposable
                     new(server.CreateWebSocketClient().ConnectAsync(context.Uri, cancellationToken));
             })
             .Build();
-        var client = new HubClient(connection);
+        client = new HubClient(connection);
         await connection.StartAsync();
         return client;
     }
@@ -82,6 +88,17 @@ public sealed class HubClient : IAsyncDisposable
 
     public Task<JsonElement> WaitForErrorAsync(string code, int nth = 1) =>
         WaitForAsync("GameError", payload => payload.GetProperty("code").GetString() == code, nth);
+
+    public IReadOnlyList<(string Name, JsonElement Payload)> Received
+    {
+        get
+        {
+            lock (_received)
+            {
+                return _received.ToList();
+            }
+        }
+    }
 
     public bool HasReceived(string name, Func<JsonElement, bool>? match = null)
     {

@@ -1,4 +1,5 @@
 using Hitster.Domain.ValueObjects;
+using Hitster.Domain.Rules;
 
 namespace Hitster.Application.Game;
 
@@ -63,6 +64,14 @@ public sealed record GameStarted(
 public sealed record TurnStarted(Guid RoundId, Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc)
     : GameEvent(Audience.Room);
 
+public sealed record PlacementLocked(Guid PlayerId, int? LowerBoundYear, int? UpperBoundYear) : GameEvent(Audience.Room);
+
+public sealed record RoundResolved(
+    Guid RoundId, CardFace Track, PlacementOutcome Outcome, Guid? AwardedToPlayerId, bool TokenAwarded)
+    : GameEvent(Audience.Room);
+
+public sealed record TimelineChanged(Guid PlayerId, IReadOnlyList<CardFace> Cards) : GameEvent(Audience.Room);
+
 public sealed record TokensChanged(Guid PlayerId, int Tokens) : GameEvent(Audience.Room);
 
 // A seat's place at the end of a game, most cards first.
@@ -77,6 +86,8 @@ public sealed record GameError(string Code, string Message) : GameEvent(Audience
 // is not here: REST join answers a full room with 409 and the hub never seats anyone.
 public static class GameErrorCodes
 {
+    public const string PlacementNotAllowed = nameof(PlacementNotAllowed);
+    public const string InvalidPlacement = nameof(InvalidPlacement);
     public const string InvalidGuess = nameof(InvalidGuess);
     public const string GuessNotAllowed = nameof(GuessNotAllowed);
     public const string GuessAlreadySubmitted = nameof(GuessAlreadySubmitted);

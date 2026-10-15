@@ -53,6 +53,20 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             ended.WinnerId,
             FinalStandings = ended.FinalStandings.Select(standing => new { standing.PlayerId, standing.Cards }),
         },
+        PlacementLocked locked => new { locked.PlayerId, locked.LowerBoundYear, locked.UpperBoundYear },
+        RoundResolved resolved => new
+        {
+            resolved.RoundId,
+            Track = new { resolved.Track.Title, resolved.Track.Artist, resolved.Track.ReleaseYear },
+            Outcome = resolved.Outcome.ToString(),
+            resolved.AwardedToPlayerId,
+            resolved.TokenAwarded,
+        },
+        TimelineChanged changed => new
+        {
+            changed.PlayerId,
+            Cards = changed.Cards.Select(card => new { card.Title, card.Artist, card.ReleaseYear }),
+        },
         TokensChanged changed => new { changed.PlayerId, changed.Tokens },
         GameError error => new { error.Code, error.Message },
         _ => throw new InvalidOperationException($"No wire shape for {gameEvent.GetType().Name}."),

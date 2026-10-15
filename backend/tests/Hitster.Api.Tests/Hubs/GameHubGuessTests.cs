@@ -8,12 +8,16 @@ namespace Hitster.Api.Tests.Hubs;
 
 public sealed partial class GameHubTests
 {
-    private async Task<(string Code, Player Host, Player Guest)> StartedGameAsync()
+    private async Task<(string Code, Player Host, Player Guest)> StartedGameAsync(Action<GameSession>? beforeTurn = null)
     {
         var (code, _, host, guest) = await LobbyAsync(trackTitle: "Don't Stop Me Now (2011 Remaster)");
         await guest.Hub.InvokeAsync("SetReady", new { ready = true });
         await host.Hub.InvokeAsync("StartGame");
         await host.Hub.WaitForAsync("GameStarted");
+        if (beforeTurn is not null)
+        {
+            await SetSessionAsync(code, beforeTurn);
+        }
         _time.Advance(TimeSpan.FromSeconds(5));
         await _factory.Services.GetRequiredService<DeadlineScannerService>().ScanOnceAsync();
         await host.Hub.WaitForAsync("TurnStarted");

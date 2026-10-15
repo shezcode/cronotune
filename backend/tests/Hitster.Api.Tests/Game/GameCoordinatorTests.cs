@@ -94,10 +94,16 @@ public sealed class GameCoordinatorTests
         _time.Advance(TimeSpan.FromSeconds(5));
         var first = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.ProcessDeadlinesAsync(session.RoomCode)));
         Assert.Equal(host.SeatId, first.ActivePlayerId);
+        // The timeout now performs real placement. Make the current track newer than every starting card.
+        session.CurrentTrack = TrackFrom(2000);
         _time.Advance(TimeSpan.FromSeconds(45));
-        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        var resolved = await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.Collection(resolved,
+            item => Assert.IsType<PlacementLocked>(item),
+            item => Assert.Equal(Hitster.Domain.Rules.PlacementOutcome.Correct, Assert.IsType<RoundResolved>(item).Outcome),
+            item => Assert.IsType<TimelineChanged>(item));
         Assert.Equal(GamePhase.BetweenTurns, session.Phase);
-        Assert.Single(session.FindSeat(host.SeatId)!.Timeline.Cards);
+        Assert.Equal(2, session.FindSeat(host.SeatId)!.Timeline.Cards.Count);
         _time.Advance(TimeSpan.FromSeconds(5));
         var next = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.ProcessDeadlinesAsync(session.RoomCode)));
         Assert.Equal(guest.SeatId, next.ActivePlayerId);

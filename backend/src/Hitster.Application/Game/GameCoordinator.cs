@@ -233,6 +233,57 @@ public sealed class GameCoordinator(
             return Task.FromResult(events);
         }, cancellationToken);
 
+    public Task<IReadOnlyList<GameEvent>> SubmitPlacementAsync(
+        SeatConnection caller, YearInterval interval, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.AwaitingPlacement || session.PlacementLocked
+                || session.CurrentTrack is null || session.PhaseDeadline is not { } deadline || deadline <= time.GetUtcNow())
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.PlacementNotAllowed, "Placements must be submitted before the turn deadline and may only be locked once.")]);
+            }
+
+            if (session.ActivePlayerId != seat.Id)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can submit a placement.")]);
+            }
+
+            return Task.FromResult(ResolvePlacement(session, seat, interval));
+        }, cancellationToken);
+
+    // Manual placements and the scanner share resolution under the room lock. Snapshot the mystery track and
+    // actual token award before EndTurn clears them; only the reveal and later events carry the card face.
+    private IReadOnlyList<GameEvent> ResolvePlacement(GameSession session, GamePlayer seat, YearInterval interval)
+    {
+        var track = session.CurrentTrack!;
+        var outcome = PlacementValidator.Validate(seat.Timeline, interval, track.ReleaseYear);
+        if (outcome == PlacementOutcome.Illegal)
+        {
+            return [new GameError(GameErrorCodes.InvalidPlacement, "Choose a gap between adjacent cards or an edge of your timeline.")];
+        }
+
+        session.PlacementLocked = true;
+        var revealed = new CardFace(track.Title, track.Artist, track.ReleaseYear);
+        var tokenAwarded = session.TokenAwardedForCurrentTrack;
+        var roundId = session.RoundId!.Value;
+        var cardAwarded = outcome == PlacementOutcome.Correct;
+        var ended = _rounds.EndTurn(session, cardAwarded);
+        List<GameEvent> events =
+        [
+            new PlacementLocked(seat.Id, interval.LowerBound, interval.UpperBound),
+            new RoundResolved(roundId, revealed, outcome, cardAwarded ? seat.Id : null, tokenAwarded),
+        ];
+        if (cardAwarded)
+        {
+            events.Add(new TimelineChanged(seat.Id,
+                [.. seat.Timeline.Cards.Select(card => new CardFace(card.Title, card.Artist, card.ReleaseYear))]));
+        }
+        events.AddRange(ended);
+        return events;
+    }
+
     // The next turn starts once the pause between turns is over. Driven by the deadline scanner (step 6.4), not by a
     // client. Throws if the room is not between turns.
     public Task<IReadOnlyList<GameEvent>> BeginTurnAsync(RoomCode roomCode, CancellationToken cancellationToken = default) =>
@@ -275,13 +326,19 @@ public sealed class GameCoordinator(
             IReadOnlyList<GameEvent> events = action switch
             {
                 DeadlineAction.BeginTurn => [_rounds.BeginTurn(session)],
-                // Step 7.2 replaces this with real auto-placement and RoundResolved.
-                DeadlineAction.AutoSubmit => _rounds.EndTurn(session, cardAwarded: false),
+                DeadlineAction.AutoSubmit => AutoPlace(session),
                 _ => NoEvents,
             };
             return await PublishAsync(roomCode, callerConnectionId: null, events);
         }, cancellationToken, recordActivity: false);
         return result.Found ? result.Value! : NoEvents;
+    }
+
+    private IReadOnlyList<GameEvent> AutoPlace(GameSession session)
+    {
+        var active = session.FindSeat(session.ActivePlayerId!.Value)!;
+        return ResolvePlacement(session, active,
+            new YearInterval(active.Timeline.Cards.LastOrDefault()?.ReleaseYear, null));
     }
 
     private IReadOnlyList<GameEvent> StartFailed(Exception exception, GameSession session)

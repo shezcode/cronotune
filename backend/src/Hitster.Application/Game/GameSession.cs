@@ -93,10 +93,10 @@ public sealed class GameSession
 
     public bool HasGuessedCurrentTrack { get; set; }
 
-    // Reports the actual award, including false at the cap; RoundResolved will consume this in 7.2.
+    // Reports the actual award, including false at the cap; RoundResolved consumes this before EndTurn clears the track.
     public bool TokenAwardedForCurrentTrack { get; set; }
 
-    // Set by placement resolution (step 7.2). Guesses are accepted only before the placement locks.
+    // Set by placement resolution. Guesses are accepted only before the placement locks.
     public bool PlacementLocked { get; set; }
 
     // The identity that created the room. It is the host once it has a seat (CONTEXT.md).
