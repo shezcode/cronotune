@@ -78,7 +78,26 @@ public sealed class GameSession
     public Guid? ActivePlayerId { get; set; }
 
     // The mystery track. Its identity must NEVER reach a client before RoundResolved (spec.md §7.4, §9).
-    public Track? CurrentTrack { get; set; }
+    private Track? _currentTrack;
+
+    public Track? CurrentTrack
+    {
+        get => _currentTrack;
+        set
+        {
+            _currentTrack = value;
+            HasGuessedCurrentTrack = false;
+            TokenAwardedForCurrentTrack = false;
+        }
+    }
+
+    public bool HasGuessedCurrentTrack { get; set; }
+
+    // Reports the actual award, including false at the cap; RoundResolved will consume this in 7.2.
+    public bool TokenAwardedForCurrentTrack { get; set; }
+
+    // Set by placement resolution (step 7.2). Guesses are accepted only before the placement locks.
+    public bool PlacementLocked { get; set; }
 
     // The identity that created the room. It is the host once it has a seat (CONTEXT.md).
     public required Guid CreatorIdentityId { get; init; }

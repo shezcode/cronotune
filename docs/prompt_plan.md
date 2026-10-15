@@ -13,9 +13,9 @@
 
 ## Progress
 
-**31 of 60 steps done (52%).** Last updated 2026-10-15.
+**32 of 60 steps done (53%).** Last updated 2026-10-15.
 
-**Next up: Step 7.1 — SubmitGuess and token award.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 7.2 — SubmitPlacement, resolution, and the anti-cheat invariant.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -40,7 +40,7 @@ self-contained work.
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
-| 7 | Round loop completion | 0/4 | not started |
+| 7 | Round loop completion | 1/4 | in progress |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
 | 10 | Frontend foundations | 0/5 | not started |
@@ -104,8 +104,8 @@ self-contained work.
 
 **Chunk 7 — Round loop completion**
 
-- [ ] **7.1 SubmitGuess and token award ← next** `[sonnet]`
-- [ ] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant `[opus]`
+- [x] 7.1 SubmitGuess and token award
+- [ ] **7.2 SubmitPlacement, resolution, and the anti-cheat invariant ← next** `[opus]`
 - [ ] 7.3 UseSkipToken `[sonnet]`
 - [ ] 7.4 Win condition and audit persistence `[opus]`
 
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 219 passing, 128 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 242 passing, 151 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
+| Frontend (`frontend/client`) | 148 tests passing; test build passes; no frontend source changes in step 7.1 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -217,8 +217,8 @@ each is your call:
 - [x] **Deck exhaustion**: end the game; most cards wins; a tie means no winner. Confirmed and built in step 6.3.
 - [ ] **Ranking non-winners** (step 7.4): default is by cards held, with ties sharing a rank (1, 2, 2, 4).
 - [x] **`targetCards` range** (step 5.2): 2–20, default 10.
-- [ ] **Token at the cap** (step 7.1): recommended that `RoundResolved.tokenAwarded` is `false` when the
-  player already holds 3 tokens.
+- [x] **Token at the cap** (step 7.1): `TokenAwardedForCurrentTrack` is false when the player already
+  holds 3 tokens; step 7.2 carries this actual-award result into `RoundResolved.tokenAwarded`.
 - [ ] **First real scrape** (step 3.1): create the Spotify app (redirect URI `http://127.0.0.1:8888/callback`),
   set `Spotify:ClientId` with user-secrets, paste your playlist links into
   `backend/src/Hitster.Tools/catalogue/playlists.txt`, and run `scrape`. Also decide whether the scraped CSVs
@@ -1231,9 +1231,9 @@ This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) s
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
 ```
 
-### Chunk 7 — Round loop completion · not started (0/4)
+### Chunk 7 — Round loop completion · in progress (1/4)
 
-**Step 7.1 · NEXT UP** `[sonnet]` · start here
+**Step 7.1 · DONE** `[sonnet]`
 
 ```text
 Step 7.1 — SubmitGuess and token award.
@@ -1257,12 +1257,26 @@ Write hub integration tests FIRST:
     wrong placement and still asserts TokensChanged fired
 Implement the SubmitGuess hub method using GuessMatcher.IsCorrect and GamePlayer.AwardToken (chunk 1 steps
 1.8/1.9) against the active GameSession. Confirm green tests.
+As built: guesses run under the room lock and require AwaitingPlacement, the active attached seat, no placement
+lock and time remaining. A valid attempt, even a wrong one, consumes the track's one guess. Assigning CurrentTrack
+resets HasGuessedCurrentTrack and TokenAwardedForCurrentTrack (new turns and, later, skips). BeginTurn resets
+PlacementLocked. The award flag records AwardToken's actual result, false at the cap; capture it before EndTurn
+clears CurrentTrack when building RoundResolved in 7.2. There are no audit/stat writes here; 7.4 must increment
+tokens_earned only for actual awards. The hub rejects missing/blank or >200-character fields with InvalidGuess;
+the 4096-byte SignalR cap rejects huge messages before deserialisation by closing the sending connection.
+Tests: 23 real-hub cases in GameHubGuessTests.cs. Since SubmitPlacement/UseSkipToken are later steps, fixtures
+prepare the placement-lock/fresh-track state and EndTurnAsync(cardAwarded: false) verifies that an earned token
+survives a turn with no card. Step 7.2 must add the actual wrong-placement → RoundResolved test and use the award
+flag (including false at the cap); step 7.3 must exercise fresh-track guessing through UseSkipToken itself.
 ```
 
-**Step 7.2 · to do** `[opus]`
+**Step 7.2 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 7.2 — SubmitPlacement, resolution, and the anti-cheat invariant.
+Integrate step 7.1's PlacementLocked and TokenAwardedForCurrentTrack state: set the lock on placement, capture the
+award flag before EndTurn clears CurrentTrack, and use it for RoundResolved.tokenAwarded. Add hub tests for a
+correct guess followed by a wrong placement (token remains) and a correct guess at the cap (tokenAwarded false).
 Read spec.md §7.2's RoundResolved row and the bolded invariant right after the event table: "RoundResolved
 is the first and only moment the year, title and artist reach the client." Read §9.1 (the threat model)
 before writing this step's tests — they should be adversarial, not just happy-path.
@@ -1296,6 +1310,8 @@ Confirm green tests, especially the adversarial one.
 
 ```text
 Step 7.3 — UseSkipToken.
+Assign the fresh draw through CurrentTrack so the per-track guess/award flags reset; preserve the turn's deadline
+and placement state. Add a hub test that guesses, skips, then guesses the fresh track once, without a second skip.
 Read spec.md §2.3 (skip returns the track to the BOTTOM of the deck, not discarded; at most one skip per
 turn even with multiple tokens).
 Write hub integration tests FIRST:

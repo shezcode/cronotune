@@ -63,6 +63,8 @@ public sealed record GameStarted(
 public sealed record TurnStarted(Guid RoundId, Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc)
     : GameEvent(Audience.Room);
 
+public sealed record TokensChanged(Guid PlayerId, int Tokens) : GameEvent(Audience.Room);
+
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards);
 
@@ -75,6 +77,10 @@ public sealed record GameError(string Code, string Message) : GameEvent(Audience
 // is not here: REST join answers a full room with 409 and the hub never seats anyone.
 public static class GameErrorCodes
 {
+    public const string InvalidGuess = nameof(InvalidGuess);
+    public const string GuessNotAllowed = nameof(GuessNotAllowed);
+    public const string GuessAlreadySubmitted = nameof(GuessAlreadySubmitted);
+    public const string NotYourTurn = nameof(NotYourTurn);
     public const string NotHost = nameof(NotHost);
     public const string NotEnoughPlayers = nameof(NotEnoughPlayers);
     public const string PlayersNotReady = nameof(PlayersNotReady);

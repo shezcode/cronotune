@@ -16,7 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hitster.Api.Tests.Hubs;
 
 // The lobby over /hubs/game (spec.md §7.1, §7.2): real HubConnections against the TestServer, seats from REST join.
-public sealed class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
+public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
 {
     private readonly ManualTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly TestDatabase _database;
@@ -63,14 +63,14 @@ public sealed class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
     }
 
     // A deck with this many playable tracks, written straight to the catalogue tables.
-    private async Task<Guid> AddDeckAsync(int playableTracks)
+    private async Task<Guid> AddDeckAsync(int playableTracks, string? trackTitle = null)
     {
         var deck = new Deck { Name = "Hub deck", Region = Region.ES, SourcePlaylistId = Guid.NewGuid().ToString("N"), IsActive = true };
         var tracks = Enumerable.Range(0, playableTracks).Select(index => new Track
         {
             SpotifyId = Guid.NewGuid().ToString("N"),
             DeezerId = Random.Shared.NextInt64(1, long.MaxValue),
-            Title = $"Song {index}",
+            Title = trackTitle ?? $"Song {index}",
             Artist = "Artist",
             ReleaseYear = 1960 + index,
             YearSource = YearSource.Deezer,
@@ -116,10 +116,11 @@ public sealed class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
         payload => payload.GetProperty("playerId").GetGuid() == playerId;
 
     // A host and a guest in one room, both attached.
-    private async Task<(string Code, Guid SessionId, Player Host, Player Guest)> LobbyAsync(int playableTracks = 20)
+    private async Task<(string Code, Guid SessionId, Player Host, Player Guest)> LobbyAsync(
+        int playableTracks = 20, string? trackTitle = null)
     {
         var hostGuest = NewGuest("Host");
-        var (code, sessionId) = await CreateRoomAsync(hostGuest, await AddDeckAsync(playableTracks));
+        var (code, sessionId) = await CreateRoomAsync(hostGuest, await AddDeckAsync(playableTracks, trackTitle));
         var hostId = await SeatAsync(hostGuest, code);
         var hostHub = await ConnectAsync(hostGuest);
         await hostHub.InvokeAsync("JoinRoom", new { roomCode = code });

@@ -21,7 +21,9 @@ builder.Services.AddScoped<GameCoordinator>();
 builder.Services.AddSingleton<DeadlineScannerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DeadlineScannerService>());
 builder.Services.AddSingleton<IGameEventPublisher, GameEventBroadcaster>();
-builder.Services.AddSignalR();
+// Two 200-character fields fit even when every character is JSON-escaped (6 bytes each).
+// Reject oversized messages at the transport before deserialising a guess DTO.
+builder.Services.AddSignalR().AddHubOptions<GameHub>(options => options.MaximumReceiveMessageSize = 4096);
 
 // Read eagerly, like the connection string: a missing or short key stops the host at startup.
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()

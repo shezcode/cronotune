@@ -1,5 +1,6 @@
 using Hitster.Application.Abstractions;
 using Hitster.Domain.Entities;
+using Hitster.Domain.Rules;
 using Hitster.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 
@@ -199,6 +200,37 @@ public sealed class GameCoordinator(
                 session.HostSeatId,
                 [.. startingCards.Select(dealt => new StartingCard(
                     dealt.Player.Id, new CardFace(dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear)))])];
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<GameEvent>> SubmitGuessAsync(
+        SeatConnection caller, string title, string artist, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.AwaitingPlacement || session.PlacementLocked
+                || session.CurrentTrack is null || session.PhaseDeadline is not { } deadline || deadline <= time.GetUtcNow())
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.GuessNotAllowed, "Guesses must be submitted before placement and the turn deadline.")]);
+            }
+
+            if (session.ActivePlayerId != seat.Id)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can submit a guess.")]);
+            }
+
+            if (session.HasGuessedCurrentTrack)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.GuessAlreadySubmitted, "You have already guessed this track.")]);
+            }
+
+            session.HasGuessedCurrentTrack = true;
+            session.TokenAwardedForCurrentTrack = GuessMatcher.IsCorrect(session.CurrentTrack, title, artist) && seat.AwardToken();
+            IReadOnlyList<GameEvent> events = session.TokenAwardedForCurrentTrack
+                ? [new TokensChanged(seat.Id, seat.Tokens)]
+                : NoEvents;
+            return Task.FromResult(events);
         }, cancellationToken);
 
     // The next turn starts once the pause between turns is over. Driven by the deadline scanner (step 6.4), not by a

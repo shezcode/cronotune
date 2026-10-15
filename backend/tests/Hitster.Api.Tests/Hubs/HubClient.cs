@@ -12,7 +12,7 @@ public sealed class HubClient : IAsyncDisposable
     private static readonly string[] EventNames =
     [
         "PlayerJoined", "PlayerLeft", "PlayerConnectionChanged", "PlayerReadyChanged", "HostChanged", "GameStarted",
-        "GameError", "TurnStarted", "GameEnded",
+        "GameError", "TurnStarted", "GameEnded", "TokensChanged",
     ];
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);

@@ -30,6 +30,7 @@ public sealed class RoundStateMachine(TimeProvider time)
 
         var deadline = time.GetUtcNow() + TurnDuration;
         session.CurrentTrack = drawPile.Draw();
+        session.PlacementLocked = false;
         session.ActivePlayerId = next.Id;
         session.RoundNumber++;
         session.RoundId = Guid.NewGuid();

@@ -53,6 +53,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             ended.WinnerId,
             FinalStandings = ended.FinalStandings.Select(standing => new { standing.PlayerId, standing.Cards }),
         },
+        TokensChanged changed => new { changed.PlayerId, changed.Tokens },
         GameError error => new { error.Code, error.Message },
         _ => throw new InvalidOperationException($"No wire shape for {gameEvent.GetType().Name}."),
     };

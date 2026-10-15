@@ -1,5 +1,6 @@
 using Hitster.Application.Game;
 using Hitster.Domain.ValueObjects;
+using Hitster.Domain.Rules;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Hitster.Api.Hubs;
@@ -16,6 +17,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
     public sealed record JoinRoomRequest(string RoomCode);
 
     public sealed record SetReadyRequest(bool Ready);
+
+    public sealed record SubmitGuessRequest(string? Title, string? Artist);
 
     public static string GroupName(RoomCode roomCode) => roomCode.Value;
 
@@ -58,6 +61,19 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public Task SetReady(SetReadyRequest request) =>
         AsAttachedSeatAsync(seat => coordinator.SetReadyAsync(seat, request.Ready));
+
+    public Task SubmitGuess(SubmitGuessRequest? request)
+    {
+        // Validate before entering the game rules or normalising untrusted free text.
+        if (request is null || string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Artist)
+            || request.Title.Length > GuessMatcher.MaxGuessLength || request.Artist.Length > GuessMatcher.MaxGuessLength)
+        {
+            return TellCallerAsync(new GameError(GameErrorCodes.InvalidGuess,
+                $"Title and artist must each contain 1–{GuessMatcher.MaxGuessLength} characters."));
+        }
+
+        return AsAttachedSeatAsync(seat => coordinator.SubmitGuessAsync(seat, request.Title, request.Artist));
+    }
 
     public Task StartGame() => AsAttachedSeatAsync(seat => coordinator.StartGameAsync(seat));
 
