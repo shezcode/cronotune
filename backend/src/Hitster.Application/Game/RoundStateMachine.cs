@@ -23,8 +23,8 @@ public sealed class RoundStateMachine(TimeProvider time)
         var players = session.Players;
         var next = session.ActivePlayerId is { } activeId
             ? TurnSequencer.Next(
-                (session.FindSeat(activeId) ?? throw new InvalidOperationException("The last active player has no seat."))
-                    .TurnOrder,
+                session.FindSeat(activeId)?.TurnOrder ?? session.LastActiveTurnOrder
+                    ?? throw new InvalidOperationException("The last active player has no turn order."),
                 players)
             : players.MinBy(player => player.TurnOrder)!;
 
@@ -33,6 +33,7 @@ public sealed class RoundStateMachine(TimeProvider time)
         session.PlacementLocked = false;
         session.HasSkippedThisTurn = false;
         session.ActivePlayerId = next.Id;
+        session.LastActiveTurnOrder = next.TurnOrder;
         session.RoundNumber++;
         session.RoundId = Guid.NewGuid();
         session.Phase = GamePhase.AwaitingPlacement;
@@ -60,18 +61,28 @@ public sealed class RoundStateMachine(TimeProvider time)
             return EndGame(session, active.Id);
         }
 
-        // Deck exhaustion: wrong cards are discarded, so a long game can drain the pile, and the spec has no rule for
-        // it. The game ends; the most cards wins if one player alone holds them, otherwise nobody does (step 7.4).
-        if (session.DrawPile!.Count == 0)
+        var exhausted = EndIfDeckExhausted(session);
+        if (exhausted.Count > 0)
         {
-            var mostCards = session.Players.Max(player => player.Timeline.Cards.Count);
-            var leaders = session.Players.Where(player => player.Timeline.Cards.Count == mostCards).ToList();
-            return EndGame(session, leaders.Count == 1 ? leaders[0].Id : null);
+            return exhausted;
         }
 
         session.Phase = GamePhase.BetweenTurns;
         session.PhaseDeadline = time.GetUtcNow() + BetweenTurnsPause;
         return [];
+    }
+
+    // Wrong placements and grace expiry both discard tracks; either can exhaust the pile.
+    // Finish with the remaining seats' standings, with no winner when the leaders are tied.
+    public IReadOnlyList<GameEvent> EndIfDeckExhausted(GameSession session)
+    {
+        if (session.DrawPile!.Count > 0)
+        {
+            return [];
+        }
+        var mostCards = session.Players.Max(player => player.Timeline.Cards.Count);
+        var leaders = session.Players.Where(player => player.Timeline.Cards.Count == mostCards).ToList();
+        return EndGame(session, leaders.Count == 1 ? leaders[0].Id : null);
     }
 
     private static IReadOnlyList<GameEvent> EndGame(GameSession session, Guid? winnerId)

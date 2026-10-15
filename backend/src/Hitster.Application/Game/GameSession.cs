@@ -18,6 +18,8 @@ public sealed class GameSession
     // Only seats which have never reached the hub; attachment removes their entry permanently.
     private readonly Dictionary<Guid, DateTimeOffset> _unattachedSince = [];
 
+    private readonly Dictionary<Guid, DateTimeOffset> _disconnectedSince = [];
+
     private volatile bool _isRemoved;
 
     private long _lastActivityUtcTicks;
@@ -76,6 +78,9 @@ public sealed class GameSession
 
     // The seat whose turn it is.
     public Guid? ActivePlayerId { get; set; }
+
+    // Retains the turn cursor after grace expiry removes the last active seat.
+    public int? LastActiveTurnOrder { get; set; }
 
     // Kept until the audit write and publication succeed, so the scanner can retry a failed completion.
     public IReadOnlyList<GameEvent>? PendingCompletion { get; set; }
@@ -173,6 +178,7 @@ public sealed class GameSession
         _connections.TryGetValue(seat.Id, out var previous);
         _connections[seat.Id] = connectionId;
         _unattachedSince.Remove(seat.Id);
+        _disconnectedSince.Remove(seat.Id);
         seat.IsConnected = true;
         return previous == connectionId ? null : previous;
     }
@@ -189,11 +195,21 @@ public sealed class GameSession
         seat.IsConnected = false;
     }
 
-    // Lobby only: a seat leaves for good (spec.md §7.6). The host's seat leaving leaves the room without a host until
+    // Game grace clocks, read only under the room lock by the shared deadline scanner.
+    public void StartReconnectGrace(GamePlayer seat, DateTimeOffset now) =>
+        _disconnectedSince.TryAdd(seat.Id, now);
+
+    public IReadOnlyList<GamePlayer> ExpiredDisconnectedSeats(DateTimeOffset now) =>
+        [.. _players.Where(seat => !seat.IsConnected
+            && _disconnectedSince.TryGetValue(seat.Id, out var disconnectedAt)
+            && now - disconnectedAt >= DeadlineDecision.ReconnectGraceWindow)];
+
+    // A seat leaves for good (spec.md §7.6). The host's seat leaving leaves the room without a host until
     // the creator is seated again. Call under the room's lock.
     public void RemoveSeat(GamePlayer seat)
     {
         _players.Remove(seat);
+        _disconnectedSince.Remove(seat.Id);
         _unattachedSince.Remove(seat.Id);
         _connections.Remove(seat.Id);
         if (HostSeatId == seat.Id)

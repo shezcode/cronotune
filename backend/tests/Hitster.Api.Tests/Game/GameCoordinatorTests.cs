@@ -516,6 +516,159 @@ public sealed class GameCoordinatorTests
         Assert.False(seat.IsConnected);
     }
 
+    [Fact]
+    public async Task GraceExpiry_RemovesSeatAndTimelineWithoutRedistribution()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        var third = Seat(session, Guid.NewGuid());
+        var thirdConnection = await AttachAsync(session, third);
+        await _coordinator.SetReadyAsync(thirdConnection, true);
+        await _coordinator.StartGameAsync(host);
+        var remainingCards = session.Players.Where(player => player.Id != guest.SeatId)
+            .SelectMany(player => player.Timeline.Cards).Select(card => card.Id).ToArray();
+        var pileCount = session.DrawPile!.Count;
+        await _coordinator.DisconnectAsync(guest);
+        // Keep the turn deadline later than grace expiry to isolate the removal clock.
+        session.PhaseDeadline = _time.GetUtcNow().AddMinutes(3);
+        _time.Advance(TimeSpan.FromSeconds(119));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.NotNull(session.FindSeat(guest.SeatId));
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        var events = await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+
+        Assert.Equal<GameEvent>([new PlayerLeft(guest.SeatId)], events);
+        Assert.Null(session.FindSeat(guest.SeatId));
+        Assert.Equal(remainingCards, session.Players.SelectMany(player => player.Timeline.Cards).Select(card => card.Id));
+        Assert.Equal(pileCount, session.DrawPile.Count);
+        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
+        Assert.Same(events, _publisher.Published[^1].Events);
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+    }
+
+    [Fact]
+    public async Task GraceExpiry_AbandonsWithOneConnectedPlayerAndPublishesNoWinner()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        await _coordinator.DisconnectAsync(guest);
+        _time.Advance(TimeSpan.FromMinutes(2));
+
+        var events = await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+
+        Assert.Equal(GamePhase.Abandoned, session.Phase);
+        Assert.Null(session.PhaseDeadline);
+        Assert.Null(session.CurrentTrack);
+        Assert.Null(session.FindSeat(guest.SeatId));
+        Assert.Equal(session.Id, Assert.Single(_storedSessions.Abandoned));
+        var ended = Assert.IsType<GameEnded>(events[^1]);
+        Assert.Null(ended.WinnerId);
+        Assert.Empty(ended.FinalStandings);
+        Assert.Equal(Audience.Room, ended.Audience);
+        Assert.Same(events, _publisher.Published[^1].Events);
+        _time.Advance(TimeSpan.FromMinutes(5));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Single(_storedSessions.Abandoned);
+    }
+
+    [Fact]
+    public async Task ReconnectBeforeGraceExpiry_KeepsSameSeatTimelineAndTokens()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        var original = session.FindSeat(guest.SeatId)!;
+        var cards = original.Timeline.Cards.ToArray();
+        await _coordinator.DisconnectAsync(guest);
+        _time.Advance(TimeSpan.FromSeconds(119));
+        var rejoined = await _coordinator.JoinRoomAsync(session.RoomCode, original.IdentityId, "reconnected");
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+
+        Assert.Equal(guest.SeatId, rejoined.Attached!.SeatId);
+        Assert.Same(original, session.FindSeat(guest.SeatId));
+        Assert.True(original.IsConnected);
+        Assert.Equal(cards, original.Timeline.Cards);
+        Assert.Equal(0, original.Tokens);
+        Assert.Equal(2, session.Players.Count);
+        Assert.Empty(_storedSessions.Abandoned);
+        // A second disconnect gets a full new window; a stale socket closing cannot restart it.
+        var current = rejoined.Attached;
+        await _coordinator.DisconnectAsync(current);
+        _time.Advance(TimeSpan.FromSeconds(119));
+        Assert.Empty(await _coordinator.DisconnectAsync(guest));
+        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.NotNull(session.FindSeat(guest.SeatId));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.Null(session.FindSeat(guest.SeatId));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task GraceExpiry_RemovingLastActiveSeat_PreservesNextTurnOrder(bool awaitingPlacement, bool lastTrack)
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        var third = Seat(session, Guid.NewGuid());
+        var thirdConnection = await AttachAsync(session, third);
+        await _coordinator.SetReadyAsync(thirdConnection, true);
+        await _coordinator.StartGameAsync(host);
+        await _coordinator.BeginTurnAsync(session.RoomCode);
+        await _coordinator.EndTurnAsync(session.RoomCode, false);
+        var second = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.BeginTurnAsync(session.RoomCode)));
+        Assert.Equal(guest.SeatId, second.ActivePlayerId);
+        if (!awaitingPlacement)
+        {
+            await _coordinator.EndTurnAsync(session.RoomCode, false);
+        }
+        if (lastTrack)
+        {
+            session.DrawPile = new DrawPile([], new Random(0));
+        }
+        await _coordinator.DisconnectAsync(guest);
+        _time.Advance(TimeSpan.FromMinutes(2));
+        var removal = await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        Assert.Null(session.FindSeat(guest.SeatId));
+        if (lastTrack)
+        {
+            Assert.Equal(GamePhase.Ended, session.Phase);
+            Assert.Null(session.PhaseDeadline);
+            var ended = Assert.IsType<GameEnded>(removal[^1]);
+            Assert.Equal(new[] { host.SeatId, third.Id }, ended.FinalStandings.Select(standing => standing.PlayerId));
+            _time.Advance(TimeSpan.FromSeconds(5));
+            Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+            return;
+        }
+        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        var events = await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+
+        Assert.Equal(third.Id, Assert.IsType<TurnStarted>(Assert.Single(events)).ActivePlayerId);
+    }
+
+    [Fact]
+    public async Task GraceExpiry_AbandonmentAuditFailureIsRetriedBeforeBroadcast()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        await _coordinator.DisconnectAsync(guest);
+        _publisher.Published.Clear();
+        _storedSessions.OnAbandon = () => throw new InvalidOperationException("database down");
+        _time.Advance(TimeSpan.FromMinutes(2));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Empty(_publisher.Published);
+        _storedSessions.OnAbandon = null;
+
+        var events = await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+
+        Assert.IsType<GameEnded>(events[^1]);
+        Assert.Single(_storedSessions.Abandoned);
+        Assert.Single(_publisher.Published);
+        Assert.Null(session.PendingCompletion);
+    }
+
     // ---------------------------------------------------------------- StartGame
 
     [Fact]

@@ -4,6 +4,8 @@ using Hitster.Api.BackgroundServices;
 using Hitster.Application.Game;
 using Hitster.Domain.ValueObjects;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Hitster.Infrastructure.Persistence.Audit;
 
 namespace Hitster.Api.Tests.Hubs;
 
@@ -94,6 +96,39 @@ public sealed partial class GameHubTests
         await scanner.ScanOnceAsync();
         Assert.Equal(host.PlayerId, (await guest.Hub.WaitForAsync("TurnStarted", nth: 3))
             .GetProperty("activePlayerId").GetGuid());
+    }
+
+    [Fact]
+    public async Task GraceExpiry_ScannerBroadcastsAbandonmentAndExposesAbandonedStatus()
+    {
+        var (code, sessionId, host, guest) = await LobbyAsync();
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+        await host.Hub.InvokeAsync("StartGame");
+        await guest.Hub.WaitForAsync("GameStarted");
+        await host.Hub.DisposeAsync();
+        await guest.Hub.WaitForAsync("PlayerConnectionChanged", payload =>
+            About(host.PlayerId)(payload) && !payload.GetProperty("isConnected").GetBoolean());
+        // No phase deadline is due: this scan must still service the seat's grace clock.
+        await SetSessionAsync(code, session => session.PhaseDeadline = _time.GetUtcNow().AddMinutes(3));
+        _time.Advance(TimeSpan.FromMinutes(2));
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        await scanner.ScanOnceAsync();
+
+        Assert.Equal(host.PlayerId, (await guest.Hub.WaitForAsync("PlayerLeft")).GetProperty("playerId").GetGuid());
+        var ended = await guest.Hub.WaitForAsync("GameEnded");
+        Assert.Equal(JsonValueKind.Null, ended.GetProperty("winnerId").ValueKind);
+        Assert.Empty(ended.GetProperty("finalStandings").EnumerateArray());
+        var room = await guest.Guest.Http.GetFromJsonAsync<JsonElement>($"/api/rooms/{code}");
+        Assert.Equal("Abandoned", room.GetProperty("status").GetString());
+        Assert.Equal(guest.PlayerId, Assert.Single(room.GetProperty("players").EnumerateArray()).GetProperty("playerId").GetGuid());
+        await using var context = _database.CreateDbContext();
+        Assert.Equal(GameStatus.Abandoned,
+            (await context.GameSessions.SingleAsync(session => session.Id == sessionId)).Status);
+        Assert.False(await context.GameResults.AnyAsync(result => result.SessionId == sessionId));
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await scanner.ScanOnceAsync();
+        Assert.Single(guest.Hub.Received, received => received.Name == "GameEnded");
+        Assert.False(guest.Hub.HasReceived("TurnStarted"));
     }
 
     // Live truth is a public application boundary: the reconnect snapshot arrives in step 9.3.

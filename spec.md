@@ -357,7 +357,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `RoundResolved` | `{ roundId, track: { title, artist, releaseYear }, outcome, awardedToPlayerId, tokenAwarded }` | room |
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
-| `GameEnded` | `{ winnerId, finalStandings[] }` | room |
+| `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
 | `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken? }` | reconnecting caller only |
 | `GameError` | `{ code, message }` | caller |
 

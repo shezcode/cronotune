@@ -11,6 +11,8 @@ public enum DeadlineAction
 // Time decisions only; the coordinator applies them after checking again under the room's lock.
 public static class DeadlineDecision
 {
+    public static readonly TimeSpan ReconnectGraceWindow = TimeSpan.FromMinutes(2);
+
     public static readonly TimeSpan LobbyIdleTimeout = TimeSpan.FromMinutes(30);
 
     public static readonly TimeSpan UnattachedSeatTimeout = TimeSpan.FromSeconds(60);

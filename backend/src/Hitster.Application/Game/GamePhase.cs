@@ -8,4 +8,5 @@ public enum GamePhase
     BetweenTurns,
     AwaitingPlacement,
     Ended,
+    Abandoned,
 }

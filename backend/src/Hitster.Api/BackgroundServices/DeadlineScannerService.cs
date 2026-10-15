@@ -30,10 +30,8 @@ public sealed class DeadlineScannerService(
                 cancellationToken.ThrowIfCancellationRequested();
                 if (_inFlight.ContainsKey(session.RoomCode))
                     continue;
-                var action = DeadlineDecision.Evaluate(
-                    session.Phase, session.PhaseDeadline, session.LastActivityAt, time.GetUtcNow());
-                // Lobby seat clocks are read only under the lock. Other phases need work only when due.
-                if (session.Phase != GamePhase.Lobby && session.PendingCompletion is null && action == DeadlineAction.None)
+                // Seat grace clocks are read under the room lock, including while no turn deadline is due.
+                if (session.Phase is GamePhase.Ended or GamePhase.Abandoned && session.PendingCompletion is null)
                     continue;
                 _inFlight.Add(session.RoomCode, ScanRoomAsync(session, cancellationToken));
             }

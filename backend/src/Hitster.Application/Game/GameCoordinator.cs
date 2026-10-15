@@ -128,6 +128,10 @@ public sealed class GameCoordinator(
             }
 
             session.Detach(seat);
+            if (session.Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement)
+            {
+                session.StartReconnectGrace(seat, time.GetUtcNow());
+            }
             return await PublishAsync(caller, [new PlayerConnectionChanged(seat.Id, false)]);
         }, cancellationToken);
         return result.Found ? result.Value! : NoEvents;
@@ -356,6 +360,12 @@ public sealed class GameCoordinator(
                 return await PublishAsync(roomCode, callerConnectionId: null, removed);
             }
 
+            var expiredSeats = RemoveExpiredSeats(session);
+            if (expiredSeats.Count > 0)
+            {
+                return await CompleteAndPublishAsync(session, null, expiredSeats, cancellationToken);
+            }
+
             IReadOnlyList<GameEvent> events = action switch
             {
                 DeadlineAction.BeginTurn => [_rounds.BeginTurn(session)],
@@ -365,6 +375,50 @@ public sealed class GameCoordinator(
             return await CompleteAndPublishAsync(session, null, events, cancellationToken);
         }, cancellationToken, recordActivity: false);
         return result.Found ? result.Value! : NoEvents;
+    }
+
+    private IReadOnlyList<GameEvent> RemoveExpiredSeats(GameSession session)
+    {
+        if (session.Phase is not (GamePhase.BetweenTurns or GamePhase.AwaitingPlacement))
+        {
+            return NoEvents;
+        }
+
+        var expired = session.ExpiredDisconnectedSeats(time.GetUtcNow());
+        List<GameEvent> events = [];
+        foreach (var seat in expired)
+        {
+            var wasHost = session.HostSeatId == seat.Id;
+            session.RemoveSeat(seat);
+            events.Add(new PlayerLeft(seat.Id));
+            if (wasHost)
+            {
+                events.Add(new HostChanged(null));
+            }
+        }
+        if (expired.Count == 0)
+        {
+            return events;
+        }
+
+        if (session.Players.Count(player => player.IsConnected) < MinimumPlayers)
+        {
+            session.Phase = GamePhase.Abandoned;
+            session.PhaseDeadline = null;
+            session.CurrentTrack = null;
+            session.ActivePlayerId = null;
+            events.Add(new GameEnded(null, []));
+        }
+        else if (session.Phase == GamePhase.AwaitingPlacement
+            && expired.Any(seat => seat.Id == session.ActivePlayerId))
+        {
+            // The departed seat cannot place or own this track. Discard it and continue from its turn order.
+            session.CurrentTrack = null;
+            session.Phase = GamePhase.BetweenTurns;
+            session.PhaseDeadline = time.GetUtcNow() + RoundStateMachine.BetweenTurnsPause;
+            events.AddRange(_rounds.EndIfDeckExhausted(session));
+        }
+        return events;
     }
 
     private IReadOnlyList<GameEvent> AutoPlace(GameSession session)
@@ -445,12 +499,19 @@ public sealed class GameCoordinator(
             session.PendingCompletion = events;
             if (!session.ResultsSaved)
             {
-                await results.SaveResultsAsync(session.Id, ended.FinalStandings.Select(standing =>
+                if (session.Phase == GamePhase.Abandoned)
                 {
-                    var player = session.FindSeat(standing.PlayerId)!;
-                    return new FinalStanding(standing.PlayerId, standing.FinalRank, standing.Cards,
-                        standing.PlayerId == ended.WinnerId, player.CardsPlaced, player.CardsCorrect, player.TokensEarned);
-                }).ToList(), cancellationToken);
+                    await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
+                }
+                else
+                {
+                    await results.SaveResultsAsync(session.Id, ended.FinalStandings.Select(standing =>
+                    {
+                        var player = session.FindSeat(standing.PlayerId)!;
+                        return new FinalStanding(standing.PlayerId, standing.FinalRank, standing.Cards,
+                            standing.PlayerId == ended.WinnerId, player.CardsPlaced, player.CardsCorrect, player.TokensEarned);
+                    }).ToList(), cancellationToken);
+                }
                 session.ResultsSaved = true;
             }
         }

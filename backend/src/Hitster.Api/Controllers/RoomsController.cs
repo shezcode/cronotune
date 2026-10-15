@@ -89,6 +89,7 @@ public sealed class RoomsController(
     {
         GamePhase.Lobby => "Lobby",
         GamePhase.Ended => "Finished",
+        GamePhase.Abandoned => "Abandoned",
         _ => "InProgress",
     };
 
