@@ -13,9 +13,9 @@
 
 ## Progress
 
-**39 of 60 steps done (65%).** Last updated 2026-10-15.
+**40 of 60 steps done (67%).** Last updated 2026-10-15.
 
-**Next up: Step 9.2 — Grace window and removal.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 9.3 — Idempotent reconnect and GameState snapshot.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -42,7 +42,7 @@ self-contained work.
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
 | 7 | Round loop completion | 4/4 | DONE |
 | 8 | Audio proxy & anti-cheat | 3/3 | DONE |
-| 9 | Reconnect & disconnect handling | 1/4 | in progress |
+| 9 | Reconnect & disconnect handling | 2/4 | in progress |
 | 10 | Frontend foundations | 0/5 | not started |
 | 11 | Frontend game board | 0/5 | not started |
 | 12 | Deployment & CI hardening | 0/4 | not started |
@@ -118,8 +118,8 @@ self-contained work.
 **Chunk 9 — Reconnect & disconnect handling**
 
 - [x] 9.1 Disconnect marking and turn auto-skip · `ea5362d`
-- [ ] **9.2 Grace window and removal ← next** `[opus]`
-- [ ] 9.3 Idempotent reconnect and GameState snapshot `[opus]`
+- [x] 9.2 Grace window and removal · `7a56103`
+- [ ] **9.3 Idempotent reconnect and GameState snapshot ← next** `[opus]`
 - [ ] 9.4 Host transfer on disconnect `[sonnet]`
 
 **Chunk 10 — Frontend foundations**
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 295 passing, 201 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 94 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
+| Database integration tests (`Hitster.Api.Tests`) | 303 passing, 202 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 101 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.1 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.2 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -1497,7 +1497,7 @@ A manual HTTP smoke check using a real Deezer preview returned HTTP 200, `audio/
 through the proxy without authorization or CDN response headers; `ffprobe` confirmed a 29.99-second MP3.
 Standards review: no findings. Spec review: no findings.
 
-### Chunk 9 — Reconnect & disconnect handling · in progress (1/4)
+### Chunk 9 — Reconnect & disconnect handling · in progress (2/4)
 
 **Step 9.1 · DONE** `[sonnet]` · commit `ea5362d`
 
@@ -1529,7 +1529,7 @@ REST connection assertion, and suppressing disconnected auto-placement fails bot
 mutations were restored before the full suite. Reconnect grace expiry and host transfer remain in the
 following steps.
 
-**Step 9.2 · NEXT UP** `[opus]` · start here
+**Step 9.2 · DONE** `[opus]` · commit `7a56103`
 
 ```text
 Step 9.2 — Grace window and removal.
@@ -1550,7 +1550,28 @@ inventing a second timing mechanism, if that fits naturally — otherwise justif
 green tests.
 ```
 
-**Step 9.3 · to do** `[opus]`
+**As built:** The existing 500 ms deadline scanner now checks live games even when their turn deadline
+is not due. Disconnect starts a per-Seat two-minute clock; attaching clears it. Expiry removes the Seat
+and its Timeline without returning cards to the Draw pile or redistributing them, and sends `PlayerLeft`.
+The turn cursor retains the removed active Seat's turn order. If that Seat's placement is still open,
+its Track is discarded and play continues after the normal pause; an empty Draw pile uses the existing
+normal completion path with the remaining Seats' standings.
+
+With fewer than two connected players at removal, live status becomes `Abandoned`, the turn deadline
+and mystery Track are cleared, and the audit status is saved before broadcasting `GameEnded` with
+`winnerId: null` and empty standings. Abandonment writes no results or stats; failed audit/publication
+uses the existing pending-completion retry path. The wire convention is recorded in spec §7.2.
+Reconnect timer cancellation is wired through the existing attach path; the caller-only `GameState`
+snapshot remains step 9.3, and host transfer on disconnect remains step 9.4.
+
+Validation: all 479 Release backend tests pass (154 Domain, 22 Tools, 303 Api), with no build warnings
+or errors. Eight new cases cover the exact grace boundary, Timeline removal without redistribution,
+reconnect and a fresh second grace window, removal of the active Seat during/between turns, final-Track
+exhaustion, abandonment audit retry, and real hub/REST/Postgres abandonment through the scanner when
+no turn deadline is due. Standards review found no issues; spec review found the final-Track exhaustion
+edge, which was reproduced with a failing test and fixed before the full regression pass.
+
+**Step 9.3 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 9.3 — Idempotent reconnect and GameState snapshot.
