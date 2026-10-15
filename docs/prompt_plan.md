@@ -15,7 +15,7 @@
 
 **42 of 60 steps done (70%).** Last updated 2026-10-15.
 
-**Next up: frontend integration Gate B (`docs/frontend_plan.md`; Gate A is done, C and D follow).** The backend MVP (chunks 0–9) is complete.
+**Next up: frontend integration Gate C (`docs/frontend_plan.md`; Gates A and B are done, D follows).** The backend MVP (chunks 0–9) is complete.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,

@@ -42,7 +42,7 @@ Ground rules for working alongside the backend agent:
 - [x] 11.4 Reveal component
 - [x] 11.5 Game board orchestrator
 - [x] Gate A
-- [ ] Gate B
+- [x] Gate B
 - [ ] Gate C
 - [ ] Gate D
 
@@ -205,12 +205,12 @@ the gate shown, against the backend's C# DTOs and hub.
 | Shape of a player in `players[]` (join response, `GameStarted`, `GameState`, lobby state) | `{ playerId, displayName, turnOrder, isConnected, isReady }` | A → **settled:** the default is exact. A REST-joined seat has `isConnected: false` until its owner attaches over the hub; the creator's seat starts `isReady: true` |
 | Lobby state from `GET /api/rooms/{code}` | `{ roomCode, sessionId, status, deck: { id, name, region }, targetCards, players[] }` | A → **settled:** the default plus `hostPlayerId: Guid?`. 404 for an unknown or malformed code. Readable without a seat; the client still re-joins over REST on refresh, since only the join response says which seat is mine |
 | Enum values on the wire (`region`, `status`, `outcome`) | strings: `"EN"`, `"Lobby"`, `"Correct"` / `"Incorrect"` | A → **settled:** strings as defaulted. `region` `EN`/`ES`; `status` `Lobby`/`InProgress`/`Finished`/`Abandoned`; `outcome` `Correct`/`Incorrect` (`Illegal` is rejected with `GameError` and never resolves a round). JSON is camelCase, Guids are strings |
-| Hub method arguments | one object per call, as §7.1's payload column shows: `invoke('JoinRoom', { roomCode })` | B |
-| Ready-state broadcast (§7.2 names none; prompt 6.2 leaves it to the backend) | a `PlayerReadyChanged { playerId, ready }` event (adopted by the backend, now in spec §7.2) | B |
-| Two live connections for one seat (two tabs, or a stale socket) | the newer `JoinRoom` wins; the old connection receives `GameError` code `SeatTakenOver` and must not reconnect on its own | B |
+| Hub method arguments | one object per call, as §7.1's payload column shows: `invoke('JoinRoom', { roomCode })` | B → **settled:** the default is exact. `JoinRoom(JoinRoomRequest)`, `SetReady`, `SubmitGuess`, `SubmitPlacement` each take one camelCase object; `LeaveRoom`, `StartGame`, `UseSkipToken` take none. A positional argument makes the server throw "an error on the server" |
+| Ready-state broadcast (§7.2 names none; prompt 6.2 leaves it to the backend) | a `PlayerReadyChanged { playerId, ready }` event (adopted by the backend, now in spec §7.2) | B → **settled:** the default is exact, sent to the whole room (sender included). The host is ready from seating, so the host's `SetReady` is a silent no-op with no event; the lobby hides the host's ready toggle |
+| Two live connections for one seat (two tabs, or a stale socket) | the newer `JoinRoom` wins; the old connection receives `GameError` code `SeatTakenOver` and must not reconnect on its own | B → **settled:** the newer `JoinRoom` wins as defaulted (lobby and game). The old connection gets `GameError { code: "SeatTakenOver" }`, leaves the room group (no more room events) and stays **open**; its later calls get the same error. The newer connection gets `PlayerJoined` in the lobby, or `GameState` in a game. `SignalrService` stops the old socket and forgets the room on that code |
 | Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule). **Backend decision (grill, chunk 5–6):** the server sends an explicit `hostPlayerId: PlayerId \| null` on the join response, the lobby state, `GameStarted` and `GameState`, and step 9.4 adds `HostChanged { playerId }`. At Gate A, replace the derivation with that field | A (field), D (`HostChanged`) → **field settled at A:** the store holds `hostPlayerId` from `applyJoin` / `GameStarted` / `GameState`; `HostChanged` (payload `{ playerId: Guid? }`) is still Gate D |
-| Card shape (`startingCards[]`, `TimelineChanged.cards[]`, `GameState.timelines[]`) | `{ title, artist, releaseYear }`; `startingCards` as `{ playerId, card }[]` | B |
-| `GameState.tokens` | `{ playerId, tokens }[]` | D (seen at A: the wire is an object keyed by seat id, `{ "<id>": 0 }`, and `currentRound` can be `null` between turns) |
+| Card shape (`startingCards[]`, `TimelineChanged.cards[]`, `GameState.timelines[]`) | `{ title, artist, releaseYear }`; `startingCards` as `{ playerId, card }[]` | B → **settled:** the default is exact, in all four places; `turnOrder` is `PlayerId[]`, `timelines` is `{ playerId, cards }[]`, and open placement ends are JSON `null` in `SubmitPlacement` and `PlacementLocked` |
+| `GameState.tokens` | `{ playerId, tokens }[]` | D (seen at A) → **settled early at B** (the store threw on the real snapshot): `tokens` is an object keyed by seat id, `{ "<id>": 0 }`, and `currentRound` is `null` between turns and before the first turn (the store keeps no round and phase `revealed`) |
 | `GameError.code` values | free strings; show `message` to the player and branch on no codes | C |
 | Session abandoned (prompt 9.2 leaves the event to the backend) | handle a `GameEnded` with `winnerId: null`; add an event at Gate D if the backend defines one | D |
 
@@ -224,6 +224,24 @@ the gate shown, against the backend's C# DTOs and hub.
   (the contract assumes `cardCount`); `GameState.tokens` is a keyed object (above).
 - Smoke-checked against the real API: guest, decks, create (201 + `Location`), join, lobby state, and hub
   `PlayerJoined`, `PlayerReadyChanged`, `GameStarted` and `GameState` with `hostPlayerId`.
+
+### Found at Gate B (beyond the table)
+
+- **Smoke-checked against the real hub** (two guests, throwaway database): every §7.1 method and §7.2
+  event name matches the contract exactly (case-sensitive), and every payload field name is camelCase as
+  typed. Seen on the wire: `PlayerJoined`, `PlayerConnectionChanged`, `PlayerReadyChanged`,
+  `GameStarted`, `TurnStarted`, `PlacementLocked`, `RoundResolved`, `TimelineChanged`, `GameState`,
+  `GameError`. Read from the C# but not seen: `PlayerLeft`, `AudioReady` (the smoke deck has no real
+  Deezer ids), `TokensChanged`, `GameEnded`, `HostChanged`.
+- **`JoinRoom` also emits `PlayerConnectionChanged`** after `PlayerJoined` when the seat was not yet
+  connected; in a lobby a repeat `JoinRoom` (a takeover) re-sends `PlayerJoined` to the whole room. The
+  store's `upsertPlayer` already tolerates both.
+- **Host's ready state.** The real host is ready from seating; the lobby no longer offers the host a
+  toggle, and the F2 fake seats the host ready (so its old "needs ready" rejection is gone).
+- **Still open for later gates:** `HostChanged` is not in `HubEvent` yet (D). The F2 fake's `GameError`
+  codes (`NotReady`, `RoomNotFound`, `InvalidState`, ...) differ from the server's (`PlayersNotReady`,
+  `NoSuchSeat`, `GameAlreadyStarted`, ...); nothing branches on them, so align them at C when the
+  remaining codes are known.
 
 ## Integration gates
 
