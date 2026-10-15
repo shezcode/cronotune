@@ -159,7 +159,7 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 188 passing, 125 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 63 in-memory registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 191 passing, 125 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 66 in-memory registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
@@ -205,7 +205,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 5.3 | Lobby seats live in memory only; `game_players` rows, host and `InProgress` are written together at `StartGame` (step 6.2). REST join is the only thing that creates a seat; hub `JoinRoom` attaches to it. Host is the room creator's identity, exposed as `hostPlayerId`. 8 seats max; a new identity gets 409 for a full or started room; join order is turn order; `DisplayName` and `IsReady` live on `GamePlayer`; `PlayerId()` renamed `IdentityId()` | ADR-0001 says the audit trail is written at game end, and seat rows written at join would need deleting on every lobby leave and could drift from live state; a hub-created seat would leave ghost seats; the frontend's derived host breaks when the creator is absent or a stranger joins first; `playerId` meant two different ids (identity vs seat) |
 | 6.1 | No `GetOrCreate`; `WithSessionAsync(roomCode, work)` takes the lock and re-checks `IsRemoved` after acquiring it; `TimeProvider` is injected | Sessions are created by REST with explicit ids; a caller waiting on the lock while the room is removed must not mutate a dead session |
 | 6.2 | A thin hub over a framework-free `GameCoordinator` that returns domain events, mapped to SignalR by `GameEventBroadcaster`; `DrawPile` in Domain, built at `StartGame`; one live connection per seat; the host is ready implicitly and `StartGame` needs ≥ 2 seats, all connected and ready; the audit write happens before any in-memory change | The scanner and chunk 9 need the same transitions without a hub; no step built a draw pile and starting cards plus round tracks must not repeat; a stale socket closing after its replacement attached must not mark the seat disconnected; a failed write must leave the room in `Lobby` |
-| 6.3 | The session stores four phases (`Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`) and one `PhaseDeadline`; `Resolving` isn't stored; the first turn starts after the same 5 s pause as every other; a skip keeps `roundId`, `roundNumber` and the deadline (CONTEXT.md gained Turn, Draw pile and a reworded Round) | `TurnStarted`/`RoundResolved` are events and resolution runs under the lock; one deadline gives the scanner one rule; the first `TurnStarted` needs clients to reach the board and unlock audio; a skip can't be used to stall. As built: `EndTurn(bool cardAwarded)`, not `EndTurn(Track?)`, because the only card a turn can award is the session's own track; `GameEnded` standings are `{ playerId, cards }`, ranks left to 7.4; a wrong-phase transition throws |
+| 6.3 | The session stores four phases (`Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`) and one `PhaseDeadline`; `Resolving` isn't stored; the first turn starts after the same 5 s pause as every other; a skip keeps `roundId`, `roundNumber` and the deadline (CONTEXT.md gained Turn, Draw pile and a reworded Round) | `TurnStarted`/`RoundResolved` are events and resolution runs under the lock; one deadline gives the scanner one rule; the first `TurnStarted` needs clients to reach the board and unlock audio; a skip can't be used to stall. As built: `EndTurn(bool cardAwarded)`, not `EndTurn(Track?)`, because the only card a turn can award is the session's own track; `GameEnded` standings are `{ playerId, cards }`, ranks left to 7.4; a wrong-phase transition throws; an empty draw pile after a turn ends the game (7.4's default, confirmed) |
 | 6.4 | The auto-submit stub ends the turn with no card (turns cycle until 7.2); the scanner re-checks under the lock; lobbies idle 30 min, and seats never attached after 60 s, are removed and the audit row marked `Abandoned`; the hub-level `TurnStarted` test moved here from 6.3 | A do-nothing stub would be re-flagged every 500 ms; a late placement mustn't be overridden; REST seats may never reach the hub; the first `TurnStarted` is produced by the scanner |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
 
@@ -214,7 +214,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 The spec doesn't settle these. A default is written into the relevant prompt so work can continue, but
 each is your call:
 
-- [ ] **Deck exhaustion** (step 7.4): default is to end the game; most cards wins; a tie means no winner.
+- [x] **Deck exhaustion**: end the game; most cards wins; a tie means no winner. Confirmed and built in step 6.3.
 - [ ] **Ranking non-winners** (step 7.4): default is by cards held, with ties sharing a rank (1, 2, 2, 4).
 - [x] **`targetCards` range** (step 5.2): 2–20, default 10.
 - [ ] **Token at the cap** (step 7.1): recommended that `RoundResolved.tokenAwarded` is `false` when the
@@ -1183,6 +1183,8 @@ GameEnded is { winnerId, finalStandings[] { playerId, cards } }, most cards firs
 write are 7.4's. A transition from the wrong phase, or BeginTurn after the first turn when the last active seat is
 gone, throws InvalidOperationException; the coordinator's BeginTurnAsync/EndTurnAsync let it propagate, so 6.4's
 scanner must check due-ness under the lock first (an unknown room returns no events). Both publish with a null caller.
+Deck exhaustion, confirmed with 7.4's default: when the DrawPile is empty after a turn that didn't win, EndTurn ends
+the game; the most cards wins if one player alone holds them, otherwise winnerId is null.
 Tests use the repo's ManualTimeProvider, not FakeTimeProvider. Tests: Api `Game/RoundStateMachineTests.cs` and a
 "turns" section in `Game/GameCoordinatorTests.cs`.)
 ```
@@ -1213,9 +1215,9 @@ registered in the WebApplicationFactory, two HubConnections join, ready up and S
 calling ScanOnceAsync, both receive TurnStarted { roundId, activePlayerId, roundNumber, deadlineUtc } with
 deadlineUtc exactly now + 45 s; advancing 45 s more and scanning leads to a TurnStarted for the other player.
 Confirm the unit tests are green and the hosted service starts without error under WebApplicationFactory.
-(Note from 6.3: BeginTurn throws when the DrawPile is empty. Wrong cards are discarded, and this stub discards every
-card, so a long game drains the pile and the scanner would hit the throw every 500 ms. Until 7.4's deck-exhaustion
-rule lands, make sure a room that throws is logged once per occurrence without stopping the loop, or end the game.)
+(Note from 6.3: this stub discards every card, so a long game drains the DrawPile. EndTurn already ends the game with
+GameEnded when the pile is empty after a turn, so BeginTurn never draws from an empty pile; test that the scanner leaves
+an Ended room alone.)
 
 This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) should now be able to join
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
@@ -1326,9 +1328,10 @@ Write hub integration tests FIRST:
   - for registered players, user_stats is updated (games_played, games_won, cards_placed, cards_correct,
     tokens_earned); for guests, no user_stats row exists to update and nothing errors
   - deck exhaustion: spec §2.1 draws "a random unplayed track" but never says what happens when none
-    remain (wrong cards are discarded, so a long game can drain a deck). Default chosen here, pending
-    confirmation: end the game with GameEnded; winnerId is the player with the most cards if unique,
-    otherwise null; standings use the same ranking rule as above. Test it
+    remain (wrong cards are discarded, so a long game can drain a deck). Confirmed, and built in 6.3's
+    RoundStateMachine.EndTurn: the game ends with GameEnded; winnerId is the player with the most cards if
+    unique, otherwise null. Here, give its standings the same ranking rule as above and persist them the
+    same way. Test it
 IGameResultRepository.SaveResultsAsync (step 2.5) takes FinalStanding records whose PlayerId is the seat's
 game_players.id (not a user or guest id), so the game_players rows must already exist when the game ends.
 Implement the GameEnded path. Confirm green tests.

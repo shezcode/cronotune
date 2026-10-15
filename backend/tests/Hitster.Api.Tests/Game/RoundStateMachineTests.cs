@@ -238,6 +238,65 @@ public sealed class RoundStateMachineTests
         Assert.Equal(GamePhase.BetweenTurns, session.Phase);
     }
 
+    // Drains the pile so the turn in progress has drawn its last track.
+    private static void DrainPile(GameSession session)
+    {
+        while (session.DrawPile!.Count > 0)
+        {
+            session.DrawPile.Draw();
+        }
+    }
+
+    [Fact]
+    public void EndTurn_WhenTheDrawPileIsEmpty_EndsTheGameWithTheMostCardsWinning()
+    {
+        // Deck exhaustion (step 7.4's default): wrong cards are discarded, so a long game can drain the pile.
+        var session = StartedGame(seats: 3);
+        var players = InTurnOrder(session);
+        players[2].Timeline.AddCard(TrackFrom(2001));
+        _rounds.BeginTurn(session);
+        DrainPile(session);
+
+        var events = _rounds.EndTurn(session, cardAwarded: false);
+
+        Assert.Equal(GamePhase.Ended, session.Phase);
+        Assert.Null(session.PhaseDeadline);
+        var ended = Assert.IsType<GameEnded>(Assert.Single(events));
+        Assert.Equal(players[2].Id, ended.WinnerId);
+        Assert.Equal(players[2].Id, ended.FinalStandings[0].PlayerId);
+    }
+
+    [Fact]
+    public void EndTurn_WhenTheDrawPileIsEmptyAndTheMostCardsAreTied_EndsTheGameWithNoWinner()
+    {
+        var session = StartedGame(seats: 3);
+        var players = InTurnOrder(session);
+        players[1].Timeline.AddCard(TrackFrom(2001));
+        players[2].Timeline.AddCard(TrackFrom(2002));
+        _rounds.BeginTurn(session);
+        DrainPile(session);
+
+        var ended = Assert.IsType<GameEnded>(Assert.Single(_rounds.EndTurn(session, cardAwarded: false)));
+
+        Assert.Null(ended.WinnerId);
+        Assert.Equal(GamePhase.Ended, session.Phase);
+    }
+
+    [Fact]
+    public void EndTurn_WhenTheLastTrackWinsTheGame_NamesTheActivePlayer()
+    {
+        // Reaching the target wins outright, even on the last track and against a tie on cards.
+        var session = StartedGame(seats: 2, targetCards: 2);
+        _rounds.BeginTurn(session);
+        var active = session.ActivePlayerId!.Value;
+        session.Players.First(player => player.Id != active).Timeline.AddCard(TrackFrom(2001));
+        DrainPile(session);
+
+        var ended = Assert.IsType<GameEnded>(Assert.Single(_rounds.EndTurn(session, cardAwarded: true)));
+
+        Assert.Equal(active, ended.WinnerId);
+    }
+
     [Theory]
     [InlineData(GamePhase.Lobby)]
     [InlineData(GamePhase.BetweenTurns)]

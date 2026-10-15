@@ -3,7 +3,7 @@ using Hitster.Domain.Rules;
 namespace Hitster.Application.Game;
 
 // The turn loop (spec.md §7.3): BetweenTurns → BeginTurn → AwaitingPlacement → EndTurn → BetweenTurns, or Ended
-// once the active player reaches the target. Each transition sets the one PhaseDeadline the scanner watches (§7.5).
+// once the active player reaches the target or the draw pile runs out. Each transition sets the one PhaseDeadline the scanner watches (§7.5).
 // A transition from the wrong phase throws: every caller holds the room's lock and must check the phase first, so
 // a wrong one is a bug, not a race. Call under the room's lock.
 public sealed class RoundStateMachine(TimeProvider time)
@@ -40,7 +40,7 @@ public sealed class RoundStateMachine(TimeProvider time)
 
     // Ends the turn once its round has resolved. cardAwarded puts the turn's track on the active player's timeline;
     // otherwise it is discarded (spec.md §2.1). Only the active player can have gained a card, so only they are
-    // checked for a win (WinCondition). Returns GameEnded on a win, and nothing otherwise.
+    // checked for a win (WinCondition). Returns GameEnded on a win or an empty draw pile, and nothing otherwise.
     public IReadOnlyList<GameEvent> EndTurn(GameSession session, bool cardAwarded)
     {
         RequirePhase(session, GamePhase.AwaitingPlacement);
@@ -54,14 +54,28 @@ public sealed class RoundStateMachine(TimeProvider time)
         session.CurrentTrack = null;
         if (WinCondition.HasWon(active, session.TargetCards))
         {
-            session.Phase = GamePhase.Ended;
-            session.PhaseDeadline = null;
-            return [new GameEnded(active.Id, Standings(session))];
+            return EndGame(session, active.Id);
+        }
+
+        // Deck exhaustion: wrong cards are discarded, so a long game can drain the pile, and the spec has no rule for
+        // it. The game ends; the most cards wins if one player alone holds them, otherwise nobody does (step 7.4).
+        if (session.DrawPile!.Count == 0)
+        {
+            var mostCards = session.Players.Max(player => player.Timeline.Cards.Count);
+            var leaders = session.Players.Where(player => player.Timeline.Cards.Count == mostCards).ToList();
+            return EndGame(session, leaders.Count == 1 ? leaders[0].Id : null);
         }
 
         session.Phase = GamePhase.BetweenTurns;
         session.PhaseDeadline = time.GetUtcNow() + BetweenTurnsPause;
         return [];
+    }
+
+    private static IReadOnlyList<GameEvent> EndGame(GameSession session, Guid? winnerId)
+    {
+        session.Phase = GamePhase.Ended;
+        session.PhaseDeadline = null;
+        return [new GameEnded(winnerId, Standings(session))];
     }
 
     // Most cards first, then turn order. Ranks and the audit write are step 7.4's.
