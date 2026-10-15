@@ -13,9 +13,9 @@
 
 ## Progress
 
-**28 of 60 steps done (47%).** Last updated 2026-10-15.
+**29 of 60 steps done (48%).** Last updated 2026-10-15.
 
-**Next up: Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 6.3 — Round state machine skeleton.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -39,7 +39,7 @@ self-contained work.
 | 3 | Seeder CLI | 5/5 | DONE |
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
-| 6 | SignalR hub skeleton + live-truth registry | 1/4 | in progress |
+| 6 | SignalR hub skeleton + live-truth registry | 2/4 | in progress |
 | 7 | Round loop completion | 0/4 | not started |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
@@ -98,8 +98,8 @@ self-contained work.
 **Chunk 6 — SignalR hub skeleton + live-truth registry**
 
 - [x] 6.1 GameSessionRegistry with real concurrency control · `992b1eb`
-- [ ] **6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame ← next** `[opus]`
-- [ ] 6.3 Round state machine skeleton `[opus]`
+- [x] 6.2 Hub: JoinRoom, LeaveRoom, SetReady, StartGame · `b51274d`
+- [ ] **6.3 Round state machine skeleton ← next** `[opus]`
 - [ ] 6.4 Deadline scanner background service `[opus]`
 
 **Chunk 7 — Round loop completion**
@@ -157,14 +157,14 @@ self-contained work.
 | Check | Result |
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
-| Domain unit tests (`Hitster.Domain.Tests`) | 148 passing |
+| Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 120 passing, 108 against real Postgres (includes the seeder's `seed` and `verify` commands, and the REST API through `WebApplicationFactory`) and 12 in-memory registry tests |
+| Database integration tests (`Hitster.Api.Tests`) | 167 passing, 125 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 42 in-memory registry and coordinator tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | untouched since Chunk 0; builds, and its 2 scaffold tests pass |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
-| `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state (`Game/`); references Domain and `Microsoft.IdentityModel.JsonWebTokens`, no EF Core |
+| `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
 Environment facts the remaining steps rely on:
 
@@ -1056,7 +1056,7 @@ database has no catalogue rows. A creator who joins after eight others filled th
 host: unlikely, and left as is. `GET` answers 404 if the deck row has vanished. Tests: `Rooms/RoomJoinTests.cs`.)
 ```
 
-### Chunk 6 — SignalR hub skeleton + live-truth registry · in progress (1/4)
+### Chunk 6 — SignalR hub skeleton + live-truth registry · in progress (2/4)
 
 **Step 6.1 · DONE** · commit `992b1eb`
 
@@ -1090,7 +1090,7 @@ UTC ticks in a long, because the scanner reads it without the lock and a DateTim
 PhaseDeadline needs the same treatment when 6.3 starts writing it. A lobby GET counts as activity.)
 ```
 
-**Step 6.2 · NEXT UP** `[opus]` · start here
+**Step 6.2 · DONE** `[opus]` · commit `b51274d`
 
 ```text
 Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.
@@ -1129,9 +1129,25 @@ Work in this order; this is the biggest step in chunk 6, so commit-ready checkpo
 Implement Hitster.Api/Hubs/GameHub.cs and GameEventBroadcaster wired to GameSessionRegistry. Configure
 JwtBearerEvents.OnMessageReceived to read access_token from the query string ONLY for paths under /hubs.
 Confirm green tests.
+(As built: the coordinator PUBLISHES its events through Application's IGameEventPublisher (implemented by
+GameEventBroadcaster) while it still holds the room's lock, and also returns them; publishing after the lock would let
+two racing calls reach clients in the opposite order. So 6.3's and 6.4's coordinator methods publish the same way, and
+the scanner needs no hub. Audiences are Room, Caller and Connection(id); the last is how SeatTakenOver reaches the
+evicted socket. The hub joins the SignalR group before attaching and removes the evicted connection afterwards.
+GameSession tracks each seat's connection id (Attach/IsAttached/Detach, which also set IsConnected) and gained
+RemoveSeat, FindSeat, FindSeatOf and DrawPile. PhaseDeadline is now held as UTC ticks (6.1's caveat). The broadcaster
+projects every payload field by field. StartAsync takes the start time from the coordinator. A failed deck load also
+gives StartFailed. IsReady is no longer cleared at start, so GameStarted shows everyone ready. When the host's seat
+leaves the lobby, HostSeatId is cleared and HostChanged { playerId: null } is sent: per CONTEXT.md the room has no host
+until the creator re-joins over REST. A connection that joins a second room first releases its seat in the first. The
+JWT query-string hook already existed from 4.4. RoomFull is not a hub code, because REST answers a full room with 409.
+The test SignalR client is 10.0.13: 10.0.12's SignalR.Common has GHSA-334f-vvp4-7g6p, which also affects the 10.0.12
+server runtime (stateful reconnect, which this hub does not enable); the Dockerfile's floating `aspnet:10.0` tag picks
+up the patched runtime on rebuild. Tests: Domain `Entities/DrawPileTests.cs`; Api `Game/GameCoordinatorTests.cs`,
+`Hubs/GameHubTests.cs`, `Persistence/GameSessionRepositoryTests.cs`.)
 ```
 
-**Step 6.3 · to do** `[opus]`
+**Step 6.3 · NEXT UP** `[opus]` · start here
 
 ```text
 Step 6.3 — Round state machine skeleton.
