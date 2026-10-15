@@ -1,0 +1,270 @@
+using Hitster.Application.Abstractions;
+using Hitster.Domain.Entities;
+using Hitster.Domain.ValueObjects;
+using Microsoft.Extensions.Logging;
+
+namespace Hitster.Application.Game;
+
+// The room's state transitions (spec.md §7.1). Each call takes the room's lock, changes the GameSession, publishes
+// the events it produced and returns them, in order. Publishing happens before the lock is released, so clients see
+// events in the order the changes were made, even when two callers race. Framework-free: the hub, the deadline
+// scanner (step 6.4) and the disconnect handling of chunk 9 all come through here.
+public sealed class GameCoordinator(
+    GameSessionRegistry sessions,
+    IDeckRepository decks,
+    IGameSessionRepository storedSessions,
+    IGameEventPublisher publisher,
+    TimeProvider time,
+    ILogger<GameCoordinator> logger)
+{
+    public const int MinimumPlayers = 2;
+
+    // spec.md §7.3: a deck needs a starting card per player plus this many tracks to play.
+    public const int MinimumTracksBeyondStartingCards = 10;
+
+    // spec.md §7.3: the pause before every turn, the first one included.
+    public static readonly TimeSpan BetweenTurnsPause = TimeSpan.FromSeconds(5);
+
+    private static readonly IReadOnlyList<GameEvent> NoEvents = [];
+
+    private static readonly GameError NoSuchRoom = new(GameErrorCodes.NoSuchSeat, "There is no such room.");
+
+    private static readonly GameError TakenOver = new(GameErrorCodes.SeatTakenOver, "This seat was opened somewhere else.");
+
+    private static readonly GameError AlreadyStarted = new(GameErrorCodes.GameAlreadyStarted, "The game has already started.");
+
+    // Attaches the caller's connection to the seat REST join gave their identity. A seat already attached elsewhere
+    // is taken over: the old connection is told SeatTakenOver and can no longer act for it.
+    public async Task<JoinRoomResult> JoinRoomAsync(
+        RoomCode roomCode, Guid identityId, string connectionId, CancellationToken cancellationToken = default)
+    {
+        var result = await sessions.WithSessionAsync(roomCode, async session =>
+        {
+            var seat = session.FindSeatOf(identityId);
+            if (seat is null)
+            {
+                return new JoinRoomResult(null, null, await PublishAsync(roomCode, connectionId,
+                    [new GameError(GameErrorCodes.NoSuchSeat, "Join the room before connecting to it.")]));
+            }
+
+            var wasConnected = seat.IsConnected;
+            var replaced = session.Attach(seat, connectionId);
+            List<GameEvent> events = [new PlayerJoined(seat.Id, seat.DisplayName, seat.TurnOrder)];
+            if (!wasConnected)
+            {
+                events.Add(new PlayerConnectionChanged(seat.Id, true));
+            }
+
+            if (replaced is not null)
+            {
+                events.Add(TakenOver with { Audience = Audience.Connection(replaced) });
+            }
+
+            return new JoinRoomResult(
+                new SeatConnection(roomCode, seat.Id, connectionId), replaced,
+                await PublishAsync(roomCode, connectionId, events));
+        }, cancellationToken);
+
+        return result.Found
+            ? result.Value!
+            : new JoinRoomResult(null, null, await PublishAsync(roomCode, connectionId, [NoSuchRoom]));
+    }
+
+    public Task<IReadOnlyList<GameEvent>> SetReadyAsync(
+        SeatConnection caller, bool ready, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+            }
+
+            // The host is ready from the moment they are seated (spec.md §7.1), so StartGame never waits on them.
+            if (seat.Id == session.HostSeatId)
+            {
+                return Task.FromResult(NoEvents);
+            }
+
+            seat.IsReady = ready;
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new PlayerReadyChanged(seat.Id, ready)]);
+        }, cancellationToken);
+
+    // Lobby only: during a game a seat is kept until the reconnect grace window ends (chunk 9).
+    public async Task<LeaveRoomResult> LeaveRoomAsync(SeatConnection caller, CancellationToken cancellationToken = default)
+    {
+        var left = false;
+        var events = await AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+            }
+
+            left = true;
+            return Task.FromResult(RemoveFromLobby(session, seat));
+        }, cancellationToken);
+        return new LeaveRoomResult(left, events);
+    }
+
+    // The caller's connection closed. In the lobby that removes the seat (spec.md §7.6); in a game it is only marked
+    // disconnected. A connection that was already replaced closing changes nothing.
+    public async Task<IReadOnlyList<GameEvent>> DisconnectAsync(
+        SeatConnection caller, CancellationToken cancellationToken = default)
+    {
+        var result = await sessions.WithSessionAsync(caller.RoomCode, async session =>
+        {
+            var seat = session.FindSeat(caller.SeatId);
+            if (seat is null || !session.IsAttached(seat.Id, caller.ConnectionId))
+            {
+                return NoEvents;
+            }
+
+            if (session.Phase == GamePhase.Lobby)
+            {
+                return await PublishAsync(caller, RemoveFromLobby(session, seat));
+            }
+
+            session.Detach(seat);
+            return await PublishAsync(caller, [new PlayerConnectionChanged(seat.Id, false)]);
+        }, cancellationToken);
+        return result.Found ? result.Value! : NoEvents;
+    }
+
+    // spec.md §7.1 and §7.3. The audit rows are written before anything in memory changes, so a failed write leaves
+    // the room exactly as it was, in the lobby (§4.3).
+    public Task<IReadOnlyList<GameEvent>> StartGameAsync(
+        SeatConnection caller, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, async (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return [AlreadyStarted];
+            }
+
+            if (seat.Id != session.HostSeatId)
+            {
+                return [new GameError(GameErrorCodes.NotHost, "Only the host can start the game.")];
+            }
+
+            var players = session.Players.OrderBy(player => player.TurnOrder).ToList();
+            if (players.Count < MinimumPlayers)
+            {
+                return [new GameError(GameErrorCodes.NotEnoughPlayers, $"A game needs at least {MinimumPlayers} players.")];
+            }
+
+            if (players.Any(player => !player.IsConnected || !player.IsReady))
+            {
+                return [new GameError(GameErrorCodes.PlayersNotReady, "Every player must be connected and ready.")];
+            }
+
+            IReadOnlyList<Track> tracks;
+            try
+            {
+                tracks = await decks.GetPlayableTracksAsync(session.DeckId, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return StartFailed(exception, session);
+            }
+
+            if (tracks.Count < players.Count + MinimumTracksBeyondStartingCards)
+            {
+                return [new GameError(GameErrorCodes.DeckTooSmall, "This deck has too few playable songs for this many players.")];
+            }
+
+            var drawPile = new DrawPile(tracks, Random.Shared);
+            var startingCards = players.Select(player => (Player: player, Card: drawPile.Draw())).ToList();
+            var now = time.GetUtcNow();
+            try
+            {
+                await storedSessions.StartAsync(session, players, now, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return StartFailed(exception, session);
+            }
+
+            foreach (var (player, card) in startingCards)
+            {
+                player.Timeline.AddCard(card);
+            }
+
+            session.DrawPile = drawPile;
+            session.Phase = GamePhase.BetweenTurns;
+            session.PhaseDeadline = now + BetweenTurnsPause;
+
+            return [new GameStarted(
+                [.. players.Select(Snapshot)],
+                [.. players.Select(player => player.Id)],
+                session.HostSeatId,
+                [.. startingCards.Select(dealt => new StartingCard(
+                    dealt.Player.Id, new CardFace(dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear)))])];
+        }, cancellationToken);
+
+    private IReadOnlyList<GameEvent> StartFailed(Exception exception, GameSession session)
+    {
+        logger.LogError(exception, "Could not start room {RoomCode}.", session.RoomCode);
+        return [new GameError(GameErrorCodes.StartFailed, "The game could not be started. Try again.")];
+    }
+
+    private static SeatSnapshot Snapshot(GamePlayer player) =>
+        new(player.Id, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady);
+
+    // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the
+    // caller's connection is still the seat's live one, then publishes what it produced.
+    private async Task<IReadOnlyList<GameEvent>> AsSeatAsync(
+        SeatConnection caller,
+        Func<GameSession, GamePlayer, Task<IReadOnlyList<GameEvent>>> work,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessions.WithSessionAsync(caller.RoomCode, async session =>
+        {
+            var seat = session.FindSeat(caller.SeatId);
+            IReadOnlyList<GameEvent> events = seat is null
+                ? [new GameError(GameErrorCodes.NoSuchSeat, "You no longer have a seat in this room.")]
+                : session.IsAttached(seat.Id, caller.ConnectionId)
+                    ? await work(session, seat)
+                    : [TakenOver];
+            return await PublishAsync(caller, events);
+        }, cancellationToken);
+        return result.Found ? result.Value! : await PublishAsync(caller, [NoSuchRoom]);
+    }
+
+    // A lobby seat goes for good, and the room goes with its last seat (spec.md §6 Rooms). The host's seat going leaves
+    // the room without a host until the creator is seated again (CONTEXT.md "Host").
+    private IReadOnlyList<GameEvent> RemoveFromLobby(GameSession session, GamePlayer seat)
+    {
+        var wasHost = seat.Id == session.HostSeatId;
+        session.RemoveSeat(seat);
+        if (session.Players.Count == 0)
+        {
+            sessions.Remove(session.RoomCode);
+        }
+
+        return wasHost ? [new PlayerLeft(seat.Id), new HostChanged(null)] : [new PlayerLeft(seat.Id)];
+    }
+
+    private Task<IReadOnlyList<GameEvent>> PublishAsync(SeatConnection caller, IReadOnlyList<GameEvent> events) =>
+        PublishAsync(caller.RoomCode, caller.ConnectionId, events);
+
+    private async Task<IReadOnlyList<GameEvent>> PublishAsync(
+        RoomCode roomCode, string callerConnectionId, IReadOnlyList<GameEvent> events)
+    {
+        if (events.Count > 0)
+        {
+            await publisher.PublishAsync(roomCode, callerConnectionId, events);
+        }
+
+        return events;
+    }
+}
+
+// The room and seat a hub connection is attached to, as recorded at JoinRoom. Every later call names its seat
+// through this, never through an id the client sent.
+public sealed record SeatConnection(RoomCode RoomCode, Guid SeatId, string ConnectionId);
+
+// Attached is null when JoinRoom failed. ReplacedConnectionId is the connection the caller took the seat over from.
+public sealed record JoinRoomResult(
+    SeatConnection? Attached, string? ReplacedConnectionId, IReadOnlyList<GameEvent> Events);
+
+public sealed record LeaveRoomResult(bool Left, IReadOnlyList<GameEvent> Events);

@@ -29,6 +29,13 @@ internal sealed class DeckRepository(HitsterDbContext context) : IDeckRepository
         return deckIds.Distinct().ToDictionary(id => id, id => counts.GetValueOrDefault(id));
     }
 
+    public async Task<IReadOnlyList<Track>> GetPlayableTracksAsync(Guid deckId, CancellationToken cancellationToken = default) =>
+        await context.DeckTracks.AsNoTracking()
+            .Where(link => link.DeckId == deckId)
+            .Join(context.Tracks, link => link.TrackId, track => track.Id, (_, track) => track)
+            .Where(track => track.DeezerId != null)
+            .ToListAsync(cancellationToken);
+
     // One SaveChanges, so the deck and its links change together or not at all.
     public async Task<Deck> UpsertAsync(Deck deck, IReadOnlyCollection<Guid> trackIds, CancellationToken cancellationToken = default)
     {

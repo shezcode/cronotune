@@ -12,9 +12,16 @@ public sealed class GameSession
 
     private readonly List<GamePlayer> _players = [];
 
+    // Each attached seat's one live connection (spec.md §7.1 JoinRoom). Seats absent here are disconnected.
+    private readonly Dictionary<Guid, string> _connections = [];
+
     private volatile bool _isRemoved;
 
     private long _lastActivityUtcTicks;
+
+    private long _phaseDeadlineUtcTicks = NoDeadline;
+
+    private const long NoDeadline = long.MinValue;
 
     // Serialises every read and write of the seat list and round state; taken only through
     // GameSessionRegistry.WithSessionAsync.
@@ -46,8 +53,18 @@ public sealed class GameSession
     }
 
     // When the current phase times out; null while there is nothing to time (Lobby, Ended). One deadline per
-    // session gives the scanner one rule (spec.md §7.5).
-    public DateTimeOffset? PhaseDeadline { get; set; }
+    // session gives the scanner one rule (spec.md §7.5). The scanner reads it without the lock, so like
+    // LastActivityAt it is held as one 64-bit value.
+    public DateTimeOffset? PhaseDeadline
+    {
+        get => Volatile.Read(ref _phaseDeadlineUtcTicks) is var ticks and not NoDeadline
+            ? new DateTimeOffset(ticks, TimeSpan.Zero)
+            : null;
+        set => Volatile.Write(ref _phaseDeadlineUtcTicks, value?.UtcTicks ?? NoDeadline);
+    }
+
+    // The game's shuffled tracks, built at StartGame; null in the lobby.
+    public DrawPile? DrawPile { get; set; }
 
     // The current round (CONTEXT.md). A skip keeps all three; null/0 until the first turn starts.
     public Guid? RoundId { get; set; }
@@ -75,7 +92,7 @@ public sealed class GameSession
     public bool TrySeat(
         Guid identityId, bool isGuest, string displayName, [NotNullWhen(true)] out GamePlayer? seat)
     {
-        var existing = _players.FirstOrDefault(player => player.IdentityId == identityId);
+        var existing = FindSeatOf(identityId);
         if (existing is not null)
         {
             seat = existing;
@@ -104,5 +121,45 @@ public sealed class GameSession
 
         _players.Add(seat);
         return true;
+    }
+
+    // Call under the room's lock.
+    public GamePlayer? FindSeat(Guid seatId) => _players.FirstOrDefault(player => player.Id == seatId);
+
+    // Call under the room's lock.
+    public GamePlayer? FindSeatOf(Guid identityId) => _players.FirstOrDefault(player => player.IdentityId == identityId);
+
+    // Makes connectionId the seat's one live connection and marks the seat connected. Returns the connection it
+    // replaced, or null if there was none or it was the same one. Call under the room's lock.
+    public string? Attach(GamePlayer seat, string connectionId)
+    {
+        _connections.TryGetValue(seat.Id, out var previous);
+        _connections[seat.Id] = connectionId;
+        seat.IsConnected = true;
+        return previous == connectionId ? null : previous;
+    }
+
+    // Whether connectionId is the seat's current connection, so a replaced one can't act for it or disconnect it.
+    // Call under the room's lock.
+    public bool IsAttached(Guid seatId, string connectionId) =>
+        _connections.TryGetValue(seatId, out var current) && current == connectionId;
+
+    // Call under the room's lock.
+    public void Detach(GamePlayer seat)
+    {
+        _connections.Remove(seat.Id);
+        seat.IsConnected = false;
+    }
+
+    // Lobby only: a seat leaves for good (spec.md §7.6). The host's seat leaving leaves the room without a host until
+    // the creator is seated again. Call under the room's lock.
+    public void RemoveSeat(GamePlayer seat)
+    {
+        _players.Remove(seat);
+        _connections.Remove(seat.Id);
+        if (HostSeatId == seat.Id)
+        {
+            HostSeatId = null;
+        }
     }
 }

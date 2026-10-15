@@ -1,0 +1,543 @@
+using Hitster.Api.Tests.TestInfrastructure;
+using Hitster.Application.Abstractions;
+using Hitster.Application.Game;
+using Hitster.Domain.Entities;
+using Hitster.Domain.ValueObjects;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Hitster.Api.Tests.Game;
+
+// The lobby transitions behind the hub (spec.md §7.1, §7.2, §7.6), driven without SignalR or a database.
+public sealed class GameCoordinatorTests
+{
+    private readonly ManualTimeProvider _time = new(new DateTimeOffset(2026, 10, 15, 12, 0, 0, TimeSpan.Zero));
+    private readonly GameSessionRegistry _registry;
+    private readonly FakeDecks _decks = new();
+    private readonly FakeStoredSessions _storedSessions = new();
+    private readonly RecordingPublisher _publisher = new();
+    private readonly GameCoordinator _coordinator;
+
+    public GameCoordinatorTests()
+    {
+        _registry = new GameSessionRegistry(_time);
+        _coordinator = new GameCoordinator(
+            _registry, _decks, _storedSessions, _publisher, _time, NullLogger<GameCoordinator>.Instance);
+        _decks.Playable.AddRange(Enumerable.Range(1970, 30).Select(TrackFrom));
+    }
+
+    private static Track TrackFrom(int year) => new()
+    {
+        Id = Guid.NewGuid(),
+        SpotifyId = Guid.NewGuid().ToString("N"),
+        DeezerId = year,
+        Title = $"Song of {year}",
+        Artist = "Artist",
+        ReleaseYear = year,
+        YearSource = YearSource.Deezer,
+    };
+
+    private GameSession AddRoom()
+    {
+        var session = new GameSession
+        {
+            RoomCode = RoomCode.Generate(),
+            DeckId = Guid.NewGuid(),
+            TargetCards = 10,
+            CreatorIdentityId = Guid.NewGuid(),
+        };
+        Assert.True(_registry.TryAdd(session));
+        return session;
+    }
+
+    // A seat as REST join leaves it: seated, not connected.
+    private static GamePlayer Seat(GameSession session, Guid identityId, string name = "Player")
+    {
+        Assert.True(session.TrySeat(identityId, isGuest: true, name, out var seat));
+        return seat;
+    }
+
+    private async Task<SeatConnection> AttachAsync(GameSession session, GamePlayer seat, string? connectionId = null)
+    {
+        var result = await _coordinator.JoinRoomAsync(session.RoomCode, seat.IdentityId, connectionId ?? $"conn-{seat.Id:N}");
+        return Assert.IsType<SeatConnection>(result.Attached);
+    }
+
+    // A host and a guest, both attached; the guest is ready unless told otherwise.
+    private async Task<(GameSession Session, SeatConnection Host, SeatConnection Guest)> ReadyLobbyAsync(bool guestReady = true)
+    {
+        var session = AddRoom();
+        var host = await AttachAsync(session, Seat(session, session.CreatorIdentityId, "Host"));
+        var guest = await AttachAsync(session, Seat(session, Guid.NewGuid(), "Guest"));
+        if (guestReady)
+        {
+            await _coordinator.SetReadyAsync(guest, ready: true);
+        }
+
+        return (session, host, guest);
+    }
+
+    private static void AssertError(IReadOnlyList<GameEvent> events, string code)
+    {
+        var error = Assert.IsType<GameError>(Assert.Single(events));
+        Assert.Equal(code, error.Code);
+        Assert.Equal(Audience.Caller, error.Audience);
+        Assert.False(string.IsNullOrWhiteSpace(error.Message));
+    }
+
+    // ---------------------------------------------------------------- JoinRoom
+
+    [Fact]
+    public async Task JoinRoom_WithoutASeat_IsNoSuchSeat()
+    {
+        var session = AddRoom();
+
+        var result = await _coordinator.JoinRoomAsync(session.RoomCode, Guid.NewGuid(), "conn-1");
+
+        Assert.Null(result.Attached);
+        AssertError(result.Events, GameErrorCodes.NoSuchSeat);
+    }
+
+    [Fact]
+    public async Task JoinRoom_ForAnUnknownRoom_IsNoSuchSeat()
+    {
+        var result = await _coordinator.JoinRoomAsync(RoomCode.Generate(), Guid.NewGuid(), "conn-1");
+
+        Assert.Null(result.Attached);
+        AssertError(result.Events, GameErrorCodes.NoSuchSeat);
+    }
+
+    [Fact]
+    public async Task JoinRoom_AttachesTheConnectionAndTellsTheRoom()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, Guid.NewGuid(), "Ada");
+
+        var result = await _coordinator.JoinRoomAsync(session.RoomCode, seat.IdentityId, "conn-1");
+
+        Assert.Equal(new SeatConnection(session.RoomCode, seat.Id, "conn-1"), result.Attached);
+        Assert.Null(result.ReplacedConnectionId);
+        Assert.True(seat.IsConnected);
+        Assert.Equal<GameEvent>(
+            [new PlayerJoined(seat.Id, "Ada", seat.TurnOrder), new PlayerConnectionChanged(seat.Id, true)],
+            result.Events);
+        Assert.All(result.Events, gameEvent => Assert.Equal(Audience.Room, gameEvent.Audience));
+    }
+
+    [Fact]
+    public async Task JoinRoom_FromASecondConnection_TakesTheSeatOverAndEvictsTheFirst()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, Guid.NewGuid());
+        await AttachAsync(session, seat, "conn-old");
+
+        var result = await _coordinator.JoinRoomAsync(session.RoomCode, seat.IdentityId, "conn-new");
+
+        Assert.Equal("conn-old", result.ReplacedConnectionId);
+        var eviction = Assert.Single(result.Events.OfType<GameError>());
+        Assert.Equal(GameErrorCodes.SeatTakenOver, eviction.Code);
+        Assert.Equal(Audience.Connection("conn-old"), eviction.Audience);
+        // Still connected throughout, so the room hears no connection change.
+        Assert.DoesNotContain(result.Events, gameEvent => gameEvent is PlayerConnectionChanged);
+        Assert.Contains(result.Events, gameEvent => gameEvent is PlayerJoined);
+    }
+
+    [Fact]
+    public async Task JoinRoom_AgainFromTheSameConnection_EvictsNobody()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, Guid.NewGuid());
+        await AttachAsync(session, seat, "conn-1");
+
+        var result = await _coordinator.JoinRoomAsync(session.RoomCode, seat.IdentityId, "conn-1");
+
+        Assert.Null(result.ReplacedConnectionId);
+        Assert.DoesNotContain(result.Events, gameEvent => gameEvent is GameError);
+    }
+
+    [Fact]
+    public async Task AnEvictedConnection_CanNoLongerActForTheSeat()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, Guid.NewGuid());
+        var old = await AttachAsync(session, seat, "conn-old");
+        await AttachAsync(session, seat, "conn-new");
+
+        AssertError(await _coordinator.SetReadyAsync(old, ready: true), GameErrorCodes.SeatTakenOver);
+        Assert.False(seat.IsReady);
+    }
+
+    [Fact]
+    public async Task AnEvictedConnectionClosing_LeavesTheSeatConnected()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, Guid.NewGuid());
+        var old = await AttachAsync(session, seat, "conn-old");
+        await AttachAsync(session, seat, "conn-new");
+
+        var events = await _coordinator.DisconnectAsync(old);
+
+        Assert.Empty(events);
+        Assert.True(seat.IsConnected);
+        Assert.Contains(seat, session.Players);
+    }
+
+    // ---------------------------------------------------------------- publishing
+
+    [Fact]
+    public async Task EveryCall_PublishesTheEventsItReturns_ForItsRoomAndCaller()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, Guid.NewGuid());
+        var caller = await AttachAsync(session, seat, "conn-1");
+        _publisher.Published.Clear();
+
+        var events = await _coordinator.SetReadyAsync(caller, ready: true);
+
+        var published = Assert.Single(_publisher.Published);
+        Assert.Equal((session.RoomCode, "conn-1"), (published.RoomCode, published.CallerConnectionId));
+        Assert.Same(events, published.Events);
+    }
+
+    [Fact]
+    public async Task Events_ArePublishedBeforeTheRoomLockIsReleased()
+    {
+        var session = AddRoom();
+        var caller = await AttachAsync(session, Seat(session, Guid.NewGuid()));
+        var lockFreeDuringPublish = true;
+        _publisher.OnPublish = () =>
+        {
+            var other = _registry.WithSessionAsync(session.RoomCode, _ => Task.CompletedTask);
+            lockFreeDuringPublish = other.Wait(TimeSpan.FromMilliseconds(100));
+        };
+
+        await _coordinator.SetReadyAsync(caller, ready: true);
+
+        Assert.False(lockFreeDuringPublish);
+    }
+
+    // ---------------------------------------------------------------- SetReady
+
+    [Fact]
+    public async Task SetReady_InTheLobby_ChangesTheSeatAndTellsTheRoom()
+    {
+        var session = AddRoom();
+        var seat = Seat(session, Guid.NewGuid());
+        var caller = await AttachAsync(session, seat);
+
+        var events = await _coordinator.SetReadyAsync(caller, ready: true);
+
+        Assert.True(seat.IsReady);
+        Assert.Equal<GameEvent>([new PlayerReadyChanged(seat.Id, true)], events);
+
+        Assert.Equal<GameEvent>([new PlayerReadyChanged(seat.Id, false)], await _coordinator.SetReadyAsync(caller, ready: false));
+        Assert.False(seat.IsReady);
+    }
+
+    [Fact]
+    public async Task SetReady_ByTheHost_CannotUnreadyThem()
+    {
+        var session = AddRoom();
+        var host = Seat(session, session.CreatorIdentityId);
+        var caller = await AttachAsync(session, host);
+
+        var events = await _coordinator.SetReadyAsync(caller, ready: false);
+
+        Assert.Empty(events);
+        Assert.True(host.IsReady);
+    }
+
+    [Fact]
+    public async Task SetReady_AfterTheGameStarted_IsGameAlreadyStarted()
+    {
+        var (session, _, guest) = await ReadyLobbyAsync();
+        session.Phase = GamePhase.BetweenTurns;
+
+        AssertError(await _coordinator.SetReadyAsync(guest, ready: false), GameErrorCodes.GameAlreadyStarted);
+    }
+
+    [Fact]
+    public async Task SetReady_ForASeatThatLeft_IsNoSuchSeat()
+    {
+        var (_, _, guest) = await ReadyLobbyAsync();
+        await _coordinator.LeaveRoomAsync(guest);
+
+        AssertError(await _coordinator.SetReadyAsync(guest, ready: true), GameErrorCodes.NoSuchSeat);
+    }
+
+    // ---------------------------------------------------------------- LeaveRoom and disconnects
+
+    [Fact]
+    public async Task LeaveRoom_InTheLobby_RemovesTheSeat()
+    {
+        var (session, _, guest) = await ReadyLobbyAsync();
+
+        var result = await _coordinator.LeaveRoomAsync(guest);
+
+        Assert.True(result.Left);
+        Assert.Equal<GameEvent>([new PlayerLeft(guest.SeatId)], result.Events);
+        Assert.DoesNotContain(session.Players, player => player.Id == guest.SeatId);
+    }
+
+    [Fact]
+    public async Task LeaveRoom_ByTheHost_LeavesTheRoomWithoutAHost()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+
+        var result = await _coordinator.LeaveRoomAsync(host);
+
+        Assert.Null(session.HostSeatId);
+        Assert.Equal<GameEvent>([new PlayerLeft(host.SeatId), new HostChanged(null)], result.Events);
+    }
+
+    [Fact]
+    public async Task LeaveRoom_ByTheLastSeat_RemovesTheRoom()
+    {
+        var session = AddRoom();
+        var caller = await AttachAsync(session, Seat(session, Guid.NewGuid()));
+
+        await _coordinator.LeaveRoomAsync(caller);
+
+        Assert.True(session.IsRemoved);
+        Assert.False(_registry.TryGet(session.RoomCode, out _));
+    }
+
+    [Fact]
+    public async Task LeaveRoom_DuringAGame_IsGameAlreadyStarted()
+    {
+        var (session, _, guest) = await ReadyLobbyAsync();
+        session.Phase = GamePhase.AwaitingPlacement;
+
+        var result = await _coordinator.LeaveRoomAsync(guest);
+
+        Assert.False(result.Left);
+        AssertError(result.Events, GameErrorCodes.GameAlreadyStarted);
+        Assert.Contains(session.Players, player => player.Id == guest.SeatId);
+    }
+
+    [Fact]
+    public async Task Disconnect_InTheLobby_RemovesTheSeat()
+    {
+        var (session, _, guest) = await ReadyLobbyAsync();
+
+        var events = await _coordinator.DisconnectAsync(guest);
+
+        Assert.Equal<GameEvent>([new PlayerLeft(guest.SeatId)], events);
+        Assert.DoesNotContain(session.Players, player => player.Id == guest.SeatId);
+    }
+
+    [Fact]
+    public async Task Disconnect_DuringAGame_KeepsTheSeatButMarksItDisconnected()
+    {
+        var (session, _, guest) = await ReadyLobbyAsync();
+        session.Phase = GamePhase.BetweenTurns;
+
+        var events = await _coordinator.DisconnectAsync(guest);
+
+        Assert.Equal<GameEvent>([new PlayerConnectionChanged(guest.SeatId, false)], events);
+        var seat = Assert.Single(session.Players, player => player.Id == guest.SeatId);
+        Assert.False(seat.IsConnected);
+    }
+
+    // ---------------------------------------------------------------- StartGame
+
+    [Fact]
+    public async Task StartGame_ByANonHost_IsNotHost()
+    {
+        var (_, _, guest) = await ReadyLobbyAsync();
+
+        AssertError(await _coordinator.StartGameAsync(guest), GameErrorCodes.NotHost);
+    }
+
+    [Fact]
+    public async Task StartGame_WithOneSeat_IsNotEnoughPlayers()
+    {
+        var session = AddRoom();
+        var host = await AttachAsync(session, Seat(session, session.CreatorIdentityId));
+
+        AssertError(await _coordinator.StartGameAsync(host), GameErrorCodes.NotEnoughPlayers);
+    }
+
+    [Fact]
+    public async Task StartGame_WithASeatNotReady_IsPlayersNotReady()
+    {
+        var (_, host, _) = await ReadyLobbyAsync(guestReady: false);
+
+        AssertError(await _coordinator.StartGameAsync(host), GameErrorCodes.PlayersNotReady);
+    }
+
+    [Fact]
+    public async Task StartGame_WithAReadySeatThatNeverAttached_IsPlayersNotReady()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        Seat(session, Guid.NewGuid()).IsReady = true;
+
+        AssertError(await _coordinator.StartGameAsync(host), GameErrorCodes.PlayersNotReady);
+    }
+
+    [Fact]
+    public async Task StartGame_WithFewerPlayableTracksThanPlayersPlusTen_IsDeckTooSmall()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        _decks.Playable.RemoveRange(11, _decks.Playable.Count - 11); // two players need 12
+
+        AssertError(await _coordinator.StartGameAsync(host), GameErrorCodes.DeckTooSmall);
+        Assert.Equal(GamePhase.Lobby, session.Phase);
+        Assert.Equal(0, _storedSessions.Starts);
+    }
+
+    [Fact]
+    public async Task StartGame_WithExactlyPlayersPlusTenTracks_Starts()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        _decks.Playable.RemoveRange(12, _decks.Playable.Count - 12);
+
+        await _coordinator.StartGameAsync(host);
+
+        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
+    }
+
+    [Fact]
+    public async Task StartGame_OnceStarted_IsGameAlreadyStarted()
+    {
+        var (_, host, _) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+
+        AssertError(await _coordinator.StartGameAsync(host), GameErrorCodes.GameAlreadyStarted);
+    }
+
+    [Fact]
+    public async Task StartGame_DealsOneStartingCardEachAndPausesFiveSecondsBeforeTheFirstTurn()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+
+        var events = await _coordinator.StartGameAsync(host);
+
+        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
+        Assert.Equal(_time.GetUtcNow() + TimeSpan.FromSeconds(5), session.PhaseDeadline);
+        Assert.Equal(0, session.RoundNumber);
+        Assert.All(session.Players, player => Assert.Single(player.Timeline.Cards));
+        var dealt = session.Players.Select(player => player.Timeline.Cards[0].Id).ToList();
+        Assert.Equal(dealt.Count, dealt.Distinct().Count());
+        // The rest of the deck is the draw pile; the starting cards are no longer in it.
+        Assert.Equal(_decks.Playable.Count - 2, session.DrawPile!.Count);
+
+        var started = Assert.IsType<GameStarted>(Assert.Single(events));
+        Assert.Equal(Audience.Room, started.Audience);
+        Assert.Equal(host.SeatId, started.HostPlayerId);
+        Assert.Equal([host.SeatId, guest.SeatId], started.TurnOrder);
+        Assert.Equal([host.SeatId, guest.SeatId], started.Players.Select(player => player.PlayerId));
+        Assert.All(started.Players, player => Assert.True(player.IsConnected && player.IsReady));
+        Assert.Equal(
+            session.Players.Select(player => (player.Id, player.Timeline.Cards[0].Title, player.Timeline.Cards[0].ReleaseYear)),
+            started.StartingCards.Select(card => (card.PlayerId, card.Card.Title, card.Card.ReleaseYear)));
+    }
+
+    [Fact]
+    public async Task StartGame_WritesTheAuditRowsBeforeChangingTheLiveSession()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        _storedSessions.OnStart = (started, seats) =>
+        {
+            Assert.Same(session, started);
+            Assert.Equal(session.Players.Select(player => player.Id), seats.Select(seat => seat.Id));
+            Assert.Equal(GamePhase.Lobby, started.Phase);
+            Assert.Null(started.DrawPile);
+            Assert.All(seats, seat => Assert.Empty(seat.Timeline.Cards));
+        };
+
+        await _coordinator.StartGameAsync(host);
+
+        Assert.Equal(1, _storedSessions.Starts);
+        Assert.Equal(_time.GetUtcNow(), _storedSessions.StartedAt);
+    }
+
+    [Fact]
+    public async Task StartGame_WhenTheAuditWriteFails_IsStartFailedAndTheRoomStaysInTheLobby()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        _storedSessions.OnStart = (_, _) => throw new InvalidOperationException("database down");
+
+        var events = await _coordinator.StartGameAsync(host);
+
+        AssertError(events, GameErrorCodes.StartFailed);
+        Assert.Equal(GamePhase.Lobby, session.Phase);
+        Assert.Null(session.PhaseDeadline);
+        Assert.Null(session.DrawPile);
+        Assert.All(session.Players, player => Assert.Empty(player.Timeline.Cards));
+        Assert.All(session.Players, player => Assert.True(player.IsReady));
+    }
+
+    [Fact]
+    public async Task StartGame_WhenTheDeckCannotBeLoaded_IsStartFailed()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        _decks.FailWith = new InvalidOperationException("database down");
+
+        AssertError(await _coordinator.StartGameAsync(host), GameErrorCodes.StartFailed);
+        Assert.Equal(GamePhase.Lobby, session.Phase);
+    }
+
+    // ---------------------------------------------------------------- fakes
+
+    private sealed class RecordingPublisher : IGameEventPublisher
+    {
+        public List<(RoomCode? RoomCode, string? CallerConnectionId, IReadOnlyList<GameEvent> Events)> Published { get; } = [];
+
+        public Action? OnPublish { get; set; }
+
+        public Task PublishAsync(RoomCode? roomCode, string? callerConnectionId, IReadOnlyList<GameEvent> events)
+        {
+            OnPublish?.Invoke();
+            Published.Add((roomCode, callerConnectionId, events));
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeDecks : IDeckRepository
+    {
+        public List<Track> Playable { get; } = [];
+
+        public Exception? FailWith { get; set; }
+
+        public Task<IReadOnlyList<Track>> GetPlayableTracksAsync(Guid deckId, CancellationToken cancellationToken = default) =>
+            FailWith is null ? Task.FromResult<IReadOnlyList<Track>>([.. Playable]) : Task.FromException<IReadOnlyList<Track>>(FailWith);
+
+        public Task<IReadOnlyList<Deck>> GetActiveDecksAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Deck?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<Guid, int>> CountPlayableTracksAsync(
+            IReadOnlyCollection<Guid> deckIds, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Deck> UpsertAsync(Deck deck, IReadOnlyCollection<Guid> trackIds, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class FakeStoredSessions : IGameSessionRepository
+    {
+        public Action<GameSession, IReadOnlyList<GamePlayer>>? OnStart { get; set; }
+
+        public int Starts { get; private set; }
+
+        public DateTimeOffset? StartedAt { get; private set; }
+
+        public Task StartAsync(
+            GameSession session, IReadOnlyList<GamePlayer> seats, DateTimeOffset startedAt,
+            CancellationToken cancellationToken = default)
+        {
+            OnStart?.Invoke(session, seats);
+            Starts++;
+            StartedAt = startedAt;
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> RoomCodeExistsAsync(RoomCode roomCode, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task CreateAsync(GameSession session, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+}

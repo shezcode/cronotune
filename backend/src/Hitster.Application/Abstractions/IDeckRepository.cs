@@ -16,6 +16,9 @@ public interface IDeckRepository
     // deck is present in the result, with 0 for an empty one.
     Task<IReadOnlyDictionary<Guid, int>> CountPlayableTracksAsync(IReadOnlyCollection<Guid> deckIds, CancellationToken cancellationToken = default);
 
+    // The tracks a game draws from (Track.IsPlayable). Server-side only: a deck's listing never reaches a client.
+    Task<IReadOnlyList<Track>> GetPlayableTracksAsync(Guid deckId, CancellationToken cancellationToken = default);
+
     // Idempotent on source_playlist_id (spec.md §8.1 seed): creates the deck, or overwrites the stored one's name,
     // region and is_active and returns it with its existing Id. Its deck_tracks become exactly trackIds, in the same
     // transaction.

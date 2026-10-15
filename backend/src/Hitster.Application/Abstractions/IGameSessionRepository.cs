@@ -1,4 +1,5 @@
 using Hitster.Application.Game;
+using Hitster.Domain.Entities;
 using Hitster.Domain.ValueObjects;
 
 namespace Hitster.Application.Abstractions;
@@ -9,4 +10,10 @@ public interface IGameSessionRepository
     Task<bool> RoomCodeExistsAsync(RoomCode roomCode, CancellationToken cancellationToken = default);
 
     Task CreateAsync(GameSession session, CancellationToken cancellationToken = default);
+
+    // spec.md §4.3 DECIDED: the seats' game_players rows, host_player_id, status InProgress and started_at, in one
+    // transaction, so a failure writes none of them.
+    Task StartAsync(
+        GameSession session, IReadOnlyList<GamePlayer> seats, DateTimeOffset startedAt,
+        CancellationToken cancellationToken = default);
 }

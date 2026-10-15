@@ -1,4 +1,5 @@
 using System.Text;
+using Hitster.Api.Hubs;
 using Hitster.Application.Auth;
 using Hitster.Application.Game;
 using Hitster.Infrastructure;
@@ -15,6 +16,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddHitsterInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddSingleton<GameSessionRegistry>();
+builder.Services.AddScoped<GameCoordinator>();
+builder.Services.AddSingleton<IGameEventPublisher, GameEventBroadcaster>();
+builder.Services.AddSignalR();
 
 // Read eagerly, like the connection string: a missing or short key stops the host at startup.
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
@@ -72,6 +76,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<GameHub>(GameHub.Path);
 
 app.Run();
 

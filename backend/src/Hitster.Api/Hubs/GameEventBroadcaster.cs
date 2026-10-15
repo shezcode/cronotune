@@ -1,0 +1,53 @@
+using Hitster.Application.Game;
+using Hitster.Domain.ValueObjects;
+using Microsoft.AspNetCore.SignalR;
+
+namespace Hitster.Api.Hubs;
+
+// Sends GameCoordinator's events over SignalR (spec.md §7.2), in order. Each payload is projected field by field, so
+// nothing reaches a client unless it is named here; check §7.2's RoundResolved rule before adding a field.
+public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventPublisher
+{
+    // roomCode may be null only when every event is for a single connection.
+    public async Task PublishAsync(RoomCode? roomCode, string? callerConnectionId, IReadOnlyList<GameEvent> events)
+    {
+        foreach (var gameEvent in events)
+        {
+            var clients = gameEvent.Audience.Kind switch
+            {
+                AudienceKind.Room => hub.Clients.Group(GameHub.GroupName(
+                    roomCode ?? throw new InvalidOperationException($"{gameEvent.GetType().Name} needs a room."))),
+                AudienceKind.Caller => hub.Clients.Client(
+                    callerConnectionId ?? throw new InvalidOperationException($"{gameEvent.GetType().Name} needs a caller.")),
+                AudienceKind.Connection => hub.Clients.Client(gameEvent.Audience.ConnectionId!),
+                _ => throw new InvalidOperationException($"Unknown audience {gameEvent.Audience.Kind}."),
+            };
+            await clients.SendAsync(gameEvent.GetType().Name, Payload(gameEvent));
+        }
+    }
+
+    private static object Payload(GameEvent gameEvent) => gameEvent switch
+    {
+        PlayerJoined joined => new { joined.PlayerId, joined.DisplayName, joined.TurnOrder },
+        PlayerLeft left => new { left.PlayerId },
+        PlayerConnectionChanged changed => new { changed.PlayerId, changed.IsConnected },
+        PlayerReadyChanged changed => new { changed.PlayerId, changed.Ready },
+        HostChanged changed => new { changed.PlayerId },
+        GameStarted started => new
+        {
+            Players = started.Players.Select(player => new
+            {
+                player.PlayerId, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady,
+            }),
+            started.TurnOrder,
+            started.HostPlayerId,
+            StartingCards = started.StartingCards.Select(dealt => new
+            {
+                dealt.PlayerId,
+                Card = new { dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear },
+            }),
+        },
+        GameError error => new { error.Code, error.Message },
+        _ => throw new InvalidOperationException($"No wire shape for {gameEvent.GetType().Name}."),
+    };
+}

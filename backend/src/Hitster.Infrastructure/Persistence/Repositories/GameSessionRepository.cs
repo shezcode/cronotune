@@ -1,5 +1,6 @@
 using Hitster.Application.Abstractions;
 using Hitster.Application.Game;
+using Hitster.Domain.Entities;
 using Hitster.Domain.ValueObjects;
 using Hitster.Infrastructure.Persistence.Audit;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,29 @@ internal sealed class GameSessionRepository(HitsterDbContext context) : IGameSes
             Status = GameStatus.Lobby,
             TargetCards = session.TargetCards,
         });
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    // One SaveChanges, so the seat rows and the session update commit together or not at all.
+    public async Task StartAsync(
+        GameSession session, IReadOnlyList<GamePlayer> seats, DateTimeOffset startedAt,
+        CancellationToken cancellationToken = default)
+    {
+        var stored = await context.GameSessions.SingleAsync(record => record.Id == session.Id, cancellationToken);
+        context.GamePlayers.AddRange(seats.Select(seat => new GamePlayerRecord
+        {
+            Id = seat.Id,
+            SessionId = session.Id,
+            UserId = seat.UserId,
+            GuestId = seat.GuestId,
+            DisplayName = seat.DisplayName,
+            TurnOrder = seat.TurnOrder,
+            Tokens = seat.Tokens,
+            IsConnected = seat.IsConnected,
+        }));
+        stored.HostPlayerId = session.HostSeatId;
+        stored.Status = GameStatus.InProgress;
+        stored.StartedAt = startedAt.UtcDateTime;
         await context.SaveChangesAsync(cancellationToken);
     }
 }

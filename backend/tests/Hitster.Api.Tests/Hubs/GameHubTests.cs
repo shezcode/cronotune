@@ -1,0 +1,311 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Hitster.Api.Tests.Auth;
+using Hitster.Api.Tests.TestInfrastructure;
+using Hitster.Application.Auth;
+using Hitster.Domain.Entities;
+using Hitster.Infrastructure.Persistence;
+using Hitster.Infrastructure.Persistence.Audit;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hitster.Api.Tests.Hubs;
+
+// The lobby over /hubs/game (spec.md §7.1, §7.2): real HubConnections against the TestServer, seats from REST join.
+public sealed class GameHubTests : IClassFixture<TestDatabase>, IAsyncLifetime
+{
+    private readonly TestDatabase _database;
+    private readonly AuthApiFactory _factory;
+    private readonly List<IDisposable> _disposables = [];
+    private readonly List<HubClient> _hubClients = [];
+
+    public GameHubTests(TestDatabase database)
+    {
+        _database = database;
+        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString };
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (var client in _hubClients)
+        {
+            await client.DisposeAsync();
+        }
+
+        _disposables.ForEach(disposable => disposable.Dispose());
+        await _factory.DisposeAsync();
+    }
+
+    // A guest with a JWT from IJwtTokenService and an HTTP client that sends it.
+    private sealed record Guest(string Token, HttpClient Http, string DisplayName);
+
+    private Guest NewGuest(string displayName)
+    {
+        var token = _factory.Services.GetRequiredService<IJwtTokenService>().IssueGuestToken(Guid.NewGuid(), displayName);
+        var http = _factory.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        _disposables.Add(http);
+        return new Guest(token, http, displayName);
+    }
+
+    private async Task<HubClient> ConnectAsync(Guest guest)
+    {
+        var client = await HubClient.ConnectAsync(_factory.Server, guest.Token);
+        _hubClients.Add(client);
+        return client;
+    }
+
+    // A deck with this many playable tracks, written straight to the catalogue tables.
+    private async Task<Guid> AddDeckAsync(int playableTracks)
+    {
+        var deck = new Deck { Name = "Hub deck", Region = Region.ES, SourcePlaylistId = Guid.NewGuid().ToString("N"), IsActive = true };
+        var tracks = Enumerable.Range(0, playableTracks).Select(index => new Track
+        {
+            SpotifyId = Guid.NewGuid().ToString("N"),
+            DeezerId = Random.Shared.NextInt64(1, long.MaxValue),
+            Title = $"Song {index}",
+            Artist = "Artist",
+            ReleaseYear = 1960 + index,
+            YearSource = YearSource.Deezer,
+        }).ToList();
+        await using var context = _database.CreateDbContext();
+        context.Decks.Add(deck);
+        context.Tracks.AddRange(tracks);
+        await context.SaveChangesAsync();
+        context.DeckTracks.AddRange(tracks.Select(track => new DeckTrack { DeckId = deck.Id, TrackId = track.Id }));
+        await context.SaveChangesAsync();
+        return deck.Id;
+    }
+
+    private static async Task<(string Code, Guid SessionId)> CreateRoomAsync(Guest host, Guid deckId)
+    {
+        var body = await (await host.Http.PostAsJsonAsync("/api/rooms", new { deckId, targetCards = 10 }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        return (body.GetProperty("roomCode").GetString()!, body.GetProperty("sessionId").GetGuid());
+    }
+
+    // REST join, which creates the seat; returns its playerId.
+    private static async Task<Guid> SeatAsync(Guest guest, string code)
+    {
+        var response = await guest.Http.PostAsync($"/api/rooms/{code}/join", content: null);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("playerId").GetGuid();
+    }
+
+    private sealed record Player(Guest Guest, Guid PlayerId, HubClient Hub);
+
+    // Seated over REST, then attached over the hub.
+    private async Task<Player> JoinAsync(string code, string displayName)
+    {
+        var guest = NewGuest(displayName);
+        var playerId = await SeatAsync(guest, code);
+        var hub = await ConnectAsync(guest);
+        await hub.InvokeAsync("JoinRoom", new { roomCode = code });
+        await hub.WaitForAsync("PlayerJoined", payload => payload.GetProperty("playerId").GetGuid() == playerId);
+        return new Player(guest, playerId, hub);
+    }
+
+    private static Func<JsonElement, bool> About(Guid playerId) =>
+        payload => payload.GetProperty("playerId").GetGuid() == playerId;
+
+    // A host and a guest in one room, both attached.
+    private async Task<(string Code, Guid SessionId, Player Host, Player Guest)> LobbyAsync(int playableTracks = 20)
+    {
+        var hostGuest = NewGuest("Host");
+        var (code, sessionId) = await CreateRoomAsync(hostGuest, await AddDeckAsync(playableTracks));
+        var hostId = await SeatAsync(hostGuest, code);
+        var hostHub = await ConnectAsync(hostGuest);
+        await hostHub.InvokeAsync("JoinRoom", new { roomCode = code });
+        await hostHub.WaitForAsync("PlayerJoined", About(hostId));
+        var guest = await JoinAsync(code, "Guest");
+        return (code, sessionId, new Player(hostGuest, hostId, hostHub), guest);
+    }
+
+    [Fact]
+    public async Task Connecting_WithoutAToken_IsRefused()
+    {
+        await Assert.ThrowsAnyAsync<Exception>(() => HubClient.ConnectAsync(_factory.Server, token: ""));
+    }
+
+    [Fact]
+    public async Task JoinRoom_TellsEveryConnectedClient()
+    {
+        var (code, _, host, _) = await LobbyAsync();
+
+        var late = await JoinAsync(code, "Late");
+
+        var seen = await host.Hub.WaitForAsync("PlayerJoined", About(late.PlayerId));
+        Assert.Equal("Late", seen.GetProperty("displayName").GetString());
+        Assert.Equal(2, seen.GetProperty("turnOrder").GetInt32());
+        Assert.Equal(["displayName", "playerId", "turnOrder"], seen.EnumerateObject().Select(property => property.Name).Order());
+        var connected = await host.Hub.WaitForAsync("PlayerConnectionChanged", About(late.PlayerId));
+        Assert.True(connected.GetProperty("isConnected").GetBoolean());
+    }
+
+    [Fact]
+    public async Task JoinRoom_WithoutARestSeat_IsNoSuchSeat()
+    {
+        var (code, _, _, _) = await LobbyAsync();
+        var stranger = await ConnectAsync(NewGuest("Stranger"));
+
+        await stranger.InvokeAsync("JoinRoom", new { roomCode = code });
+
+        await stranger.WaitForErrorAsync("NoSuchSeat");
+    }
+
+    [Fact]
+    public async Task HubMethods_BeforeJoinRoom_AreNoSuchSeat()
+    {
+        var hub = await ConnectAsync(NewGuest("Nobody"));
+
+        await hub.InvokeAsync("SetReady", new { ready = true });
+
+        await hub.WaitForErrorAsync("NoSuchSeat");
+    }
+
+    [Fact]
+    public async Task SetReady_TellsTheRoom()
+    {
+        var (_, _, host, guest) = await LobbyAsync();
+
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+
+        var changed = await host.Hub.WaitForAsync("PlayerReadyChanged", About(guest.PlayerId));
+        Assert.True(changed.GetProperty("ready").GetBoolean());
+    }
+
+    [Fact]
+    public async Task LeaveRoom_TellsTheRoom()
+    {
+        var (_, _, host, guest) = await LobbyAsync();
+
+        await guest.Hub.InvokeAsync("LeaveRoom");
+
+        await host.Hub.WaitForAsync("PlayerLeft", About(guest.PlayerId));
+    }
+
+    [Fact]
+    public async Task ClosingTheConnection_InTheLobby_RemovesTheSeat()
+    {
+        var (_, _, host, guest) = await LobbyAsync();
+
+        await guest.Hub.DisposeAsync();
+
+        await host.Hub.WaitForAsync("PlayerLeft", About(guest.PlayerId));
+    }
+
+    [Fact]
+    public async Task StartGame_ByANonHost_IsNotHost()
+    {
+        var (_, _, _, guest) = await LobbyAsync();
+
+        await guest.Hub.InvokeAsync("StartGame");
+
+        await guest.Hub.WaitForErrorAsync("NotHost");
+    }
+
+    [Fact]
+    public async Task StartGame_Alone_IsNotEnoughPlayers()
+    {
+        var hostGuest = NewGuest("Host");
+        var (code, _) = await CreateRoomAsync(hostGuest, await AddDeckAsync(20));
+        await SeatAsync(hostGuest, code);
+        var host = await ConnectAsync(hostGuest);
+        await host.InvokeAsync("JoinRoom", new { roomCode = code });
+
+        await host.InvokeAsync("StartGame");
+
+        await host.WaitForErrorAsync("NotEnoughPlayers");
+    }
+
+    [Fact]
+    public async Task StartGame_BeforeEveryoneIsReady_IsPlayersNotReady()
+    {
+        var (_, _, host, _) = await LobbyAsync();
+
+        await host.Hub.InvokeAsync("StartGame");
+
+        await host.Hub.WaitForErrorAsync("PlayersNotReady");
+    }
+
+    [Fact]
+    public async Task StartGame_WithTooSmallADeck_IsDeckTooSmall()
+    {
+        var (_, _, host, guest) = await LobbyAsync(playableTracks: 11);
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+        await host.Hub.WaitForAsync("PlayerReadyChanged", About(guest.PlayerId));
+
+        await host.Hub.InvokeAsync("StartGame");
+
+        await host.Hub.WaitForErrorAsync("DeckTooSmall");
+    }
+
+    [Fact]
+    public async Task StartGame_WhenEveryoneIsReady_StartsForEveryClientAndWritesTheSeats()
+    {
+        var (_, sessionId, host, guest) = await LobbyAsync();
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+        await host.Hub.WaitForAsync("PlayerReadyChanged", About(guest.PlayerId));
+
+        await host.Hub.InvokeAsync("StartGame");
+
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            var started = await hub.WaitForAsync("GameStarted");
+            Assert.Equal(host.PlayerId, started.GetProperty("hostPlayerId").GetGuid());
+            Assert.Equal([host.PlayerId, guest.PlayerId], started.GetProperty("turnOrder").EnumerateArray().Select(id => id.GetGuid()));
+            Assert.Equal(
+                ["displayName", "isConnected", "isReady", "playerId", "turnOrder"],
+                started.GetProperty("players")[0].EnumerateObject().Select(property => property.Name).Order());
+            var cards = started.GetProperty("startingCards").EnumerateArray().ToList();
+            Assert.Equal([host.PlayerId, guest.PlayerId], cards.Select(card => card.GetProperty("playerId").GetGuid()));
+            Assert.All(cards, card => Assert.Equal(
+                ["artist", "releaseYear", "title"],
+                card.GetProperty("card").EnumerateObject().Select(property => property.Name).Order()));
+        }
+
+        await using var context = _database.CreateDbContext();
+        var stored = await context.GameSessions.SingleAsync(session => session.Id == sessionId);
+        Assert.Equal(GameStatus.InProgress, stored.Status);
+        Assert.Equal(host.PlayerId, stored.HostPlayerId);
+        Assert.Equal(
+            new[] { host.PlayerId, guest.PlayerId }.Order(),
+            (await context.GamePlayers.Where(seat => seat.SessionId == sessionId).Select(seat => seat.Id).ToListAsync()).Order());
+    }
+
+    [Fact]
+    public async Task ASecondConnectionForTheSameSeat_EvictsTheFirst()
+    {
+        var (code, _, host, guest) = await LobbyAsync();
+        var replacement = await ConnectAsync(guest.Guest);
+
+        await replacement.InvokeAsync("JoinRoom", new { roomCode = code });
+
+        await guest.Hub.WaitForErrorAsync("SeatTakenOver");
+        // The evicted connection can no longer act for the seat, and the room no longer reaches it.
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+        await guest.Hub.WaitForErrorAsync("SeatTakenOver", nth: 2);
+        await replacement.InvokeAsync("SetReady", new { ready = true });
+        await host.Hub.WaitForAsync("PlayerReadyChanged", About(guest.PlayerId));
+        await replacement.WaitForAsync("PlayerReadyChanged", About(guest.PlayerId));
+        Assert.False(guest.Hub.HasReceived("PlayerReadyChanged"));
+    }
+
+    [Fact]
+    public async Task AnEvictedConnectionClosing_LeavesTheSeatInTheRoom()
+    {
+        var (code, _, host, guest) = await LobbyAsync();
+        var replacement = await ConnectAsync(guest.Guest);
+        await replacement.InvokeAsync("JoinRoom", new { roomCode = code });
+        await guest.Hub.WaitForErrorAsync("SeatTakenOver");
+
+        await guest.Hub.DisposeAsync();
+        await replacement.InvokeAsync("SetReady", new { ready = true });
+
+        await host.Hub.WaitForAsync("PlayerReadyChanged", About(guest.PlayerId));
+        Assert.False(host.Hub.HasReceived("PlayerLeft"));
+    }
+}

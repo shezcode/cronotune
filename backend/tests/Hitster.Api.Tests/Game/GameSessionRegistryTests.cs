@@ -1,3 +1,4 @@
+using Hitster.Api.Tests.TestInfrastructure;
 using Hitster.Application.Game;
 using Hitster.Domain.ValueObjects;
 
@@ -239,14 +240,5 @@ public sealed class GameSessionRegistryTests
         var next = await _registry.WithSessionAsync(session.RoomCode, _ => Task.FromResult(1))
             .WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(next.Found);
-    }
-
-    private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset _now = start;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan by) => _now += by;
     }
 }

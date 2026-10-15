@@ -1,0 +1,102 @@
+using Hitster.Application.Game;
+using Hitster.Domain.ValueObjects;
+using Microsoft.AspNetCore.SignalR;
+
+namespace Hitster.Api.Hubs;
+
+// spec.md §7.1. Thin: the coordinator decides and publishes; the hub only keeps SignalR groups in step with it. The
+// only state kept here is which seat this connection attached to at JoinRoom, so every later call acts for that seat
+// and never for an id the client sent. The fallback authorization policy (Program.cs) already requires a token.
+public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher publisher) : Hub
+{
+    public const string Path = "/hubs/game";
+
+    private static readonly object SeatKey = new();
+
+    public sealed record JoinRoomRequest(string RoomCode);
+
+    public sealed record SetReadyRequest(bool Ready);
+
+    public static string GroupName(RoomCode roomCode) => roomCode.Value;
+
+    // The seat this connection attached to, or null before JoinRoom.
+    private SeatConnection? AttachedSeat =>
+        Context.Items.TryGetValue(SeatKey, out var seat) ? (SeatConnection?)seat : null;
+
+    public async Task JoinRoom(JoinRoomRequest request)
+    {
+        if (!RoomCode.TryParse(request.RoomCode, out var roomCode))
+        {
+            await TellCallerAsync(new GameError(GameErrorCodes.NoSuchSeat, "There is no such room."));
+            return;
+        }
+
+        // A connection holds one seat: moving to another room lets go of the one it had.
+        if (AttachedSeat is { } previous && previous.RoomCode != roomCode)
+        {
+            await coordinator.DisconnectAsync(previous);
+            await DetachAsync(previous);
+        }
+
+        // In the group before attaching, so no room event published after the attach can miss this connection.
+        var group = GroupName(roomCode);
+        await Groups.AddToGroupAsync(Context.ConnectionId, group);
+        var result = await coordinator.JoinRoomAsync(roomCode, Context.User!.IdentityId(), Context.ConnectionId);
+        if (result.Attached is { } attached)
+        {
+            Context.Items[SeatKey] = attached;
+            if (result.ReplacedConnectionId is { } replaced)
+            {
+                await Groups.RemoveFromGroupAsync(replaced, group);
+            }
+        }
+        else if (AttachedSeat is null)
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, group);
+        }
+    }
+
+    public Task SetReady(SetReadyRequest request) =>
+        AsAttachedSeatAsync(seat => coordinator.SetReadyAsync(seat, request.Ready));
+
+    public Task StartGame() => AsAttachedSeatAsync(seat => coordinator.StartGameAsync(seat));
+
+    public Task LeaveRoom() => AsAttachedSeatAsync(async seat =>
+    {
+        // The room, this connection included, has heard PlayerLeft by now.
+        if ((await coordinator.LeaveRoomAsync(seat)).Left)
+        {
+            await DetachAsync(seat);
+        }
+    });
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (AttachedSeat is { } seat)
+        {
+            await coordinator.DisconnectAsync(seat);
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    private async Task AsAttachedSeatAsync(Func<SeatConnection, Task> action)
+    {
+        if (AttachedSeat is { } seat)
+        {
+            await action(seat);
+        }
+        else
+        {
+            await TellCallerAsync(new GameError(GameErrorCodes.NoSuchSeat, "Join a room first."));
+        }
+    }
+
+    private Task TellCallerAsync(GameError error) => publisher.PublishAsync(null, Context.ConnectionId, [error]);
+
+    private async Task DetachAsync(SeatConnection seat)
+    {
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(seat.RoomCode));
+        Context.Items.Remove(SeatKey);
+    }
+}

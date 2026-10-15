@@ -33,7 +33,7 @@ public class GamePlayer
 
     public bool IsConnected { get; set; } = true;
 
-    // Lobby only (spec.md §7.1 SetReady); cleared when the game starts.
+    // Lobby only (spec.md §7.1 SetReady); meaningless once the game starts.
     public bool IsReady { get; set; }
 
     public Timeline Timeline { get; } = new();

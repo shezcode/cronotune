@@ -76,6 +76,24 @@ public class DeckRepositoryTests(TestDatabase database) : IClassFixture<TestData
     }
 
     [Fact]
+    public async Task GetPlayableTracks_ReturnsOnlyThisDecksTracksWithADeezerId()
+    {
+        var playable = await AddTrackAsync("tracks-a", deezerId: 11);
+        var alsoPlayable = await AddTrackAsync("tracks-b", deezerId: 12);
+        var unplayable = await AddTrackAsync("tracks-c", deezerId: null);
+        var elsewhere = await AddTrackAsync("tracks-d", deezerId: 13);
+        var deck = await UsingRepositoryAsync(decks => decks.UpsertAsync(
+            new Deck { Name = "Tracks", Region = Region.ES, SourcePlaylistId = "pl-tracks", IsActive = true }, [playable, alsoPlayable, unplayable]));
+        await UsingRepositoryAsync(decks => decks.UpsertAsync(
+            new Deck { Name = "Other", Region = Region.ES, SourcePlaylistId = "pl-tracks-other", IsActive = true }, [elsewhere]));
+
+        var tracks = await UsingRepositoryAsync(decks => decks.GetPlayableTracksAsync(deck.Id));
+
+        Assert.Equal(new[] { playable, alsoPlayable }.Order(), tracks.Select(track => track.Id).Order());
+        Assert.All(tracks, track => Assert.True(track.IsPlayable()));
+    }
+
+    [Fact]
     public async Task SourcePlaylistId_IsUnique()
     {
         await AddDeckAsync("First", isActive: false, sourcePlaylistId: "pl-twice");

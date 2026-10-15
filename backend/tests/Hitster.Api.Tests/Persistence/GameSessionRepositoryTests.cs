@@ -1,0 +1,102 @@
+using Hitster.Api.Tests.TestInfrastructure;
+using Hitster.Application.Abstractions;
+using Hitster.Application.Game;
+using Hitster.Domain.Entities;
+using Hitster.Domain.ValueObjects;
+using Hitster.Infrastructure.Identity;
+using Hitster.Infrastructure.Persistence.Audit;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Hitster.Api.Tests.Persistence;
+
+// StartAsync writes the seats, host and InProgress together (spec.md §4.3 DECIDED), so a failed start leaves no trace.
+public class GameSessionRepositoryTests(TestDatabase database) : IClassFixture<TestDatabase>
+{
+    private static readonly DateTimeOffset StartedAt = new(2026, 10, 15, 18, 30, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Start_WritesTheSeatsHostStatusAndStartTime()
+    {
+        var session = await CreateStoredSessionAsync();
+        var userId = Guid.NewGuid();
+        Assert.True(session.TrySeat(session.CreatorIdentityId, isGuest: true, "Host", out var host));
+        Assert.True(session.TrySeat(userId, isGuest: false, "Ada", out var guest));
+        await CreateUserAsync(userId);
+
+        await UsingRepositoryAsync(sessions => sessions.StartAsync(session, session.Players, StartedAt));
+
+        await using var context = database.CreateDbContext();
+        var stored = await context.GameSessions.SingleAsync(row => row.Id == session.Id);
+        Assert.Equal(GameStatus.InProgress, stored.Status);
+        Assert.Equal(host.Id, stored.HostPlayerId);
+        Assert.Equal(StartedAt.UtcDateTime, stored.StartedAt);
+        var seats = await context.GamePlayers.Where(row => row.SessionId == session.Id).OrderBy(row => row.TurnOrder).ToListAsync();
+        Assert.Equal([host.Id, guest.Id], seats.Select(row => row.Id));
+        Assert.Equal(["Host", "Ada"], seats.Select(row => row.DisplayName));
+        Assert.Equal([session.CreatorIdentityId, null], seats.Select(row => row.GuestId));
+        Assert.Equal([null, userId], seats.Select(row => row.UserId));
+        Assert.Equal([0, 1], seats.Select(row => row.TurnOrder));
+    }
+
+    [Fact]
+    public async Task Start_WhenASeatCannotBeWritten_LeavesTheSessionInLobbyWithNoSeats()
+    {
+        var session = await CreateStoredSessionAsync();
+        Assert.True(session.TrySeat(session.CreatorIdentityId, isGuest: true, "Host", out var host));
+        // Two seats with one turn order break the unique (session_id, turn_order) index part way through the write.
+        GamePlayer clash = new(userId: null, guestId: Guid.NewGuid()) { DisplayName = "Clash", TurnOrder = host.TurnOrder };
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            UsingRepositoryAsync(sessions => sessions.StartAsync(session, [host, clash], StartedAt)));
+
+        await using var context = database.CreateDbContext();
+        var stored = await context.GameSessions.SingleAsync(row => row.Id == session.Id);
+        Assert.Equal((GameStatus.Lobby, (Guid?)null, (DateTime?)null), (stored.Status, stored.HostPlayerId, stored.StartedAt));
+        Assert.False(await context.GamePlayers.AnyAsync(row => row.SessionId == session.Id));
+    }
+
+    private async Task<GameSession> CreateStoredSessionAsync()
+    {
+        var deck = new Deck { Name = "Deck", Region = Region.ES, SourcePlaylistId = Guid.NewGuid().ToString("N"), IsActive = true };
+        await using (var context = database.CreateDbContext())
+        {
+            context.Decks.Add(deck);
+            await context.SaveChangesAsync();
+        }
+
+        var session = new GameSession
+        {
+            RoomCode = RoomCode.Generate(),
+            DeckId = deck.Id,
+            TargetCards = 10,
+            CreatorIdentityId = Guid.NewGuid(),
+        };
+        await UsingRepositoryAsync(sessions => sessions.CreateAsync(session));
+        return session;
+    }
+
+    // game_players.user_id references an account, so a registered seat needs a user row.
+    private async Task CreateUserAsync(Guid userId)
+    {
+        await using var services = database.CreateServices();
+        await using var scope = services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var created = await users.CreateAsync(new ApplicationUser
+        {
+            Id = userId,
+            UserName = $"{userId:N}@example.com",
+            Email = $"{userId:N}@example.com",
+            DisplayName = "Ada",
+        });
+        Assert.True(created.Succeeded);
+    }
+
+    private async Task UsingRepositoryAsync(Func<IGameSessionRepository, Task> action)
+    {
+        await using var services = database.CreateServices();
+        await using var scope = services.CreateAsyncScope();
+        await action(scope.ServiceProvider.GetRequiredService<IGameSessionRepository>());
+    }
+}

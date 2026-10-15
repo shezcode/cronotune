@@ -1,0 +1,77 @@
+using Hitster.Domain.ValueObjects;
+
+namespace Hitster.Application.Game;
+
+// What GameCoordinator reports, in order. The Api's GameEventBroadcaster turns each one into a SignalR send
+// (spec.md §7.2); nothing here knows about SignalR, so the deadline scanner can raise the same events.
+public abstract record GameEvent(Audience Audience);
+
+// Delivers events to clients. GameCoordinator calls it while holding the room's lock, so delivery order is the order
+// the changes were made. callerConnectionId is the connection whose call produced them; null when no client did.
+public interface IGameEventPublisher
+{
+    Task PublishAsync(RoomCode? roomCode, string? callerConnectionId, IReadOnlyList<GameEvent> events);
+}
+
+public enum AudienceKind
+{
+    // Every connection attached to the room.
+    Room,
+
+    // The connection whose call produced the event.
+    Caller,
+
+    // One named connection, such as the one a seat takeover evicted.
+    Connection,
+}
+
+public sealed record Audience(AudienceKind Kind, string? ConnectionId = null)
+{
+    public static Audience Room { get; } = new(AudienceKind.Room);
+
+    public static Audience Caller { get; } = new(AudienceKind.Caller);
+
+    public static Audience Connection(string connectionId) => new(AudienceKind.Connection, connectionId);
+}
+
+// A seat as clients see it, copied under the lock so the broadcaster never reads live state.
+public sealed record SeatSnapshot(Guid PlayerId, string DisplayName, int TurnOrder, bool IsConnected, bool IsReady);
+
+// A revealed card. Starting cards are dealt face up; a round's track becomes one only at RoundResolved (spec.md §7.2).
+public sealed record CardFace(string Title, string Artist, int ReleaseYear);
+
+public sealed record StartingCard(Guid PlayerId, CardFace Card);
+
+public sealed record PlayerJoined(Guid PlayerId, string DisplayName, int TurnOrder) : GameEvent(Audience.Room);
+
+public sealed record PlayerLeft(Guid PlayerId) : GameEvent(Audience.Room);
+
+public sealed record PlayerConnectionChanged(Guid PlayerId, bool IsConnected) : GameEvent(Audience.Room);
+
+public sealed record PlayerReadyChanged(Guid PlayerId, bool Ready) : GameEvent(Audience.Room);
+
+// PlayerId is null when the host's seat left the lobby: the room has no host until the creator joins again.
+public sealed record HostChanged(Guid? PlayerId) : GameEvent(Audience.Room);
+
+public sealed record GameStarted(
+    IReadOnlyList<SeatSnapshot> Players,
+    IReadOnlyList<Guid> TurnOrder,
+    Guid? HostPlayerId,
+    IReadOnlyList<StartingCard> StartingCards) : GameEvent(Audience.Room);
+
+// Sent to the caller unless Audience says otherwise. Codes are GameErrorCodes.
+public sealed record GameError(string Code, string Message) : GameEvent(Audience.Caller);
+
+// spec.md §7.2. A client shows the message; only SeatTakenOver changes what it does (it must not reconnect). RoomFull
+// is not here: REST join answers a full room with 409 and the hub never seats anyone.
+public static class GameErrorCodes
+{
+    public const string NotHost = nameof(NotHost);
+    public const string NotEnoughPlayers = nameof(NotEnoughPlayers);
+    public const string PlayersNotReady = nameof(PlayersNotReady);
+    public const string NoSuchSeat = nameof(NoSuchSeat);
+    public const string GameAlreadyStarted = nameof(GameAlreadyStarted);
+    public const string SeatTakenOver = nameof(SeatTakenOver);
+    public const string StartFailed = nameof(StartFailed);
+    public const string DeckTooSmall = nameof(DeckTooSmall);
+}
