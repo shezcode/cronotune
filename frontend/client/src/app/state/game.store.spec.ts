@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { GameStore } from './game.store';
 import { SignalrService } from '../core/realtime/signalr.service';
-import { AuthService } from '../core/auth/auth.service';
 import {
   Card,
   GameStartedEvent,
@@ -11,6 +10,7 @@ import {
   HubEvent,
   HubEventMap,
   HubEventName,
+  JoinRoomResponse,
   PlayerDto,
   RoundResolvedEvent,
 } from '../core/api/contract';
@@ -32,6 +32,14 @@ const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> =
   ...extra,
 });
 
+/** The REST join response, which is how the store learns its own seat id (not the identity id). */
+const seat = (
+  store: GameStore,
+  players: PlayerDto[],
+  hostPlayerId: string | null,
+  playerId = ME,
+): void => store.applyJoin({ sessionId: 's', playerId, hostPlayerId, players } satisfies JoinRoomResponse);
+
 function setup() {
   const subjects = new Map<HubEventName, Subject<unknown>>(
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
@@ -39,22 +47,19 @@ function setup() {
   const hub = {
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
   };
-  const playerId = signal<string | null>(ME);
-  TestBed.configureTestingModule({
-    providers: [
-      { provide: SignalrService, useValue: hub },
-      { provide: AuthService, useValue: { currentPlayerId: playerId } },
-    ],
-  });
+  TestBed.configureTestingModule({ providers: [{ provide: SignalrService, useValue: hub }] });
   const store = TestBed.inject(GameStore);
+  // Seated as ME by default, as after REST join; individual tests re-seat with `seat`.
+  seat(store, [], null);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) =>
     subjects.get(name)!.next(payload);
-  return { store, emit, playerId };
+  return { store, emit };
 }
 
 const started = (): GameStartedEvent => ({
   players: [player(ME, 0), player(BOT, 1)],
   turnOrder: [ME, BOT],
+  hostPlayerId: BOT,
   startingCards: [
     { playerId: ME, card: card(1990) },
     { playerId: BOT, card: card(2000) },
@@ -96,14 +101,14 @@ describe('GameStore', () => {
 
     it('PlayerLeft removes the player', () => {
       const { store, emit } = setup();
-      store.applyLobby([player(ME, 0), player(BOT, 1)]);
+      seat(store, [player(ME, 0), player(BOT, 1)], ME);
       emit('PlayerLeft', { playerId: BOT });
       expect(store.players().map((p) => p.playerId)).toEqual([ME]);
     });
 
     it('PlayerConnectionChanged and PlayerReadyChanged update that player', () => {
       const { store, emit } = setup();
-      store.applyLobby([player(ME, 0), player(BOT, 1)]);
+      seat(store, [player(ME, 0), player(BOT, 1)], ME);
 
       emit('PlayerConnectionChanged', { playerId: BOT, isConnected: false });
       emit('PlayerReadyChanged', { playerId: ME, ready: true });
@@ -112,28 +117,37 @@ describe('GameStore', () => {
       expect(store.players().find((p) => p.playerId === ME)?.isReady).toBe(true);
     });
 
-    it('amHost is true for the connected player with the lowest turnOrder', () => {
-      const { store, emit } = setup();
-      store.applyLobby([player(ME, 0), player(BOT, 1)]);
+    it("amHost is true when the server's hostPlayerId is me", () => {
+      const { store } = setup();
+      seat(store, [player(BOT, 0), player(ME, 1)], ME);
+      expect(store.host()).toBe(ME);
       expect(store.amHost()).toBe(true);
+    });
 
-      emit('PlayerConnectionChanged', { playerId: ME, isConnected: false });
+    it('amHost is false for everyone else, and when the room has no host', () => {
+      const { store } = setup();
+      seat(store, [player(ME, 0), player(BOT, 1)], BOT);
+      expect(store.amHost()).toBe(false);
+
+      seat(store, [player(ME, 0), player(BOT, 1)], null);
+      expect(store.host()).toBeNull();
       expect(store.amHost()).toBe(false);
     });
 
-    it('amHost is false for everyone else', () => {
-      const { store } = setup();
-      store.applyLobby([player(BOT, 0), player(ME, 1)]);
-      expect(store.amHost()).toBe(false);
+    it('the host is not derived: an offline host with the lowest turnOrder stays host', () => {
+      const { store, emit } = setup();
+      seat(store, [player(ME, 0), player(BOT, 1)], ME);
+      emit('PlayerConnectionChanged', { playerId: ME, isConnected: false });
+      expect(store.amHost()).toBe(true);
     });
 
     it('readyCount counts connected ready players', () => {
       const { store } = setup();
-      store.applyLobby([
+      seat(store, [
         player(ME, 0, { isReady: true }),
         player(BOT, 1, { isReady: true, isConnected: false }),
         player('c', 2),
-      ]);
+      ], ME);
       expect(store.readyCount()).toBe(1);
     });
   });
@@ -148,6 +162,13 @@ describe('GameStore', () => {
       expect(store.myTimeline()).toEqual([card(1990)]);
       expect(store.timelineOf(BOT)).toEqual([card(2000)]);
       expect(store.myTokens()).toBe(0);
+    });
+
+    it("GameStarted takes the host from the server's hostPlayerId", () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      expect(store.host()).toBe(BOT);
+      expect(store.amHost()).toBe(false);
     });
 
     it('TurnStarted updates roundState and phase', () => {
@@ -274,6 +295,7 @@ describe('GameStore', () => {
     const snapshot = (): GameStateEvent => ({
       players: [player(ME, 0), player(BOT, 1, { isConnected: false })],
       turnOrder: [ME, BOT],
+      hostPlayerId: ME,
       tokens: [
         { playerId: ME, tokens: 3 },
         { playerId: BOT, tokens: 0 },
@@ -309,6 +331,8 @@ describe('GameStore', () => {
       expect(store.audioToken()).toBe('live');
       expect(store.phase()).toBe('awaitingPlacement');
       expect(store.lastReveal()).toBeNull();
+      expect(store.host()).toBe(ME);
+      expect(store.amHost()).toBe(true);
     });
 
     it('does not mistake the snapshot token for a skip', () => {
@@ -320,10 +344,12 @@ describe('GameStore', () => {
   });
 
   describe('identity', () => {
-    it('recognises "me" from the auth service', () => {
-      const { store, emit, playerId } = setup();
+    it('recognises "me" by the seat id from the join response, not the identity id', () => {
+      const { store, emit } = setup();
       emit('GameStarted', started());
-      playerId.set(BOT);
+      expect(store.myPlayerId()).toBe(ME);
+      seat(store, [], null, BOT);
+      expect(store.myPlayerId()).toBe(BOT);
       expect(store.myTimeline()).toEqual([card(2000)]);
     });
   });
@@ -340,6 +366,15 @@ describe('GameStore', () => {
       expect(store.players()).toEqual([]);
       expect(store.gameStarted()).toBe(false);
       expect(store.roundState()).toBeNull();
+    });
+
+    it('forgets the host and my seat', () => {
+      const { store } = setup();
+      seat(store, [player(ME, 0)], ME);
+      store.reset();
+      expect(store.host()).toBeNull();
+      expect(store.amHost()).toBe(false);
+      expect(store.myPlayerId()).toBeNull();
     });
   });
 });

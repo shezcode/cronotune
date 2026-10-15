@@ -45,6 +45,9 @@ export const FAKE_DECKS: DeckDto[] = [
   { id: 'deck-en', name: 'Hitster English', region: 'EN', trackCount: FAKE_TRACKS.length },
 ];
 
+/** Like the real API, a room seat has its own id, distinct from the guest's identity id (CONTEXT.md). */
+export const seatIdOf = (identityId: string): string => `seat-${identityId}`;
+
 export class FakeHttpError extends Error {
   constructor(
     readonly status: number,
@@ -62,6 +65,8 @@ interface Room {
   deckId: string;
   targetCards: number;
   players: PlayerDto[];
+  /** The creator: the first human to join (the real server seats the creator's identity as host). */
+  hostPlayerId: PlayerId | null;
   started: boolean;
   ended: boolean;
 }
@@ -118,17 +123,20 @@ export class FakeGameServer {
       deckId,
       targetCards,
       players: [],
+      hostPlayerId: null,
       started: false,
       ended: false,
     };
     return { roomCode: this.room.code, sessionId: this.room.sessionId };
   }
 
-  joinRoom(code: RoomCode, playerId: PlayerId, displayName: string): JoinRoomResponse {
+  joinRoom(code: RoomCode, identityId: string, displayName: string): JoinRoomResponse {
     const room = this.requireRoom(code);
+    const playerId = seatIdOf(identityId);
     if (!room.players.some((p) => p.playerId === playerId)) {
       if (room.started) throw new FakeHttpError(409, 'Game already started');
       this.humanId ??= playerId;
+      room.hostPlayerId ??= playerId;
       room.players.push({
         playerId,
         displayName,
@@ -138,7 +146,7 @@ export class FakeGameServer {
       });
       if (!room.players.some((p) => p.playerId === BOT.playerId)) room.players.push({ ...BOT });
     }
-    return { sessionId: room.sessionId, playerId, players: this.sortedPlayers() };
+    return { sessionId: room.sessionId, playerId, hostPlayerId: room.hostPlayerId, players: this.sortedPlayers() };
   }
 
   lobbyState(code: RoomCode): LobbyStateResponse {
@@ -150,6 +158,7 @@ export class FakeGameServer {
       status: room.ended ? 'Finished' : room.started ? 'InProgress' : 'Lobby',
       deck: { id: deck.id, name: deck.name, region: deck.region },
       targetCards: room.targetCards,
+      hostPlayerId: room.hostPlayerId,
       players: this.sortedPlayers(),
     };
   }
@@ -195,7 +204,7 @@ export class FakeGameServer {
     const room = this.room;
     if (!room || room.started) return this.error('InvalidState', 'The game cannot be started.');
     const sorted = this.sortedPlayers();
-    if (sorted[0].playerId !== playerId) return this.error('NotHost', 'Only the host can start the game.');
+    if (room.hostPlayerId !== playerId) return this.error('NotHost', 'Only the host can start the game.');
     if (sorted.filter((p) => p.isReady).length < 2) return this.error('NotReady', 'Need at least 2 ready players.');
 
     room.started = true;
@@ -206,6 +215,7 @@ export class FakeGameServer {
     this.emit('GameStarted', {
       players: sorted,
       turnOrder: sorted.map((p) => p.playerId),
+      hostPlayerId: room.hostPlayerId,
       startingCards: sorted.map((p) => ({ playerId: p.playerId, card: this.timelines.get(p.playerId)![0] })),
     });
     this.startTurn(sorted[0].playerId);
@@ -356,6 +366,7 @@ export class FakeGameServer {
     this.emit('GameState', {
       players: order,
       turnOrder: order.map((p) => p.playerId),
+      hostPlayerId: this.room!.hostPlayerId,
       tokens: order.map((p) => ({ playerId: p.playerId, tokens: this.tokens.get(p.playerId) ?? 0 })),
       timelines: order.map((p) => ({ playerId: p.playerId, cards: this.timelines.get(p.playerId) ?? [] })),
       currentRound: {

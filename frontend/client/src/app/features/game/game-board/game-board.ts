@@ -1,6 +1,7 @@
-import { Component, computed, effect, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { RoomsApi } from '../../../core/api/rooms.api';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { SubmitGuessArgs, YearInterval } from '../../../core/api/contract';
 import { GameStore } from '../../../state/game.store';
@@ -66,10 +67,11 @@ const ERROR_MS = 5000;
     </main>
   `,
 })
-export class GameBoard {
+export class GameBoard implements OnInit {
   readonly roomCode = input.required<string>();
 
   protected readonly store = inject(GameStore);
+  private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
@@ -88,9 +90,6 @@ export class GameBoard {
   });
 
   constructor() {
-    // A refreshed tab has an empty store: JoinRoom is idempotent and answers with a GameState snapshot.
-    void this.rejoin();
-
     effect(() => {
       const error = this.store.lastError();
       if (!error) return;
@@ -109,6 +108,11 @@ export class GameBoard {
     });
   }
 
+  ngOnInit(): void {
+    // A refreshed tab has an empty store: JoinRoom is idempotent and answers with a GameState snapshot.
+    void this.rejoin();
+  }
+
   protected place(zone: YearInterval): void {
     this.placing.set(true);
     void this.hub.submitPlacement(zone);
@@ -124,6 +128,8 @@ export class GameBoard {
 
   private async rejoin(): Promise<void> {
     try {
+      // The store learns my seat id only from the REST join response; JoinRoom is idempotent on it.
+      if (!this.store.myPlayerId()) this.store.applyJoin(await this.rooms.join(this.roomCode()));
       await this.hub.connect();
       await this.hub.joinRoom(this.roomCode());
     } catch {

@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -6,7 +5,7 @@ import { Subject } from 'rxjs';
 import { GameBoard } from './game-board';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
-import { AuthService } from '../../../core/auth/auth.service';
+import { RoomsApi } from '../../../core/api/rooms.api';
 import { HubEvent, HubEventMap, HubEventName, RoundResolvedEvent } from '../../../core/api/contract';
 
 const player = (playerId: string, turnOrder: number) => ({
@@ -25,7 +24,7 @@ const resolved: RoundResolvedEvent = {
   tokenAwarded: false,
 };
 
-async function setup() {
+async function setup(seated = true) {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   const subjects = new Map<HubEventName, Subject<unknown>>(
@@ -39,17 +38,21 @@ async function setup() {
     submitGuess: vi.fn().mockResolvedValue(undefined),
     useSkipToken: vi.fn().mockResolvedValue(undefined),
   };
+  const rooms = {
+    join: vi.fn().mockResolvedValue({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [player('me', 0)] }),
+  };
   const snackBar = { open: vi.fn() };
   TestBed.configureTestingModule({
     imports: [GameBoard],
     providers: [
       provideRouter([]),
       { provide: SignalrService, useValue: hub },
-      { provide: AuthService, useValue: { currentPlayerId: signal('me') } },
+      { provide: RoomsApi, useValue: rooms },
       { provide: MatSnackBar, useValue: snackBar },
     ],
   });
   const store = TestBed.inject(GameStore);
+  if (seated) store.applyJoin({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [] });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
 
@@ -64,6 +67,7 @@ async function setup() {
     emit('GameStarted', {
       players: [player('me', 0), player('bot', 1)],
       turnOrder: ['me', 'bot'],
+      hostPlayerId: 'me',
       startingCards: [
         { playerId: 'me', card: { title: 'Mine', artist: 'A', releaseYear: 1990 } },
         { playerId: 'bot', card: { title: 'Theirs', artist: 'B', releaseYear: 2000 } },
@@ -80,7 +84,7 @@ async function setup() {
     });
     await settle();
   };
-  return { fixture, el, hub, store, snackBar, navigate, emit, settle, q, zones, startGame, turn };
+  return { fixture, el, hub, rooms, store, snackBar, navigate, emit, settle, q, zones, startGame, turn };
 }
 
 describe('GameBoard', () => {
@@ -93,6 +97,17 @@ describe('GameBoard', () => {
     const { hub } = await setup();
     expect(hub.connect).toHaveBeenCalled();
     expect(hub.joinRoom).toHaveBeenCalledWith('ABC123');
+  });
+
+  it('a refreshed tab (no seat yet) re-joins over REST for its seat id before the hub; a seated one does not', async () => {
+    const fresh = await setup(false);
+    expect(fresh.rooms.join).toHaveBeenCalledWith('ABC123');
+    expect(fresh.rooms.join.mock.invocationCallOrder[0]).toBeLessThan(fresh.hub.connect.mock.invocationCallOrder[0]);
+    expect(fresh.store.myPlayerId()).toBe('me');
+
+    TestBed.resetTestingModule();
+    const seated = await setup();
+    expect(seated.rooms.join).not.toHaveBeenCalled();
   });
 
   it('drives a whole round: turn, audio, placement, lock, reveal, next turn', async () => {

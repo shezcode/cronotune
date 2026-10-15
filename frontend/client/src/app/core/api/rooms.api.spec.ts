@@ -34,7 +34,7 @@ describe('RoomsApi', () => {
     const result = api.join('ABC123');
     const req = ctrl.expectOne('https://api.example.com/api/rooms/ABC123/join');
     expect(req.request.method).toBe('POST');
-    req.flush({ sessionId: 's', playerId: 'p', players: [] });
+    req.flush({ sessionId: 's', playerId: 'p', hostPlayerId: 'p', players: [] });
     expect((await result).playerId).toBe('p');
   });
 

@@ -1,6 +1,8 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
@@ -58,11 +60,12 @@ const MIN_READY = 2;
     </main>
   `,
 })
-export class Lobby {
+export class Lobby implements OnInit {
   readonly roomCode = input.required<string>();
 
   protected readonly store = inject(GameStore);
   protected readonly audio = inject(AudioUnlockService);
+  private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
 
@@ -73,12 +76,14 @@ export class Lobby {
   );
 
   constructor() {
-    // Idempotent on the server, so a page refresh rebuilds the lobby (or the game, via GameState).
-    void this.join();
-
     effect(() => {
       if (this.store.gameStarted()) void this.router.navigate(['/game', this.roomCode()]);
     });
+  }
+
+  ngOnInit(): void {
+    // Idempotent on the server, so a page refresh rebuilds the lobby (or the game, via GameState).
+    void this.join();
   }
 
   protected toggleReady(): Promise<void> {
@@ -102,6 +107,15 @@ export class Lobby {
   }
 
   private async join(): Promise<void> {
+    try {
+      // Hub events only report changes and never name my seat, so a refreshed tab (empty store) re-joins
+      // over REST first. That is idempotent on the identity and returns my seat id, the roster and the host.
+      if (!this.store.myPlayerId()) this.store.applyJoin(await this.rooms.join(this.roomCode()));
+    } catch (e) {
+      const gone = e instanceof HttpErrorResponse && e.status === 404;
+      this.error.set(gone ? 'Room not found. It may have closed.' : 'Could not load the lobby. Refresh to try again.');
+      return;
+    }
     try {
       await this.hub.connect();
       await this.hub.joinRoom(this.roomCode());

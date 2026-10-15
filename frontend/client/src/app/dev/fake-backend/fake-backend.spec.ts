@@ -9,10 +9,12 @@ import { placementIntervals } from '../../core/game/placement-intervals';
 import {
   CreateRoomResponse,
   DeckDto,
+  GameStartedEvent,
   GameStateEvent,
   HubEvent,
   HubEventName,
   JoinRoomResponse,
+  LobbyStateResponse,
 } from '../../core/api/contract';
 import { fakeHttpInterceptor, provideFakeBackend } from './provide-fake-backend';
 import { FAKE_TRACKS } from './fake-tracks';
@@ -50,7 +52,8 @@ async function enterLobby(s: ReturnType<typeof setup>, targetCards: number) {
     s.http.post<CreateRoomResponse>('/api/rooms', { deckId: english.id, targetCards }),
   );
   const joined = await firstValueFrom(s.http.post<JoinRoomResponse>(`/api/rooms/${created.roomCode}/join`, {}));
-  s.store.applyLobby(joined.players);
+  expect(joined.playerId).not.toBe(s.auth.currentPlayerId()); // a seat id, not the identity id
+  s.store.applyJoin(joined);
   await s.hub.connect();
   await s.hub.joinRoom(created.roomCode);
   return created.roomCode;
@@ -153,6 +156,27 @@ describe('fake backend', () => {
     expect(s.store.phase()).toBe('awaitingPlacement');
   });
 
+  it("names the room creator as host on join, lobby state, GameStarted and GameState (spec §6, §7.2)", async () => {
+    const s = setup(2);
+    const code = await enterLobby(s, 5);
+    const me = s.store.myPlayerId();
+    const lobby = await firstValueFrom(s.http.get<LobbyStateResponse>(`/api/rooms/${code}`));
+    expect(lobby.hostPlayerId).toBe(me);
+    expect(s.store.host()).toBe(me);
+
+    const started: GameStartedEvent[] = [];
+    const snapshots: GameStateEvent[] = [];
+    s.hub.on('GameStarted').subscribe((p) => started.push(p));
+    s.hub.on('GameState').subscribe((p) => snapshots.push(p));
+    await s.hub.setReady(true);
+    await s.hub.startGame();
+    await vi.advanceTimersByTimeAsync(1000);
+    await s.hub.joinRoom(code);
+
+    expect(started[0].hostPlayerId).toBe(me);
+    expect(snapshots[0].hostPlayerId).toBe(me);
+  });
+
   it('auto-places "after the latest card" when the 45 s deadline passes', async () => {
     const s = setup(5);
     await enterLobby(s, 10);
@@ -164,6 +188,6 @@ describe('fake backend', () => {
     await vi.advanceTimersByTimeAsync(46_000);
 
     const first = s.store.myTimeline()[0].releaseYear;
-    expect(locked[0]).toMatchObject({ playerId: s.auth.currentPlayerId(), lowerBoundYear: first, upperBoundYear: null });
+    expect(locked[0]).toMatchObject({ playerId: s.store.myPlayerId(), lowerBoundYear: first, upperBoundYear: null });
   });
 });

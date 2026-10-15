@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -5,9 +6,9 @@ import { Subject } from 'rxjs';
 import { Lobby } from './lobby';
 import { GameStore } from '../../state/game.store';
 import { SignalrService } from '../../core/realtime/signalr.service';
-import { AuthService } from '../../core/auth/auth.service';
+import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
-import { HubEvent, HubEventMap, HubEventName, PlayerDto } from '../../core/api/contract';
+import { HubEvent, HubEventMap, HubEventName, JoinRoomResponse, PlayerDto } from '../../core/api/contract';
 
 const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> = {}): PlayerDto => ({
   playerId,
@@ -18,7 +19,23 @@ const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> =
   ...extra,
 });
 
-async function setup(me = 'me') {
+const joined = (playerId: string, extra: Partial<JoinRoomResponse> = {}): JoinRoomResponse => ({
+  sessionId: 's',
+  playerId,
+  hostPlayerId: 'me',
+  players: [],
+  ...extra,
+});
+
+/** Seats the store as after the REST join on the home screen. */
+const seat = (store: GameStore, players: PlayerDto[], hostPlayerId: string | null, me = 'me') =>
+  store.applyJoin(joined(me, { players, hostPlayerId }));
+
+async function setup(
+  me = 'me',
+  join: () => Promise<JoinRoomResponse> = () => Promise.resolve(joined(me)),
+  preSeated: JoinRoomResponse | null = null,
+) {
   const subjects = new Map<HubEventName, Subject<unknown>>(
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
   );
@@ -30,17 +47,19 @@ async function setup(me = 'me') {
     setReady: vi.fn().mockResolvedValue(undefined),
     startGame: vi.fn().mockResolvedValue(undefined),
   };
+  const rooms = { join: vi.fn(join) };
   const audio = { unlocked: signal(false), unlock: vi.fn().mockResolvedValue(undefined) };
   TestBed.configureTestingModule({
     imports: [Lobby],
     providers: [
       provideRouter([]),
+      { provide: RoomsApi, useValue: rooms },
       { provide: SignalrService, useValue: hub },
-      { provide: AuthService, useValue: { currentPlayerId: signal(me) } },
       { provide: AudioUnlockService, useValue: audio },
     ],
   });
   const store = TestBed.inject(GameStore);
+  if (preSeated) store.applyJoin(preSeated);
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) =>
     subjects.get(name)!.next(payload);
@@ -51,7 +70,7 @@ async function setup(me = 'me') {
   const el = fixture.nativeElement as HTMLElement;
   const settle = () => fixture.whenStable();
   const names = () => [...el.querySelectorAll('[data-testid="player"]')].map((li) => li.textContent);
-  return { fixture, el, hub, audio, store, navigate, emit, settle, names };
+  return { fixture, el, hub, rooms, audio, store, navigate, emit, settle, names };
 }
 
 describe('Lobby', () => {
@@ -62,6 +81,36 @@ describe('Lobby', () => {
     expect(hub.connect.mock.invocationCallOrder[0]).toBeLessThan(hub.joinRoom.mock.invocationCallOrder[0]);
   });
 
+  it('joins over REST for its seat id, roster and host before the hub when the store has none (a refresh)', async () => {
+    const { rooms, hub, store, names } = await setup('ann', () =>
+      Promise.resolve(
+        joined('ann', {
+          hostPlayerId: 'me',
+          players: [player('me', 0, { isConnected: false }), player('ann', 1)],
+        }),
+      ),
+    );
+
+    expect(rooms.join).toHaveBeenCalledWith('ABC123');
+    expect(rooms.join.mock.invocationCallOrder[0]).toBeLessThan(hub.connect.mock.invocationCallOrder[0]);
+    expect(store.myPlayerId()).toBe('ann');
+    expect(names()).toHaveLength(2);
+    expect(store.host()).toBe('me');
+    expect(store.amHost()).toBe(false);
+  });
+
+  it('does not join over REST again when the home screen already seated us', async () => {
+    const { rooms, hub } = await setup('me', undefined, joined('me', { players: [player('me', 0)] }));
+    expect(rooms.join).not.toHaveBeenCalled();
+    expect(hub.joinRoom).toHaveBeenCalledWith('ABC123');
+  });
+
+  it('shows an error and does not join the hub when the room is gone', async () => {
+    const { el, hub } = await setup('me', () => Promise.reject(new HttpErrorResponse({ status: 404 })));
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Room not found');
+    expect(hub.joinRoom).not.toHaveBeenCalled();
+  });
+
   it('shows the room code', async () => {
     const { el } = await setup();
     expect(el.textContent).toContain('ABC123');
@@ -69,7 +118,7 @@ describe('Lobby', () => {
 
   it('renders the players and updates live when PlayerJoined arrives', async () => {
     const { store, emit, settle, names } = await setup();
-    store.applyLobby([player('me', 0)]);
+    seat(store, [player('me', 0)], 'me');
     await settle();
     expect(names()).toHaveLength(1);
 
@@ -82,7 +131,7 @@ describe('Lobby', () => {
 
   it('the ready toggle calls SetReady over the hub and flips with the server state', async () => {
     const { store, hub, emit, el, settle } = await setup();
-    store.applyLobby([player('me', 0), player('ann', 1)]);
+    seat(store, [player('me', 0), player('ann', 1)], 'me');
     await settle();
     const toggle = () => el.querySelector<HTMLButtonElement>('[data-testid="ready"]')!;
 
@@ -100,14 +149,14 @@ describe('Lobby', () => {
 
     it('is hidden for a non-host', async () => {
       const { store, el, settle } = await setup('ann');
-      store.applyLobby([player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })]);
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })], 'me', 'ann');
       await settle();
       expect(start(el)).toBeNull();
     });
 
     it('is visible for the host but disabled until two players are ready', async () => {
       const { store, el, settle, emit } = await setup();
-      store.applyLobby([player('me', 0), player('ann', 1)]);
+      seat(store, [player('me', 0), player('ann', 1)], 'me');
       await settle();
       expect(start(el)!.disabled).toBe(true);
 
@@ -122,7 +171,7 @@ describe('Lobby', () => {
 
     it('calls StartGame on the hub', async () => {
       const { store, el, hub, settle } = await setup();
-      store.applyLobby([player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })]);
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })], 'me');
       await settle();
 
       start(el)!.click();
@@ -136,6 +185,7 @@ describe('Lobby', () => {
     emit('GameStarted', {
       players: [player('me', 0), player('ann', 1)],
       turnOrder: ['me', 'ann'],
+      hostPlayerId: 'me',
       startingCards: [],
     });
     await settle();
@@ -157,7 +207,7 @@ describe('Lobby', () => {
 
   it('readying up also counts as the audio gesture', async () => {
     const { store, el, audio, settle } = await setup();
-    store.applyLobby([player('me', 0)]);
+    seat(store, [player('me', 0)], 'me');
     await settle();
 
     el.querySelector<HTMLButtonElement>('[data-testid="ready"]')!.click();
@@ -167,7 +217,7 @@ describe('Lobby', () => {
 
   it('leaving tells the hub, clears the store and goes home', async () => {
     const { el, hub, store, navigate, settle } = await setup();
-    store.applyLobby([player('me', 0)]);
+    seat(store, [player('me', 0)], 'me');
     await settle();
 
     el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
@@ -185,8 +235,8 @@ describe('Lobby', () => {
       imports: [Lobby],
       providers: [
         provideRouter([]),
+        { provide: RoomsApi, useValue: { join: vi.fn().mockResolvedValue(joined('me')) } },
         { provide: SignalrService, useValue: hub },
-        { provide: AuthService, useValue: { currentPlayerId: signal('me') } },
         { provide: AudioUnlockService, useValue: { unlocked: signal(false), unlock: vi.fn() } },
       ],
     });

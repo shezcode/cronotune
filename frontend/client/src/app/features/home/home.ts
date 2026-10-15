@@ -95,7 +95,7 @@ export class Home {
   private async enter(roomCode: RoomCode): Promise<void> {
     const joined = await this.rooms.join(roomCode);
     this.store.reset();
-    this.store.applyLobby(joined.players);
+    this.store.applyJoin(joined);
     await this.router.navigate(['/lobby', roomCode]);
   }
 

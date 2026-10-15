@@ -1,11 +1,11 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
-import { AuthService } from '../core/auth/auth.service';
 import {
   Card,
   GameEndedEvent,
   GameErrorEvent,
+  JoinRoomResponse,
   PlacementLockedEvent,
   PlayerDto,
   PlayerId,
@@ -37,11 +37,12 @@ const byTurnOrder = (players: readonly PlayerDto[]): PlayerDto[] =>
 @Service()
 export class GameStore {
   private readonly hub = inject(SignalrService);
-  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly _players = signal<PlayerDto[]>([]);
   private readonly _turnOrder = signal<PlayerId[]>([]);
+  private readonly _mySeatId = signal<PlayerId | null>(null);
+  private readonly _hostPlayerId = signal<PlayerId | null>(null);
   private readonly _gameStarted = signal(false);
   private readonly _tokens = signal<Record<PlayerId, number>>({});
   private readonly _timelines = signal<Record<PlayerId, Card[]>>({});
@@ -66,7 +67,11 @@ export class GameStore {
   readonly lastError = this._error.asReadonly();
   readonly phase = this._phase.asReadonly();
 
-  readonly myPlayerId = this.auth.currentPlayerId;
+  /**
+   * My seat id in this room, from the join response. Not the auth identity id: every `playerId` in the
+   * room and hub payloads is a seat id (CONTEXT.md, Player id).
+   */
+  readonly myPlayerId = this._mySeatId.asReadonly();
   readonly myTimeline = computed(() => this.timelineOf(this.myPlayerId()));
   readonly myTokens = computed(() => this.tokensOf(this.myPlayerId()));
 
@@ -76,9 +81,9 @@ export class GameStore {
       this._phase() === 'awaitingPlacement' && this._round()?.activePlayerId === this.myPlayerId(),
   );
 
-  // PROVISIONAL (Gate B): no event names the host; spec §7.6's rule is the connected player with the
-  // lowest turn order.
-  readonly host = computed(() => this._players().find((p) => p.isConnected)?.playerId ?? null);
+  // The server names the host (join response, lobby state, GameStarted, GameState); the client never
+  // derives it. HostChanged keeps it current from Gate D.
+  readonly host = this._hostPlayerId.asReadonly();
   readonly amHost = computed(() => this.host() !== null && this.host() === this.myPlayerId());
   readonly readyCount = computed(() => this._players().filter((p) => p.isConnected && p.isReady).length);
 
@@ -107,6 +112,7 @@ export class GameStore {
     on(this.hub.on('GameStarted'), (e) => {
       this._players.set(byTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
+      this._hostPlayerId.set(e.hostPlayerId);
       this._timelines.set(Object.fromEntries(e.startingCards.map((s) => [s.playerId, [s.card]])));
       this._tokens.set(Object.fromEntries(e.players.map((p) => [p.playerId, 0])));
       this._gameStarted.set(true);
@@ -146,6 +152,7 @@ export class GameStore {
     on(this.hub.on('GameState'), (e) => {
       this._players.set(byTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
+      this._hostPlayerId.set(e.hostPlayerId);
       this._tokens.set(Object.fromEntries(e.tokens.map((t) => [t.playerId, t.tokens])));
       this._timelines.set(Object.fromEntries(e.timelines.map((t) => [t.playerId, byYear(t.cards)])));
       this._round.set({ roundId: null, ...e.currentRound });
@@ -169,9 +176,11 @@ export class GameStore {
     return (playerId && this._tokens()[playerId]) || 0;
   }
 
-  /** Seeds the lobby from a REST response (join, lobby state) before hub events take over. */
-  applyLobby(players: PlayerDto[]): void {
-    this._players.set(byTurnOrder(players));
+  /** Seeds my seat, the roster and the host from the REST join response before hub events take over. */
+  applyJoin(joined: JoinRoomResponse): void {
+    this._mySeatId.set(joined.playerId);
+    this._players.set(byTurnOrder(joined.players));
+    this._hostPlayerId.set(joined.hostPlayerId);
   }
 
   clearError(): void {
@@ -179,8 +188,10 @@ export class GameStore {
   }
 
   reset(): void {
+    this._mySeatId.set(null);
     this._players.set([]);
     this._turnOrder.set([]);
+    this._hostPlayerId.set(null);
     this._gameStarted.set(false);
     this._tokens.set({});
     this._timelines.set({});

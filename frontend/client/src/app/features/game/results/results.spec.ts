@@ -1,11 +1,9 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { Results } from './results';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
-import { AuthService } from '../../../core/auth/auth.service';
 import { HubEvent, HubEventMap, HubEventName } from '../../../core/api/contract';
 
 async function setup() {
@@ -21,10 +19,10 @@ async function setup() {
     providers: [
       provideRouter([]),
       { provide: SignalrService, useValue: hub },
-      { provide: AuthService, useValue: { currentPlayerId: signal('me') } },
     ],
   });
   const store = TestBed.inject(GameStore);
+  store.applyJoin({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [] });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
   emit('GameStarted', {
@@ -33,6 +31,7 @@ async function setup() {
       { playerId: 'ann', displayName: 'Ann', turnOrder: 1, isConnected: true, isReady: true },
     ],
     turnOrder: ['me', 'ann'],
+    hostPlayerId: 'me',
     startingCards: [],
   });
   const fixture = TestBed.createComponent(Results);

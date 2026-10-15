@@ -12,7 +12,9 @@
 export type PlayerId = string;
 export type RoomCode = string;
 
-// PROVISIONAL (Gate A): enum values travel as strings.
+// Settled at Gate A: enums travel as their names (the API serialises `Region` and the room status via
+// ToString(); `outcome` is `PlacementOutcome.ToString()`, and the server only ever resolves a round as
+// Correct or Incorrect, never Illegal).
 export type Region = 'EN' | 'ES';
 export type RoomStatus = 'Lobby' | 'InProgress' | 'Finished' | 'Abandoned';
 export type RoundOutcome = 'Correct' | 'Incorrect';
@@ -25,7 +27,7 @@ export interface Card {
   releaseYear: number;
 }
 
-// PROVISIONAL (Gate A): player shape in players[] (join response, GameStarted, GameState, lobby state).
+/** A seat in `players[]` (join response, lobby state, GameStarted, GameState). Settled at Gate A. */
 export interface PlayerDto {
   playerId: PlayerId;
   displayName: string;
@@ -42,7 +44,7 @@ export interface GuestAuthResponse {
   displayName: string;
 }
 
-// PROVISIONAL (Gate A): response shapes below are the minimum §6 implies.
+/** `GET /api/decks` (active decks only; never the tracks). */
 export interface DeckDto {
   id: string;
   name: string;
@@ -55,24 +57,33 @@ export interface CreateRoomRequest {
   targetCards: number;
 }
 
+/** `POST /api/rooms` answers 201 with this body. It carries no playerId: the creator then joins. */
 export interface CreateRoomResponse {
   roomCode: RoomCode;
   sessionId: string;
 }
 
+/**
+ * `POST /api/rooms/{code}/join`. `hostPlayerId` is the server's explicit host (the seat of the identity
+ * that created the room), `null` when that identity has not joined. `playerId` is the caller's *seat* id
+ * in this room, which differs from the auth identity id (`GuestAuthResponse.playerId`); every `playerId`
+ * in room and hub payloads is a seat id. The call is idempotent on the identity.
+ */
 export interface JoinRoomResponse {
   sessionId: string;
   playerId: PlayerId;
+  hostPlayerId: PlayerId | null;
   players: PlayerDto[];
 }
 
-// PROVISIONAL (Gate A): lobby state shape.
+/** `GET /api/rooms/{code}`: readable without a seat. */
 export interface LobbyStateResponse {
   roomCode: RoomCode;
   sessionId: string;
   status: RoomStatus;
   deck: { id: string; name: string; region: Region };
   targetCards: number;
+  hostPlayerId: PlayerId | null;
   players: PlayerDto[];
 }
 
@@ -169,6 +180,7 @@ export interface StartingCard {
 export interface GameStartedEvent {
   players: PlayerDto[];
   turnOrder: PlayerId[];
+  hostPlayerId: PlayerId | null;
   // PROVISIONAL (Gate B): { playerId, card }[]
   startingCards: StartingCard[];
 }
@@ -223,6 +235,7 @@ export interface CurrentRound {
 export interface GameStateEvent {
   players: PlayerDto[];
   turnOrder: PlayerId[];
+  hostPlayerId: PlayerId | null;
   // PROVISIONAL (Gate D): { playerId, tokens }[]
   tokens: { playerId: PlayerId; tokens: number }[];
   // PROVISIONAL (Gate B): one { playerId, cards } per player.

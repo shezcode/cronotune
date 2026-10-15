@@ -16,6 +16,7 @@ const DECKS: DeckDto[] = [
 const JOINED: JoinRoomResponse = {
   sessionId: 's',
   playerId: 'p1',
+  hostPlayerId: 'p1',
   players: [{ playerId: 'p1', displayName: 'Me', turnOrder: 0, isConnected: true, isReady: false }],
 };
 
@@ -27,7 +28,7 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
     join: vi.fn().mockResolvedValue(JOINED),
     ...overrides,
   };
-  const store = { applyLobby: vi.fn(), reset: vi.fn() };
+  const store = { applyJoin: vi.fn(), reset: vi.fn() };
   TestBed.configureTestingModule({
     imports: [Home],
     providers: [
@@ -79,7 +80,7 @@ describe('Home', () => {
     expect(auth.ensureSession).toHaveBeenCalled();
     expect(api.createRoom).toHaveBeenCalledWith({ deckId: 'deck-en', targetCards: 10 });
     expect(api.join).toHaveBeenCalledWith('ABC123');
-    expect(store.applyLobby).toHaveBeenCalledWith(JOINED.players);
+    expect(store.applyJoin).toHaveBeenCalledWith(JOINED);
     expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC123']);
   });
 
@@ -102,7 +103,7 @@ describe('Home', () => {
     await click('[data-testid="join-room"]');
 
     expect(api.join).toHaveBeenCalledWith('ABC123');
-    expect(store.applyLobby).toHaveBeenCalledWith(JOINED.players);
+    expect(store.applyJoin).toHaveBeenCalledWith(JOINED);
     expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC123']);
   });
 

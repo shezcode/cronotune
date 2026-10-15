@@ -1,6 +1,6 @@
 import { HubConnectionLike } from '../../core/realtime/hub-connection';
 import { HubMethod, SubmitGuessArgs, SubmitPlacementArgs } from '../../core/api/contract';
-import { FakeGameServer } from './fake-game-server';
+import { FakeGameServer, seatIdOf } from './fake-game-server';
 
 /** Plugs `FakeGameServer` into `SignalrService` through `HUB_CONNECTION_FACTORY`. */
 export class FakeServerHubConnection implements HubConnectionLike {
@@ -26,7 +26,7 @@ export class FakeServerHubConnection implements HubConnectionLike {
   }
 
   async invoke(method: string, ...args: unknown[]): Promise<unknown> {
-    const me = this.playerId();
+    const me = seatIdOf(this.playerId());
     const arg = args[0];
     switch (method) {
       case HubMethod.JoinRoom:
