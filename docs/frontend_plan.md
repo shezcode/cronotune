@@ -41,7 +41,12 @@ Ground rules for working alongside the backend agent:
 - [x] 11.3 Guess panel
 - [x] 11.4 Reveal component
 - [x] 11.5 Game board orchestrator
-- [ ] Gate A · Gate B · Gate C · Gate D (each opens when its backend chunks land)
+- [x] Gate A
+- [ ] Gate B
+- [ ] Gate C
+- [ ] Gate D
+
+(Each gate opens when its backend chunks land.)
 
 Not on this track: login/registration (cut-list item 4, spec §13) and the profile and admin screens
 (13.3, 13.4), whose response shapes the spec doesn't define. Build them after the backend endpoints exist.
@@ -197,17 +202,28 @@ the gate shown, against the backend's C# DTOs and hub.
 
 | Gap | Default | Settled at |
 |---|---|---|
-| Shape of a player in `players[]` (join response, `GameStarted`, `GameState`, lobby state) | `{ playerId, displayName, turnOrder, isConnected, isReady }` | A |
-| Lobby state from `GET /api/rooms/{code}` | `{ roomCode, sessionId, status, deck: { id, name, region }, targetCards, players[] }` | A |
-| Enum values on the wire (`region`, `status`, `outcome`) | strings: `"EN"`, `"Lobby"`, `"Correct"` / `"Incorrect"` | A |
+| Shape of a player in `players[]` (join response, `GameStarted`, `GameState`, lobby state) | `{ playerId, displayName, turnOrder, isConnected, isReady }` | A → **settled:** the default is exact. A REST-joined seat has `isConnected: false` until its owner attaches over the hub; the creator's seat starts `isReady: true` |
+| Lobby state from `GET /api/rooms/{code}` | `{ roomCode, sessionId, status, deck: { id, name, region }, targetCards, players[] }` | A → **settled:** the default plus `hostPlayerId: Guid?`. 404 for an unknown or malformed code. Readable without a seat; the client still re-joins over REST on refresh, since only the join response says which seat is mine |
+| Enum values on the wire (`region`, `status`, `outcome`) | strings: `"EN"`, `"Lobby"`, `"Correct"` / `"Incorrect"` | A → **settled:** strings as defaulted. `region` `EN`/`ES`; `status` `Lobby`/`InProgress`/`Finished`/`Abandoned`; `outcome` `Correct`/`Incorrect` (`Illegal` is rejected with `GameError` and never resolves a round). JSON is camelCase, Guids are strings |
 | Hub method arguments | one object per call, as §7.1's payload column shows: `invoke('JoinRoom', { roomCode })` | B |
 | Ready-state broadcast (§7.2 names none; prompt 6.2 leaves it to the backend) | a `PlayerReadyChanged { playerId, ready }` event (adopted by the backend, now in spec §7.2) | B |
 | Two live connections for one seat (two tabs, or a stale socket) | the newer `JoinRoom` wins; the old connection receives `GameError` code `SeatTakenOver` and must not reconnect on its own | B |
-| Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule). **Backend decision (grill, chunk 5–6):** the server sends an explicit `hostPlayerId: PlayerId \| null` on the join response, the lobby state, `GameStarted` and `GameState`, and step 9.4 adds `HostChanged { playerId }`. At Gate A, replace the derivation with that field | A (field), D (`HostChanged`) |
+| Who the host is (no event names one; prompt 9.4 adds a transfer broadcast) | the connected player with the lowest `turnOrder`, derived in the store (spec §7.6's rule). **Backend decision (grill, chunk 5–6):** the server sends an explicit `hostPlayerId: PlayerId \| null` on the join response, the lobby state, `GameStarted` and `GameState`, and step 9.4 adds `HostChanged { playerId }`. At Gate A, replace the derivation with that field | A (field), D (`HostChanged`) → **field settled at A:** the store holds `hostPlayerId` from `applyJoin` / `GameStarted` / `GameState`; `HostChanged` (payload `{ playerId: Guid? }`) is still Gate D |
 | Card shape (`startingCards[]`, `TimelineChanged.cards[]`, `GameState.timelines[]`) | `{ title, artist, releaseYear }`; `startingCards` as `{ playerId, card }[]` | B |
-| `GameState.tokens` | `{ playerId, tokens }[]` | D |
+| `GameState.tokens` | `{ playerId, tokens }[]` | D (seen at A: the wire is an object keyed by seat id, `{ "<id>": 0 }`, and `currentRound` can be `null` between turns) |
 | `GameError.code` values | free strings; show `message` to the player and branch on no codes | C |
 | Session abandoned (prompt 9.2 leaves the event to the backend) | handle a `GameEnded` with `winnerId: null`; add an event at Gate D if the backend defines one | D |
+
+### Found at Gate A (beyond the table)
+
+- **Seat id is not the identity id.** `POST /api/auth/guest` returns the identity id; every `playerId` in
+  room and hub payloads is a per-room seat id (CONTEXT.md, Player id). The store now takes `myPlayerId`
+  from the join response (`applyJoin`), not from `AuthService`. The lobby and board re-join over REST
+  (idempotent) when the store has no seat, so a refreshed tab learns its seat, roster and host.
+- **Gate D inputs seen on the wire:** `GameEnded.finalStandings[]` is `{ playerId, cards, finalRank }`
+  (the contract assumes `cardCount`); `GameState.tokens` is a keyed object (above).
+- Smoke-checked against the real API: guest, decks, create (201 + `Location`), join, lobby state, and hub
+  `PlayerJoined`, `PlayerReadyChanged`, `GameStarted` and `GameState` with `hostPlayerId`.
 
 ## Integration gates
 
