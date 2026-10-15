@@ -97,4 +97,59 @@ public sealed partial class GameHubTests
         }
     }
 
+    [Fact]
+    public async Task BlockedPreview_DoesNotDelayAnotherRoomsExpiredPlacement()
+    {
+        var (slowCode, _, slowHost, slowGuest) = await LobbyAsync();
+        var (otherCode, _, otherHost, otherGuest) = await LobbyAsync();
+        foreach (var (host, guest) in new[] { (slowHost, slowGuest), (otherHost, otherGuest) })
+        {
+            await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+            await host.Hub.InvokeAsync("StartGame");
+            await host.Hub.WaitForAsync("GameStarted");
+        }
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+        await slowHost.Hub.WaitForAsync("AudioReady");
+        await otherHost.Hub.WaitForAsync("AudioReady");
+        _time.Advance(TimeSpan.FromSeconds(45));
+        // ConcurrentDictionary enumeration is not insertion order: make the first scanned room the slow one.
+        var rooms = _factory.Services.GetRequiredService<GameSessionRegistry>();
+        if (rooms.Snapshot()[0].RoomCode.Value != slowCode)
+        {
+            (slowCode, otherCode) = (otherCode, slowCode);
+            (slowHost, otherHost) = (otherHost, slowHost);
+        }
+        await SetSessionAsync(slowCode, session =>
+        {
+            session.Phase = GamePhase.BetweenTurns;
+            session.PhaseDeadline = _time.GetUtcNow();
+            session.DrawPile = new DrawPile([MysteryTrack()], new Random(0));
+        });
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _previewHttp.BeforeResponse = async (request, cancellationToken) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/track/123456789")
+            {
+                requested.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+            }
+        };
+        var scan = scanner.ScanOnceAsync();
+        try
+        {
+            await requested.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await otherHost.Hub.WaitForAsync("RoundResolved").WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.False(slowHost.Hub.HasReceived("TurnStarted", e => e.GetProperty("roundNumber").GetInt32() == 2));
+        }
+        finally
+        {
+            release.TrySetResult();
+            await scan;
+        }
+        await slowHost.Hub.WaitForAsync("AudioReady", nth: 2);
+    }
+
 }

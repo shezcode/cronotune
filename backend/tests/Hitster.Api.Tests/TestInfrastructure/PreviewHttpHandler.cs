@@ -10,9 +10,13 @@ public sealed class PreviewHttpHandler : HttpMessageHandler
     public string? Preview { get; set; } = PreviewUrl;
     public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    public Func<HttpRequestMessage, CancellationToken, Task>? BeforeResponse { get; set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(request.RequestUri!);
-        return Task.FromResult(new HttpResponseMessage(Status) { Content = JsonContent.Create(new { preview = Preview }) });
+        if (BeforeResponse is not null)
+            await BeforeResponse(request, cancellationToken);
+        return new HttpResponseMessage(Status) { Content = JsonContent.Create(new { preview = Preview }) };
     }
 }

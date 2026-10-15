@@ -28,7 +28,7 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     public GameHubTests(TestDatabase database)
     {
         _database = database;
-        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString, Time = _time, PreviewHandler = () => _previewHttp };
+        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString, Time = _time, PreviewHandler = () => _previewHttp, DisableBackgroundServices = true };
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

@@ -18,10 +18,17 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
 
     public TimeProvider? Time { get; init; }
 
+    public bool DisableBackgroundServices { get; init; }
+
     public Func<HttpMessageHandler>? PreviewHandler { get; init; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        if (DisableBackgroundServices)
+        {
+            builder.ConfigureTestServices(services => services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>());
+        }
+
         if (PreviewHandler is not null)
         {
             builder.ConfigureTestServices(services => services
