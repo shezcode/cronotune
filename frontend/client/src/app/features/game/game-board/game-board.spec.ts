@@ -6,7 +6,7 @@ import { GameBoard } from './game-board';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { RoomsApi } from '../../../core/api/rooms.api';
-import { HubEvent, HubEventMap, HubEventName, RoundResolvedEvent } from '../../../core/api/contract';
+import { GameErrorCode, HubEvent, HubEventMap, HubEventName, RoundResolvedEvent } from '../../../core/api/contract';
 
 const player = (playerId: string, turnOrder: number) => ({
   playerId,
@@ -175,11 +175,14 @@ describe('GameBoard', () => {
     const title = q<HTMLInputElement>('title')!;
     title.value = 'Song';
     title.dispatchEvent(new Event('input'));
+    const artist = q<HTMLInputElement>('artist')!;
+    artist.value = 'Band';
+    artist.dispatchEvent(new Event('input'));
     await settle();
     q('submit-guess')!.click();
     q('skip')!.click();
 
-    expect(hub.submitGuess).toHaveBeenCalledWith({ title: 'Song', artist: '' });
+    expect(hub.submitGuess).toHaveBeenCalledWith({ title: 'Song', artist: 'Band' });
     expect(hub.useSkipToken).toHaveBeenCalled();
   });
 
@@ -198,7 +201,7 @@ describe('GameBoard', () => {
 
   it('shows GameError messages in a snackbar and clears them', async () => {
     const { snackBar, store, emit, settle } = await setup();
-    emit('GameError', { code: 'x', message: 'Not your turn' });
+    emit('GameError', { code: GameErrorCode.NotYourTurn, message: 'Not your turn' });
     await settle();
 
     expect(snackBar.open).toHaveBeenCalledWith('Not your turn', 'Dismiss', expect.anything());

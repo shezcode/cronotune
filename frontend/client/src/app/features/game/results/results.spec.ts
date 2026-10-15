@@ -45,8 +45,8 @@ describe('Results', () => {
     emit('GameEnded', {
       winnerId: 'ann',
       finalStandings: [
-        { playerId: 'me', cardCount: 6 },
-        { playerId: 'ann', cardCount: 10 },
+        { playerId: 'me', cards: 6, finalRank: 2 },
+        { playerId: 'ann', cards: 10, finalRank: 1 },
       ],
     });
     await fixture.whenStable();
@@ -54,8 +54,30 @@ describe('Results', () => {
     const rows = [...el.querySelectorAll('[data-testid="standing"]')].map((r) => r.textContent);
     expect(rows[0]).toContain('Ann');
     expect(rows[0]).toContain('10');
+    expect(rows[0]).toContain('1.');
     expect(rows[1]).toContain('Me');
+    expect(rows[1]).toContain('2.');
     expect(el.querySelector('[data-testid="winner"]')?.textContent).toContain('Ann');
+  });
+
+  it("shows the server's rank, so a tie for the lead stays a tie", async () => {
+    const { fixture, el, emit } = await setup();
+    // Deck ran dry with a tie for the lead: no winner, both rank 1 (competition ranking).
+    emit('GameEnded', {
+      winnerId: null,
+      finalStandings: [
+        { playerId: 'ann', cards: 4, finalRank: 1 },
+        { playerId: 'me', cards: 4, finalRank: 1 },
+      ],
+    });
+    await fixture.whenStable();
+
+    const rows = [...el.querySelectorAll('[data-testid="standing"]')].map((r) => r.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('1.');
+    expect(rows[1]).toContain('1.');
+    expect(el.querySelector('[data-testid="winner"]')).toBeNull();
+    expect(el.textContent).toContain('without a winner');
   });
 
   it('handles an abandoned game (no winner)', async () => {

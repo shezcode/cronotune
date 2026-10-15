@@ -5,10 +5,13 @@ import { AuthService, SESSION_STORAGE } from '../../core/auth/auth.service';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
+import { FakeGameServer } from './fake-game-server';
 import { placementIntervals } from '../../core/game/placement-intervals';
 import {
   CreateRoomResponse,
   DeckDto,
+  GameErrorCode,
+  GameErrorCodeValue,
   GameStartedEvent,
   GameStateEvent,
   HubEvent,
@@ -112,8 +115,10 @@ describe('fake backend', () => {
     expect(s.store.phase()).toBe('ended');
     expect(placed).toBeGreaterThan(0);
     const result = s.store.result()!;
-    const winnerCards = result.finalStandings.find((f) => f.playerId === result.winnerId)!.cardCount;
-    expect(winnerCards).toBe(TARGET);
+    const winner = result.finalStandings.find((f) => f.playerId === result.winnerId)!;
+    expect(winner.cards).toBe(TARGET);
+    expect(winner.finalRank).toBe(1);
+    expect(result.finalStandings.map((f) => f.finalRank)).toEqual([1, 2]);
     expect(s.store.players()).toHaveLength(2);
 
     // Anti-cheat: between TurnStarted and RoundResolved nothing names the track.
@@ -219,5 +224,161 @@ describe('fake backend', () => {
 
     const first = s.store.myTimeline()[0].releaseYear;
     expect(locked[0]).toMatchObject({ playerId: s.store.myPlayerId(), lowerBoundYear: first, upperBoundYear: null });
+  });
+
+  describe('parity with the server (Gate C)', () => {
+    async function startedGame(seed = 11, targetCards = 10) {
+      const s = setup(seed);
+      const code = await enterLobby(s, targetCards);
+      const server = TestBed.inject(FakeGameServer);
+      const errors: GameErrorCodeValue[] = [];
+      const events: string[] = [];
+      s.hub.on('GameError').subscribe((e) => errors.push(e.code));
+      for (const name of Object.values(HubEvent)) s.hub.on(name as HubEventName).subscribe(() => events.push(name));
+      await s.hub.setReady(true);
+      await s.hub.startGame();
+      const track = () => server['round']!.track;
+      const lastError = () => errors[errors.length - 1];
+      return { ...s, code, server, errors, events, track, lastError };
+    }
+
+    it('answers rule violations with the server\'s GameError codes', async () => {
+      const g = await startedGame();
+
+      await g.hub.startGame();
+      expect(g.lastError()).toBe(GameErrorCode.GameAlreadyStarted);
+      await g.hub.setReady(true);
+      expect(g.lastError()).toBe(GameErrorCode.GameAlreadyStarted);
+
+      await g.hub.submitGuess({ title: 'Song', artist: '   ' });
+      expect(g.lastError()).toBe(GameErrorCode.InvalidGuess);
+
+      await g.hub.submitGuess({ title: 'nope', artist: 'nope' });
+      expect(g.errors).toHaveLength(3);
+      await g.hub.submitGuess({ title: 'again', artist: 'again' });
+      expect(g.lastError()).toBe(GameErrorCode.GuessAlreadySubmitted);
+
+      await g.hub.useSkipToken(); // no tokens
+      expect(g.lastError()).toBe(GameErrorCode.SkipNotAllowed);
+
+      await g.hub.submitPlacement({ lowerBoundYear: 1, upperBoundYear: 2 });
+      expect(g.lastError()).toBe(GameErrorCode.InvalidPlacement);
+
+      await g.hub.joinRoom('ZZZZZZ');
+      expect(g.lastError()).toBe(GameErrorCode.NoSuchSeat);
+    });
+
+    it('answers calls between turns and out of turn the way the server does', async () => {
+      const g = await startedGame();
+      await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
+      expect(g.store.phase()).toBe('revealed');
+
+      await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
+      expect(g.lastError()).toBe(GameErrorCode.PlacementNotAllowed);
+      await g.hub.submitGuess({ title: 'a', artist: 'b' });
+      expect(g.lastError()).toBe(GameErrorCode.GuessNotAllowed);
+      await g.hub.useSkipToken();
+      expect(g.lastError()).toBe(GameErrorCode.SkipNotAllowed);
+
+      await vi.advanceTimersByTimeAsync(5000); // the bot's turn opens
+      expect(g.store.roundState()?.activePlayerId).not.toBe(g.store.myPlayerId());
+      await g.hub.submitGuess({ title: 'a', artist: 'b' });
+      expect(g.lastError()).toBe(GameErrorCode.NotYourTurn);
+      await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
+      expect(g.lastError()).toBe(GameErrorCode.NotYourTurn);
+    });
+
+    it('refuses an inverted interval with InvalidPlacement before any turn check, like the hub', async () => {
+      const g = await startedGame();
+      await vi.advanceTimersByTimeAsync(0);
+      await g.hub.submitPlacement({ lowerBoundYear: 2000, upperBoundYear: 1990 });
+      expect(g.lastError()).toBe(GameErrorCode.InvalidPlacement);
+      expect(g.store.phase()).toBe('awaitingPlacement');
+    });
+
+    it('ends the game as soon as the pile is empty after a round resolves, with the single leader as winner', async () => {
+      const g = await startedGame();
+      g.server['deck'].length = 0;
+      const timeline = g.store.myTimeline();
+      const year = g.track().releaseYear;
+      const zone = placementIntervals(timeline).find(
+        (z) => (z.lowerBoundYear === null || z.lowerBoundYear <= year) && (z.upperBoundYear === null || year <= z.upperBoundYear),
+      )!;
+
+      await g.hub.submitPlacement(zone);
+
+      expect(g.events.slice(-4)).toEqual(['PlacementLocked', 'RoundResolved', 'TimelineChanged', 'GameEnded']);
+      expect(g.store.phase()).toBe('ended');
+      expect(g.store.result()?.winnerId).toBe(g.store.myPlayerId());
+      expect(g.store.result()?.finalStandings.map((f) => f.finalRank)).toEqual([1, 2]);
+    });
+
+    it('awards a token at guess time (TokensChanged before RoundResolved) and reports it on the reveal', async () => {
+      const g = await startedGame();
+      const t = g.track();
+      g.events.length = 0;
+
+      await g.hub.submitGuess({ title: t.title, artist: t.artist });
+
+      expect(g.events).toEqual(['TokensChanged']);
+      expect(g.store.myTokens()).toBe(1);
+
+      await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
+      expect(g.store.lastReveal()?.tokenAwarded).toBe(true);
+      expect(g.events.filter((e) => e !== 'TokensChanged')).toEqual(
+        expect.arrayContaining(['PlacementLocked', 'RoundResolved']),
+      );
+      expect(g.events.indexOf('PlacementLocked')).toBeLessThan(g.events.indexOf('RoundResolved'));
+      if (g.store.lastReveal()?.outcome === 'Correct') {
+        expect(g.events.indexOf('RoundResolved')).toBeLessThan(g.events.indexOf('TimelineChanged'));
+      }
+    });
+
+    it('sends nothing for a wrong guess and awards no token past the cap of 3', async () => {
+      const g = await startedGame();
+      g.events.length = 0;
+      await g.hub.submitGuess({ title: 'wrong', artist: 'wrong' });
+      expect(g.events).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(60_000); // resolves, then the bot plays; my next turn comes round
+      for (let i = 0; i < 60 && !g.store.isMyTurn(); i++) await vi.advanceTimersByTimeAsync(1000);
+      expect(g.store.isMyTurn()).toBe(true);
+      g.server['tokens'].set(g.store.myPlayerId()!, 3);
+      g.events.length = 0;
+      const t = g.track();
+
+      await g.hub.submitGuess({ title: t.title, artist: t.artist });
+      expect(g.events).toEqual([]);
+      await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
+      expect(g.store.lastReveal()?.tokenAwarded).toBe(false);
+    });
+
+    it('reports a skip as the skipper\'s TokensChanged then AudioReady on the same round, once per turn', async () => {
+      const g = await startedGame();
+      const first = g.track();
+      await g.hub.submitGuess({ title: first.title, artist: first.artist }); // earns the token to spend
+      expect(g.store.myTokens()).toBe(1);
+      const roundId = g.store.roundState()!.roundId;
+      const oldAudio = g.store.audioToken();
+      g.events.length = 0;
+
+      await g.hub.useSkipToken();
+
+      expect(g.events).toEqual(['TokensChanged', 'AudioReady']);
+      expect(g.store.myTokens()).toBe(0);
+      expect(g.store.skippedThisTurn()).toBe(true);
+      expect(g.store.roundState()?.roundId).toBe(roundId);
+      expect(g.store.audioToken()).not.toBe(oldAudio);
+      expect(g.track()).not.toBe(first);
+
+      // the new track takes a fresh guess, even though one was spent on the old one
+      const second = g.track();
+      await g.hub.submitGuess({ title: second.title, artist: second.artist });
+      expect(g.store.myTokens()).toBe(1);
+
+      await g.hub.useSkipToken(); // one skip per turn even with a token in hand
+      expect(g.lastError()).toBe(GameErrorCode.SkipNotAllowed);
+      expect(g.store.myTokens()).toBe(1);
+    });
   });
 });

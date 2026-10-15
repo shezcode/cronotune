@@ -21,7 +21,7 @@ import { GameStore } from '../../../state/game.store';
       }
       <ol>
         @for (s of standings(); track s.playerId) {
-          <li data-testid="standing">{{ s.name }} — {{ s.cardCount }} cards</li>
+          <li data-testid="standing">{{ s.finalRank }}. {{ s.name }} — {{ s.cards }} cards</li>
         }
       </ol>
       <button matButton="filled" data-testid="home" (click)="home()">Back to home</button>
@@ -44,7 +44,7 @@ export class Results {
 
   protected readonly standings = computed(() =>
     [...(this.store.result()?.finalStandings ?? [])]
-      .sort((a, b) => b.cardCount - a.cardCount)
+      .sort((a, b) => a.finalRank - b.finalRank)
       .map((s) => ({ ...s, name: this.nameOf(s.playerId) })),
   );
 

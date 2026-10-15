@@ -17,7 +17,8 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
         id="guess-title"
         data-testid="title"
         autocomplete="off"
-        [disabled]="!open()"
+        maxlength="200"
+        [disabled]="!canGuess()"
         [value]="title()"
         (input)="title.set(valueOf($event))"
       />
@@ -26,12 +27,13 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
         id="guess-artist"
         data-testid="artist"
         autocomplete="off"
-        [disabled]="!open()"
+        maxlength="200"
+        [disabled]="!canGuess()"
         [value]="artist()"
         (input)="artist.set(valueOf($event))"
       />
       <div class="actions">
-        <button type="submit" data-testid="submit-guess" [disabled]="!open() || !hasText()">
+        <button type="submit" data-testid="submit-guess" [disabled]="!canGuess() || !hasText()">
           Submit guess
         </button>
         <button type="button" data-testid="skip" [disabled]="!canSkip()" (click)="skip.emit()">
@@ -60,12 +62,23 @@ export class GuessPanel {
     () => this.open() && this.tokens() >= 1 && !this.skippedThisTurn(),
   );
 
-  protected readonly title = linkedSignal<boolean, string>({ source: this.open, computation: () => '' });
-  protected readonly artist = linkedSignal<boolean, string>({ source: this.open, computation: () => '' });
-  protected readonly hasText = computed(() => this.title().trim() !== '' || this.artist().trim() !== '');
+  /** Changes when guessing reopens or a skip draws a new track, which is when a fresh guess is allowed. */
+  private readonly guessKey = computed(() => [this.open(), this.skippedThisTurn()] as const);
+  /** The server takes one guess per track and never says whether it was right until the reveal. */
+  private readonly guessed = linkedSignal<readonly [boolean, boolean], boolean>({
+    source: this.guessKey,
+    computation: () => false,
+  });
+  protected readonly canGuess = computed(() => this.open() && !this.guessed());
+
+  protected readonly title = linkedSignal<readonly [boolean, boolean], string>({ source: this.guessKey, computation: () => '' });
+  protected readonly artist = linkedSignal<readonly [boolean, boolean], string>({ source: this.guessKey, computation: () => '' });
+  /** The hub rejects a guess missing either field (InvalidGuess). */
+  protected readonly hasText = computed(() => this.title().trim() !== '' && this.artist().trim() !== '');
 
   protected submit(): void {
-    if (!this.open() || !this.hasText()) return;
+    if (!this.canGuess() || !this.hasText()) return;
+    this.guessed.set(true);
     this.guess.emit({ title: this.title().trim(), artist: this.artist().trim() });
   }
 }

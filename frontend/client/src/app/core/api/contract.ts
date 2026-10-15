@@ -198,6 +198,13 @@ export interface TurnStartedEvent {
   /** ISO-8601 UTC instant. */
   deadlineUtc: string;
 }
+/**
+ * Settled at Gate C. Only an opaque GUID: `GET /api/audio/{audioToken}` is anonymous (an `<audio src>`
+ * cannot send a bearer header) and streams `audio/mpeg` through the server, never redirecting or
+ * exposing the CDN URL. The token lives 90 s. Sent right after `TurnStarted` (same batch) and again after
+ * a skip (same `roundId`, preceded by the skipper's `TokensChanged`). No `AudioReady` follows when the
+ * track has no Deezer preview or Deezer is down: the round is then silent but playable.
+ */
 export interface AudioReadyEvent {
   audioToken: string;
 }
@@ -213,6 +220,11 @@ export interface RoundResolvedEvent {
   awardedToPlayerId: PlayerId | null;
   tokenAwarded: boolean;
 }
+/**
+ * Settled at Gate C: the absolute new count, to the whole room. Sent (a) when the active player's guess is
+ * right and the cap of 3 is not reached, at guess time and before `RoundResolved`, and (b) when they spend
+ * one to skip, which is how a skip is reported. A wrong guess sends nothing.
+ */
 export interface TokensChangedEvent {
   playerId: PlayerId;
   tokens: number;
@@ -222,13 +234,25 @@ export interface TimelineChangedEvent {
   cards: Card[];
 }
 
+/**
+ * Settled at Gate C: one row per remaining seat, the winner first, then most cards; equal card counts
+ * share a rank and the next rank skips the tied seats (competition ranking: 1, 2, 2, 4).
+ */
 export interface FinalStanding {
   playerId: PlayerId;
-  // PROVISIONAL (Gate D): standing rows are not specified; only the player and card count are assumed.
-  cardCount: number;
+  /** Cards on the seat's timeline at the end, starting card included. */
+  cards: number;
+  finalRank: number;
 }
+/**
+ * `winnerId` is the first seat to reach the target, or the single leader when the draw pile ran out;
+ * `null` when the leaders are tied on an empty pile (standings still present) and when too few players
+ * stayed connected to go on (session abandoned: `finalStandings` is `[]`). After a placement it follows the
+ * last `RoundResolved` (and `TimelineChanged`) in the same batch; when a seat's reconnect grace runs out
+ * (abandoned game, or an empty pile after the active player's seat was removed) there is no
+ * `RoundResolved` before it.
+ */
 export interface GameEndedEvent {
-  // PROVISIONAL (Gate D): null when the session was abandoned.
   winnerId: PlayerId | null;
   finalStandings: FinalStanding[];
 }
@@ -251,16 +275,39 @@ export interface GameStateEvent {
   audioToken?: string;
 }
 /**
- * Settled at Gate B. A second live connection for one seat (two tabs, or a stale socket): the newer
- * `JoinRoom` wins. The server sends the old connection `GameError { code: 'SeatTakenOver' }`, removes it
- * from the room's group (it hears no more room events) and answers every later call from it with the same
- * error. It does NOT close the socket, so the client must stop it, or a reconnect would steal the seat back.
+ * Every `GameError.code` the server sends (`GameErrorCodes` in GameEvents.cs), settled at Gate C. Errors go to
+ * the calling connection only, except that a takeover's eviction notice goes to the old one. `RoomFull`
+ * is not a hub code: REST join answers a full room with 409.
  */
-export const SEAT_TAKEN_OVER = 'SeatTakenOver';
+export const GameErrorCode = {
+  SkipNotAllowed: 'SkipNotAllowed',
+  PlacementNotAllowed: 'PlacementNotAllowed',
+  InvalidPlacement: 'InvalidPlacement',
+  InvalidGuess: 'InvalidGuess',
+  GuessNotAllowed: 'GuessNotAllowed',
+  GuessAlreadySubmitted: 'GuessAlreadySubmitted',
+  NotYourTurn: 'NotYourTurn',
+  NotHost: 'NotHost',
+  NotEnoughPlayers: 'NotEnoughPlayers',
+  PlayersNotReady: 'PlayersNotReady',
+  NoSuchSeat: 'NoSuchSeat',
+  GameAlreadyStarted: 'GameAlreadyStarted',
+  /**
+   * A second live connection for one seat (two tabs, or a stale socket): the newer `JoinRoom` wins. The
+   * server sends the old connection this error, removes it from the room's group (it hears no more room
+   * events) and answers every later call from it with the same error. It does NOT close the socket, so
+   * the client must stop it, or a reconnect would steal the seat back.
+   */
+  SeatTakenOver: 'SeatTakenOver',
+  StartFailed: 'StartFailed',
+  DeckTooSmall: 'DeckTooSmall',
+} as const;
 
+export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];
+
+/** The client shows `message` and branches on no code except `SeatTakenOver`. */
 export interface GameErrorEvent {
-  // PROVISIONAL (Gate C): show `message` and branch on no code except `SEAT_TAKEN_OVER`.
-  code: string;
+  code: GameErrorCodeValue;
   message: string;
 }
 

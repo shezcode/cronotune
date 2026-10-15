@@ -5,6 +5,7 @@ import { GameStore } from './game.store';
 import { SignalrService } from '../core/realtime/signalr.service';
 import {
   Card,
+  GameErrorCode,
   GameStartedEvent,
   GameStateEvent,
   HubEvent,
@@ -200,23 +201,78 @@ describe('GameStore', () => {
       expect(store.audioToken()).toBe('tok-1');
     });
 
-    it('a second AudioReady within one turn means the track was skipped', () => {
+    // The server reports a skip as TokensChanged (one token fewer for the active player) and then, when
+    // the new track's preview resolves, an AudioReady for the same roundId. No TurnStarted.
+    it('a skip is the active player spending a token: it flags the turn and drops the old audio token', () => {
       const { store, emit } = setup();
       emit('TurnStarted', turn());
+      emit('TokensChanged', { playerId: ME, tokens: 1 });
       emit('AudioReady', { audioToken: 'tok-1' });
       expect(store.skippedThisTurn()).toBe(false);
 
-      emit('AudioReady', { audioToken: 'tok-2' });
+      emit('TokensChanged', { playerId: ME, tokens: 0 });
 
       expect(store.skippedThisTurn()).toBe(true);
+      expect(store.audioToken()).toBeNull();
+      expect(store.roundState()?.roundId).toBe('r1');
+      expect(store.phase()).toBe('awaitingPlacement');
+
+      emit('AudioReady', { audioToken: 'tok-2' });
+      expect(store.audioToken()).toBe('tok-2');
+      expect(store.skippedThisTurn()).toBe(true);
+    });
+
+    it('a skip whose new preview cannot be resolved leaves no audio token (no AudioReady follows)', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('TokensChanged', { playerId: ME, tokens: 1 });
+      emit('AudioReady', { audioToken: 'tok-1' });
+
+      emit('TokensChanged', { playerId: ME, tokens: 0 });
+
+      expect(store.audioToken()).toBeNull();
+    });
+
+    it('a token earned by a correct guess is not a skip, and keeps the audio', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('AudioReady', { audioToken: 'tok-1' });
+
+      emit('TokensChanged', { playerId: ME, tokens: 1 });
+
+      expect(store.skippedThisTurn()).toBe(false);
+      expect(store.audioToken()).toBe('tok-1');
+    });
+
+    it('a token change for somebody who is not the active player is not a skip', () => {
+      const { store, emit } = setup();
+      emit('TokensChanged', { playerId: BOT, tokens: 2 });
+      emit('TurnStarted', turn(ME));
+      emit('AudioReady', { audioToken: 'tok-1' });
+
+      emit('TokensChanged', { playerId: BOT, tokens: 1 });
+
+      expect(store.skippedThisTurn()).toBe(false);
+      expect(store.audioToken()).toBe('tok-1');
+    });
+
+    it('a second AudioReady alone does not flag a skip', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('AudioReady', { audioToken: 'tok-1' });
+      emit('AudioReady', { audioToken: 'tok-2' });
+      expect(store.skippedThisTurn()).toBe(false);
       expect(store.audioToken()).toBe('tok-2');
     });
 
     it('TurnStarted clears the audio token, skip flag, placement and reveal of the previous turn', () => {
       const { store, emit } = setup();
       emit('TurnStarted', turn());
+      emit('TokensChanged', { playerId: ME, tokens: 1 });
       emit('AudioReady', { audioToken: 'a' });
+      emit('TokensChanged', { playerId: ME, tokens: 0 });
       emit('AudioReady', { audioToken: 'b' });
+      expect(store.skippedThisTurn()).toBe(true);
       emit('PlacementLocked', { playerId: ME, lowerBoundYear: 1, upperBoundYear: 2 });
 
       emit('TurnStarted', turn(BOT, 2));
@@ -276,7 +332,7 @@ describe('GameStore', () => {
     it('GameEnded moves to ended and keeps the standings', () => {
       const { store, emit } = setup();
       emit('TurnStarted', turn());
-      emit('GameEnded', { winnerId: ME, finalStandings: [{ playerId: ME, cardCount: 10 }] });
+      emit('GameEnded', { winnerId: ME, finalStandings: [{ playerId: ME, cards: 10, finalRank: 1 }] });
 
       expect(store.phase()).toBe('ended');
       expect(store.result()?.winnerId).toBe(ME);
@@ -284,7 +340,7 @@ describe('GameStore', () => {
 
     it('GameError is kept for the UI to show', () => {
       const { store, emit } = setup();
-      emit('GameError', { code: 'x', message: 'Not your turn' });
+      emit('GameError', { code: GameErrorCode.NotYourTurn, message: 'Not your turn' });
       expect(store.lastError()?.message).toBe('Not your turn');
       store.clearError();
       expect(store.lastError()).toBeNull();

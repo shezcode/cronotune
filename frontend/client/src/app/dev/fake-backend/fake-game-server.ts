@@ -2,6 +2,9 @@ import { isLegalPlacement } from '../../core/game/placement-intervals';
 import {
   Card,
   DeckDto,
+  FinalStanding,
+  GameErrorCode,
+  GameErrorCodeValue,
   HubEventMap,
   HubEventName,
   JoinRoomResponse,
@@ -78,7 +81,10 @@ interface Round {
   deadlineUtc: string;
   track: Card;
   audioToken: string;
-  guessedRight: boolean;
+  /** One guess per track; a skip gives the new track a fresh one (the server resets it with the track). */
+  guessed: boolean;
+  /** The guess was right and the token was actually granted (not at the cap). */
+  tokenAwarded: boolean;
   skipped: boolean;
   locked: boolean;
 }
@@ -176,7 +182,7 @@ export class FakeGameServer {
   joinHub(roomCode: RoomCode, playerId: PlayerId): void {
     const room = this.room;
     if (!room || room.code !== roomCode.toUpperCase() || !room.players.some((p) => p.playerId === playerId)) {
-      return this.error('RoomNotFound', 'That room does not exist (the fake server forgets on restart).');
+      return this.error(GameErrorCode.NoSuchSeat, 'There is no such room (the fake server forgets on restart).');
     }
     const me = room.players.find((p) => p.playerId === playerId)!;
     me.isConnected = true;
@@ -195,7 +201,8 @@ export class FakeGameServer {
   setReady(playerId: PlayerId, ready: boolean): void {
     const room = this.room;
     const me = room?.players.find((p) => p.playerId === playerId);
-    if (!room || !me || room.started) return this.error('InvalidState', 'Ready can only change in the lobby.');
+    if (!room || !me) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (room.started) return this.alreadyStarted();
     // Like the real server: the host is ready from seating, so their SetReady changes nothing and says nothing.
     if (room.hostPlayerId === playerId) return;
     me.isReady = ready;
@@ -204,10 +211,14 @@ export class FakeGameServer {
 
   startGame(playerId: PlayerId): void {
     const room = this.room;
-    if (!room || room.started) return this.error('InvalidState', 'The game cannot be started.');
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (room.started) return this.alreadyStarted();
     const sorted = this.sortedPlayers();
-    if (room.hostPlayerId !== playerId) return this.error('NotHost', 'Only the host can start the game.');
-    if (sorted.filter((p) => p.isReady).length < 2) return this.error('NotReady', 'Need at least 2 ready players.');
+    if (room.hostPlayerId !== playerId) return this.error(GameErrorCode.NotHost, 'Only the host can start the game.');
+    if (sorted.length < 2) return this.error(GameErrorCode.NotEnoughPlayers, 'A game needs at least 2 players.');
+    if (sorted.some((p) => !p.isConnected || !p.isReady)) {
+      return this.error(GameErrorCode.PlayersNotReady, 'Every player must be connected and ready.');
+    }
 
     room.started = true;
     this.deck = this.shuffle([...FAKE_TRACKS]);
@@ -224,32 +235,55 @@ export class FakeGameServer {
   }
 
   submitGuess(playerId: PlayerId, title: string, artist: string): void {
-    const round = this.activeRound(playerId);
+    // Like the hub: both fields, 1-200 characters, checked before any game rule.
+    const isGuessText = (text: string) => text.trim() !== '' && text.length <= 200;
+    if (!isGuessText(title) || !isGuessText(artist)) {
+      return this.error(GameErrorCode.InvalidGuess, 'Title and artist must each contain 1–200 characters.');
+    }
+    const round = this.activeRound(playerId, GameErrorCode.GuessNotAllowed);
     if (!round) return;
-    round.guessedRight = normalise(title) === normalise(round.track.title) && normalise(artist) === normalise(round.track.artist);
+    if (round.guessed) return this.error(GameErrorCode.GuessAlreadySubmitted, 'You have already guessed this track.');
+
+    round.guessed = true;
+    const right = normalise(title) === normalise(round.track.title) && normalise(artist) === normalise(round.track.artist);
+    const held = this.tokens.get(playerId) ?? 0;
+    round.tokenAwarded = right && held < MAX_TOKENS;
+    // The token is granted, and announced to the room, at guess time; a wrong guess says nothing.
+    if (round.tokenAwarded) {
+      this.tokens.set(playerId, held + 1);
+      this.emit('TokensChanged', { playerId, tokens: held + 1 });
+    }
   }
 
   useSkipToken(playerId: PlayerId): void {
-    const round = this.activeRound(playerId);
+    const round = this.activeRound(playerId, GameErrorCode.SkipNotAllowed);
     if (!round) return;
-    if (round.skipped) return this.error('AlreadySkipped', 'Only one skip per turn.');
-    if ((this.tokens.get(playerId) ?? 0) < 1) return this.error('NoTokens', 'You have no skip tokens.');
+    const held = this.tokens.get(playerId) ?? 0;
+    if (round.skipped || held < 1) {
+      return this.error(GameErrorCode.SkipNotAllowed, 'Skipping needs a token and is allowed once per turn.');
+    }
 
-    this.tokens.set(playerId, this.tokens.get(playerId)! - 1);
-    this.emit('TokensChanged', { playerId, tokens: this.tokens.get(playerId)! });
+    // A skip is TokensChanged then AudioReady, on the same round: no TurnStarted, same roundId.
+    this.tokens.set(playerId, held - 1);
+    this.emit('TokensChanged', { playerId, tokens: held - 1 });
     this.deck.push(round.track); // back to the bottom of the deck
     round.track = this.draw();
     round.skipped = true;
-    round.guessedRight = false;
+    round.guessed = false;
+    round.tokenAwarded = false;
     round.audioToken = this.newAudioToken();
     this.emit('AudioReady', { audioToken: round.audioToken });
   }
 
   submitPlacement(playerId: PlayerId, claim: YearInterval): void {
-    const round = this.activeRound(playerId);
+    // Like the hub: an inverted interval is refused before any seat or turn check.
+    if (claim.lowerBoundYear !== null && claim.upperBoundYear !== null && claim.lowerBoundYear > claim.upperBoundYear) {
+      return this.error(GameErrorCode.InvalidPlacement, 'Submit a valid year interval.');
+    }
+    const round = this.activeRound(playerId, GameErrorCode.PlacementNotAllowed);
     if (!round) return;
     if (!isLegalPlacement(this.timelines.get(playerId)!, claim)) {
-      return this.error('IllegalPlacement', 'That placement is not one of your timeline gaps.');
+      return this.error(GameErrorCode.InvalidPlacement, 'Choose a gap between adjacent cards or an edge of your timeline.');
     }
     this.resolve(round, claim);
   }
@@ -263,7 +297,6 @@ export class FakeGameServer {
   // ------------------------------------------------------------------ rules
 
   private startTurn(playerId: PlayerId): void {
-    if (this.deck.length === 0) return this.endGame(this.leader());
     const roundNumber = ++this.roundCounter;
     const deadline = new Date(Date.now() + this.options.placementMs);
     this.round = {
@@ -273,7 +306,8 @@ export class FakeGameServer {
       deadlineUtc: deadline.toISOString(),
       track: this.draw(),
       audioToken: this.newAudioToken(),
-      guessedRight: false,
+      guessed: false,
+      tokenAwarded: false,
       skipped: false,
       locked: false,
     };
@@ -316,19 +350,13 @@ export class FakeGameServer {
     const correct =
       (claim.lowerBoundYear === null || claim.lowerBoundYear <= year) &&
       (claim.upperBoundYear === null || year <= claim.upperBoundYear);
-    const tokenAwarded = round.guessedRight && (this.tokens.get(playerId) ?? 0) < MAX_TOKENS;
-
     this.emit('RoundResolved', {
       roundId: round.roundId,
       track: round.track,
       outcome: correct ? 'Correct' : 'Incorrect',
       awardedToPlayerId: correct ? playerId : null,
-      tokenAwarded,
+      tokenAwarded: round.tokenAwarded,
     });
-    if (tokenAwarded) {
-      this.tokens.set(playerId, this.tokens.get(playerId)! + 1);
-      this.emit('TokensChanged', { playerId, tokens: this.tokens.get(playerId)! });
-    }
     if (correct) {
       const cards = [...this.timelines.get(playerId)!, round.track].sort((a, b) => a.releaseYear - b.releaseYear);
       this.timelines.set(playerId, cards);
@@ -337,29 +365,39 @@ export class FakeGameServer {
       this.deck.unshift(round.track); // fake only: a missed card is recycled so the 15-track deck lasts
     }
 
-    if (this.timelines.get(playerId)!.length >= this.room!.targetCards) return this.endGame(playerId);
+    if (this.cardCount(playerId) >= this.room!.targetCards) return this.endGame(playerId);
+    // Like the server: an empty pile ends the game as soon as the round resolves, not at the next turn.
+    if (this.deck.length === 0) return this.endGame(this.leader());
     const order = this.sortedPlayers().map((p) => p.playerId);
     const next = order[(order.indexOf(playerId) + 1) % order.length];
     this.after(this.options.betweenRoundsMs, () => this.startTurn(next));
   }
 
-  private endGame(winnerId: PlayerId): void {
+  private endGame(winnerId: PlayerId | null): void {
     this.room!.ended = true;
     this.round = null;
-    this.emit('GameEnded', {
-      winnerId,
-      finalStandings: this.sortedPlayers().map((p) => ({
-        playerId: p.playerId,
-        cardCount: this.timelines.get(p.playerId)!.length,
-      })),
+    this.emit('GameEnded', { winnerId, finalStandings: this.standings(winnerId) });
+  }
+
+  /** Like the server: the winner first, then most cards; equal counts share a rank and the next rank skips them. */
+  private standings(winnerId: PlayerId | null): FinalStanding[] {
+    const count = (p: PlayerDto) => this.cardCount(p.playerId);
+    const ordered = this.sortedPlayers().sort(
+      (a, b) => Number(b.playerId === winnerId) - Number(a.playerId === winnerId) || count(b) - count(a),
+    );
+    let rank = 1;
+    return ordered.map((p, i) => {
+      if (i > 0 && (ordered[i - 1].playerId === winnerId || count(p) !== count(ordered[i - 1]))) rank = i + 1;
+      return { playerId: p.playerId, cards: count(p), finalRank: rank };
     });
   }
 
-  /** Fake only: whoever holds the most cards if the small deck runs dry. */
-  private leader(): PlayerId {
-    return this.sortedPlayers().reduce((best, p) =>
-      this.timelines.get(p.playerId)!.length > this.timelines.get(best.playerId)!.length ? p : best,
-    ).playerId;
+  /** Fake only: the single leader if the small deck runs dry, `null` when the lead is tied. */
+  private leader(): PlayerId | null {
+    const players = this.sortedPlayers();
+    const most = Math.max(...players.map((p) => this.cardCount(p.playerId)));
+    const leaders = players.filter((p) => this.cardCount(p.playerId) === most);
+    return leaders.length === 1 ? leaders[0].playerId : null;
   }
 
   private sendSnapshot(): void {
@@ -383,10 +421,15 @@ export class FakeGameServer {
 
   // ------------------------------------------------------------------ helpers
 
-  private activeRound(playerId: PlayerId): Round | null {
+  /** The open round for the active player, or the server's error: `notAllowed` when none is open, else NotYourTurn. */
+  private activeRound(playerId: PlayerId, notAllowed: GameErrorCodeValue): Round | null {
     const round = this.round;
-    if (!round || round.activePlayerId !== playerId || round.locked) {
-      this.error('NotYourTurn', 'You cannot do that right now.');
+    if (!round || round.locked) {
+      this.error(notAllowed, 'That is not allowed right now.');
+      return null;
+    }
+    if (round.activePlayerId !== playerId) {
+      this.error(GameErrorCode.NotYourTurn, 'Only the active player can do that.');
       return null;
     }
     return round;
@@ -395,6 +438,10 @@ export class FakeGameServer {
   private requireRoom(code: RoomCode): Room {
     if (!this.room || this.room.code !== code.toUpperCase()) throw new FakeHttpError(404, 'Room not found');
     return this.room;
+  }
+
+  private cardCount(playerId: PlayerId): number {
+    return this.timelines.get(playerId)!.length;
   }
 
   private sortedPlayers(): PlayerDto[] {
@@ -407,7 +454,11 @@ export class FakeGameServer {
 
   private emit: FakeSink = (event, payload) => this.sink?.(event, payload);
 
-  private error(code: string, message: string): void {
+  private alreadyStarted(): void {
+    this.error(GameErrorCode.GameAlreadyStarted, 'The game has already started.');
+  }
+
+  private error(code: GameErrorCodeValue, message: string): void {
     this.emit('GameError', { code, message });
   }
 

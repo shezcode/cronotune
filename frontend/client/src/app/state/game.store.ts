@@ -126,11 +126,7 @@ export class GameStore {
       this._reveal.set(null);
       this._phase.set('awaitingPlacement');
     });
-    on(this.hub.on('AudioReady'), (e) => {
-      // PROVISIONAL (Gate C): no event reports a skip; a fresh token within the same turn is one.
-      if (this._audioToken() !== null && this._audioToken() !== e.audioToken) this._skipped.set(true);
-      this._audioToken.set(e.audioToken);
-    });
+    on(this.hub.on('AudioReady'), (e) => this._audioToken.set(e.audioToken));
     on(this.hub.on('PlacementLocked'), (e) => {
       this._placement.set(e);
       this._phase.set('placementLocked');
@@ -139,9 +135,16 @@ export class GameStore {
       this._reveal.set(e);
       this._phase.set('revealed');
     });
-    on(this.hub.on('TokensChanged'), (e) =>
-      this._tokens.update((t) => ({ ...t, [e.playerId]: e.tokens })),
-    );
+    on(this.hub.on('TokensChanged'), (e) => {
+      // A skip (settled at Gate C) is the active player's token count going down mid-turn; the server
+      // sends no TurnStarted and keeps the roundId. The old preview is of the discarded track, so drop its
+      // token now; an AudioReady follows if the new track's preview resolves.
+      if (this.isSkip(e.playerId, e.tokens)) {
+        this._skipped.set(true);
+        this._audioToken.set(null);
+      }
+      this._tokens.update((t) => ({ ...t, [e.playerId]: e.tokens }));
+    });
     on(this.hub.on('TimelineChanged'), (e) =>
       this._timelines.update((t) => ({ ...t, [e.playerId]: byYear(e.cards) })),
     );
@@ -204,6 +207,14 @@ export class GameStore {
     this._result.set(null);
     this._error.set(null);
     this._phase.set('lobby');
+  }
+
+  private isSkip(playerId: PlayerId, tokens: number): boolean {
+    return (
+      this._phase() === 'awaitingPlacement' &&
+      this._round()?.activePlayerId === playerId &&
+      tokens < this.tokensOf(playerId)
+    );
   }
 
   private upsertPlayer(player: PlayerDto): void {

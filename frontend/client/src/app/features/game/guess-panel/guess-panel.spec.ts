@@ -56,6 +56,40 @@ describe('GuessPanel', () => {
     expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(true);
   });
 
+  // The hub answers a guess missing its title or artist with GameError InvalidGuess, so the panel waits for both.
+  it('needs both title and artist before it submits', async () => {
+    const { q, type } = await setup();
+    await type('title', 'Billie Jean');
+    expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(true);
+
+    await type('artist', '   ');
+    expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(true);
+
+    await type('artist', 'Michael Jackson');
+    expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(false);
+  });
+
+  // The server takes one guess per track (GuessAlreadySubmitted) and says nothing about a wrong one.
+  it('locks after one guess, until a skip brings a new track', async () => {
+    const { fixture, host, q, type } = await setup();
+    await type('title', 'a');
+    await type('artist', 'b');
+    q('submit-guess')!.click();
+    await fixture.whenStable();
+
+    expect(host.guesses).toHaveLength(1);
+    expect(q<HTMLButtonElement>('submit-guess')!.disabled).toBe(true);
+    expect(q<HTMLInputElement>('title')!.disabled).toBe(true);
+    expect(q<HTMLButtonElement>('skip')!.disabled).toBe(false);
+
+    host.skipped.set(true);
+    host.tokens.set(0);
+    await fixture.whenStable();
+
+    expect(q<HTMLInputElement>('title')!.disabled).toBe(false);
+    expect(q<HTMLInputElement>('title')!.value).toBe('');
+  });
+
   it.each<GamePhase>(['placementLocked', 'revealed', 'ended', 'lobby'])(
     'is disabled in phase %s (guessing is only allowed before placement)',
     async (phase) => {
