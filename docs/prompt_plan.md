@@ -13,9 +13,9 @@
 
 ## Progress
 
-**34 of 60 steps done (57%).** Last updated 2026-10-15.
+**35 of 60 steps done (58%).** Last updated 2026-10-15.
 
-**Next up: Step 7.4 — Win condition and audit persistence.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: Step 8.1 — Deezer preview URL resolution and caching.** Search this file for `NEXT UP` to jump to its prompt.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -40,7 +40,7 @@ self-contained work.
 | 4 | Auth API | 4/4 | DONE |
 | 5 | Decks & Rooms REST | 3/3 | DONE |
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
-| 7 | Round loop completion | 3/4 | in progress |
+| 7 | Round loop completion | 4/4 | DONE |
 | 8 | Audio proxy & anti-cheat | 0/3 | not started |
 | 9 | Reconnect & disconnect handling | 0/4 | not started |
 | 10 | Frontend foundations | 0/5 | not started |
@@ -107,11 +107,11 @@ self-contained work.
 - [x] 7.1 SubmitGuess and token award · `1e40d7d`
 - [x] 7.2 SubmitPlacement, resolution, and the anti-cheat invariant · `22b9cdf`
 - [x] 7.3 UseSkipToken · `7f3df2a`
-- [ ] **7.4 Win condition and audit persistence ← next** `[opus]`
+- [x] 7.4 Win condition and audit persistence · `b3ccc47`
 
 **Chunk 8 — Audio proxy & anti-cheat**
 
-- [ ] 8.1 Deezer preview URL resolution and caching `[sonnet]`
+- [ ] **8.1 Deezer preview URL resolution and caching ← next** `[sonnet]`
 - [ ] 8.2 Audio token issuance and AudioReady `[opus]`
 - [ ] 8.3 Streaming proxy endpoint `[sonnet]`
 
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 271 passing, 180 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
+| Database integration tests (`Hitster.Api.Tests`) | 276 passing, 185 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 91 in-memory deadline decision, registry, coordinator and round state machine tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 7.3 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 7.4 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -1231,7 +1231,7 @@ This closes chunk 6. Two browser tabs (or two HubConnections in a manual test) s
 a room, ready up, start a game, and see a TurnStarted — this is spec §12's Week 5 milestone.
 ```
 
-### Chunk 7 — Round loop completion · in progress (3/4)
+### Chunk 7 — Round loop completion · DONE (4/4)
 
 **Step 7.1 · DONE** `[sonnet]` · commit `1e40d7d`
 
@@ -1355,7 +1355,7 @@ and duplicate requests. Full backend suite: 447 passing, 0 warnings/errors; all 
 shared-eligibility cleanup. Standards review's optional duplication finding addressed; spec review: no findings.
 ```
 
-**Step 7.4 · NEXT UP** `[opus]` · start here
+**Step 7.4 · DONE** `[opus]` · commit `b3ccc47`
 
 ```text
 Step 7.4 — Win condition and audit persistence.
@@ -1387,11 +1387,23 @@ This closes chunk 7 — spec §12's Week 6/7 milestone ("first playable round en
 completable"). Play a full game manually via two HubConnections or a quick scratch client before moving
 on; this is the natural point to also re-run chunk 1's full Domain test suite as a regression check, since
 every rule from chunk 1 is now exercised for real.
+As built: GameEnded standings now include finalRank, using standard competition ranking (1, 2, 2, 4),
+with the winner always first and turn order stabilising ties. Target wins and deck exhaustion share this path.
+GamePlayer keeps per-game counts of resolved placements, correct placements and actual token awards; starting
+cards and skips do not count as placements, spent tokens stay earned, and guesses at the cap earn nothing.
+IGameResultRepository.SaveResultsAsync commits results, Finished status/finished_at and registered-user stats
+in one transaction. Stats use atomic increments (including when an identity finishes different rooms at once),
+creating a row on the first completed game; guests get no stats. Failed writes retain the final event batch in
+live memory for the scanner to retry with a fresh scope; results are saved before events are published.
+Tests: GameHubCompletionTests.cs covers real-Postgres results, competition ties, unique/tied exhaustion,
+new/existing stats, wrong and timeout placements, spent/capped token awards, transaction rollback and repeated
+retry, plus a complete 17-turn game through two HubConnections (10 vs 9 cards). Release backend suite: 452
+passing (154 Domain, 22 Tools, 276 Api), zero warnings/errors. Standards/spec reviews: no material findings.
 ```
 
 ### Chunk 8 — Audio proxy & anti-cheat · not started (0/3)
 
-**Step 8.1 · to do** `[sonnet]`
+**Step 8.1 · NEXT UP** `[sonnet]` · start here
 
 ```text
 Step 8.1 — Deezer preview URL resolution and caching.
