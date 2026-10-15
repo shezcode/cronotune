@@ -9,6 +9,9 @@ obj/
 # Docker
 *.pid
 
+# Angular build cache (also created at the repo root when ng runs from there)
+.angular/
+
 # OS
 .DS_Store
 Thumbs.db
