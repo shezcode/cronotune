@@ -13,9 +13,9 @@
 
 ## Progress
 
-**41 of 60 steps done (68%).** Last updated 2026-10-15.
+**42 of 60 steps done (70%).** Last updated 2026-10-15.
 
-**Next up: Step 9.4 — Host transfer on disconnect.** Search this file for `NEXT UP` to jump to its prompt.
+**Next up: frontend integration Gates A–D (`docs/frontend_plan.md`).** The backend MVP (chunks 0–9) is complete.
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -42,7 +42,7 @@ self-contained work.
 | 6 | SignalR hub skeleton + live-truth registry | 4/4 | DONE |
 | 7 | Round loop completion | 4/4 | DONE |
 | 8 | Audio proxy & anti-cheat | 3/3 | DONE |
-| 9 | Reconnect & disconnect handling | 3/4 | in progress |
+| 9 | Reconnect & disconnect handling | 4/4 | DONE |
 | 10 | Frontend foundations | 0/5 | not started |
 | 11 | Frontend game board | 0/5 | not started |
 | 12 | Deployment & CI hardening | 0/4 | not started |
@@ -120,7 +120,7 @@ self-contained work.
 - [x] 9.1 Disconnect marking and turn auto-skip · `ea5362d`
 - [x] 9.2 Grace window and removal · `7a56103`
 - [x] 9.3 Idempotent reconnect and GameState snapshot · `5d18213`
-- [ ] **9.4 Host transfer on disconnect ← next** `[sonnet]`
+- [x] 9.4 Host transfer on disconnect · `b024997`
 
 **Chunk 10 — Frontend foundations**
 
@@ -159,10 +159,10 @@ self-contained work.
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
 | Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 310 passing, 209 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 101 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
+| Database integration tests (`Hitster.Api.Tests`) | 320 passing, 212 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 108 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
-| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.3 |
+| Frontend (`frontend/client`) | 148 tests passing at the prior frontend verification; no frontend source changes in step 9.4 |
 | `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
 | `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
@@ -208,6 +208,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 6.3 | The session stores four phases (`Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`) and one `PhaseDeadline`; `Resolving` isn't stored; the first turn starts after the same 5 s pause as every other; a skip keeps `roundId`, `roundNumber` and the deadline (CONTEXT.md gained Turn, Draw pile and a reworded Round) | `TurnStarted`/`RoundResolved` are events and resolution runs under the lock; one deadline gives the scanner one rule; the first `TurnStarted` needs clients to reach the board and unlock audio; a skip can't be used to stall. As built: `EndTurn(bool cardAwarded)`, not `EndTurn(Track?)`, because the only card a turn can award is the session's own track; `GameEnded` standings are `{ playerId, cards }`, ranks left to 7.4; a wrong-phase transition throws; an empty draw pile after a turn ends the game (7.4's default, confirmed) |
 | 6.4 | The auto-submit stub ends the turn with no card (turns cycle until 7.2); the scanner re-checks under the lock; lobbies idle 30 min, and seats never attached after 60 s, are removed and the audit row marked `Abandoned`; the hub-level `TurnStarted` test moved here from 6.3 | A do-nothing stub would be re-flagged every 500 ms; a late placement mustn't be overridden; REST seats may never reach the hub; the first `TurnStarted` is produced by the scanner |
 | 2.5 | `GetByDeezerIdAsync` returns a list; `UpsertAsync` returns the stored track and always advances `updated_at`; the unverified queue pages oldest first (`created_at`, `id`) and `ix_tracks_unverified_year` is re-keyed on those columns (migration `KeyUnverifiedQueueOnPageOrder`); `GetActiveDecksAsync` reads the `is_active` flag; results go in as Application-level `FinalStanding` records | `deezer_id` isn't unique; the seeder needs the stored id to link `deck_tracks`; the planner now serves the queue's ORDER BY from the index; the flag is the stored threshold decision (3.4 and 13.2 set it); Application can't see Infrastructure's `GameResult` |
+| 9.4 | The host role passes to the lowest-turn-order connected Seat on a host disconnect, Lobby leave and grace removal, and the old host does not reclaim it; with nobody connected a Lobby has no host and an in-game host keeps the role until another Seat attaches; the new Lobby host is marked ready; `host_player_id` in the audit row stays the starting host | Spec §7.6 gives only the transfer; reclaiming would flip the host twice for a flaky connection and the client would need a second event; `StartGame` requires every Seat ready, so a non-ready new host could never start |
 
 ### Open questions for you
 
@@ -1497,7 +1498,7 @@ A manual HTTP smoke check using a real Deezer preview returned HTTP 200, `audio/
 through the proxy without authorization or CDN response headers; `ffprobe` confirmed a 29.99-second MP3.
 Standards review: no findings. Spec review: no findings.
 
-### Chunk 9 — Reconnect & disconnect handling · in progress (2/4)
+### Chunk 9 — Reconnect & disconnect handling · DONE (4/4)
 
 **Step 9.1 · DONE** `[sonnet]` · commit `ea5362d`
 
@@ -1609,7 +1610,7 @@ Seat takeover, pauses before and after a Round, replacement/unavailable audio af
 after grace removal. The initial reconnect test failed on the missing `GameState` event before the
 implementation. Standards review: no findings. Spec review: no findings.
 
-**Step 9.4 · NEXT UP** `[sonnet]` · start here
+**Step 9.4 · DONE** `[sonnet]` · commit `b024997`
 
 ```text
 Step 9.4 — Host transfer on disconnect.
@@ -1630,6 +1631,26 @@ The full backend MVP is now feature-complete against everything in spec §13's "
 to must-have" lists. Run the entire backend test suite (Domain, Infrastructure/Api integration, Tools) as
 a full regression pass before starting the frontend chunks.
 ```
+
+**As built:** `GameCoordinator.PassHost` calls `TurnSequencer.NextHost` after the departing Seat is marked
+disconnected (in a game) or removed (in the Lobby) and sends `HostChanged { playerId }` to the room. It
+runs on the disconnect path, on a Lobby host leaving, and on grace-window removal of a host. A replaced
+connection closing never reaches it. The new Lobby host is marked ready (and `PlayerReadyChanged` is sent
+if that changed it), so `StartGame` never waits on them. `hostPlayerId` in the lobby state, `GameStarted`
+and `GameState` reads `GameSession.HostSeatId`, so it follows the transfer.
+
+With nobody connected `NextHost` returns null: a Lobby is left without a host (`HostChanged(null)`), while
+an in-game host keeps the role with no event. Re-attaching a Seat in a game then hands the role over,
+before the `GameState` snapshot, if the host's Seat is still offline. The returning host does not reclaim
+the role, and a re-seated creator only becomes host when the room has none. The `game_sessions`
+`host_player_id` audit column stays the host at game start. The abandonment rule stays in 9.2's removal.
+
+Validation: all 496 Release backend tests pass (154 Domain, 22 Tools, 320 Api), with no build warnings or
+errors. Ten new cases cover the Lobby and in-game hub transfer (including the new host starting the game
+where they were refused as a non-host), a non-host disconnect, no connected player, the stale socket, the
+creator not reclaiming, and the reconnect hand-over. Standards review: only test naming/shape judgement
+calls (a stale test name was renamed). Spec review found that an offline host who kept the role stayed host
+after another player connected; that was reproduced with a failing test and fixed before the regression pass.
 
 ### Chunk 10 — Frontend foundations (`frontend/client`) · not started (0/5)
 
