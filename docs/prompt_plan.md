@@ -13,9 +13,9 @@
 
 ## Progress
 
-**53 of 60 steps done (88%).** Last updated 2026-10-20.
+**55 of 60 steps done (92%).** Last updated 2026-10-20.
 
-**Next up: Step 12.2 (Production image builds).** CI is green in GitHub Actions on both jobs as of step 12.1 (PR #8). The backend (chunks 0–9) and the frontend (chunks 10–11, with integration Gates A–D in `docs/frontend_plan.md`) are complete: the MVP is feature-complete on both ends. Human-only manual checks remain (listed under "Found at Gate D" in `docs/frontend_plan.md`).
+**Next up: Step 12.4 (Environment and CORS wiring).** CI is green in GitHub Actions on both jobs as of step 12.1 (PR #8). The backend (chunks 0–9) and the frontend (chunks 10–11, with integration Gates A–D in `docs/frontend_plan.md`) are complete: the MVP is feature-complete on both ends. Human-only manual checks remain (listed under "Found at Gate D" in `docs/frontend_plan.md`).
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -144,7 +144,7 @@ Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 
 
 - [x] 12.1 CI correctness re-check · `0f05f81`
 - [x] 12.2 Production image builds `[sonnet]`
-- [ ] 12.3 Nginx Proxy Manager / WebSocket configuration notes `[sonnet]`
+- [x] 12.3 Nginx Proxy Manager / WebSocket configuration notes `[sonnet]`
 - [ ] 12.4 Environment and CORS wiring `[sonnet]`
 
 **Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule)**
@@ -1868,7 +1868,7 @@ This closes chunk 11. The MVP — everything in spec §13's "never cut" and "pro
 is now feature-complete on both ends.
 ```
 
-### Chunk 12 — Deployment & CI hardening · in progress (1/4)
+### Chunk 12 — Deployment & CI hardening · in progress (3/4)
 
 **Step 12.1 · DONE** `[sonnet]` · commit `0f05f81`
 
@@ -1905,7 +1905,12 @@ what frontend/client's nginx.conf's try_files rule is for — confirm it's actua
 step 0's file-move landed it where the Dockerfile's COPY expects it).
 ```
 
-**Step 12.3 · to do** `[sonnet]`
+**Step 12.3 · DONE** `[sonnet]`
+
+Result: `docs/deployment.md` records the Websockets Support toggle, the read-timeout override, and the Network-tab
+check, including what silent long-polling looks like. Written from the repo and from nginx/SignalR behaviour; not
+yet verified against the live NPM instance. It also flags that the production client has no `/api` or `/hubs`
+proxy, so the API needs its own proxy host and `apiBase` must be set (step 12.4).
 
 ```text
 Step 12.3 — Nginx Proxy Manager / WebSocket configuration notes.
