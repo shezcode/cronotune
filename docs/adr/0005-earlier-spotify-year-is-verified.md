@@ -1,5 +1,7 @@
 # An earlier Spotify year is trusted without review
 
+Superseded by docs/adr/0006.
+
 spec.md §8.3 made Deezer's release year primary and Spotify's a cross-check vote: on a disagreement of more
 than a year, take the earlier year and mark the track unverified for the admin queue. A live sample of 7
 well-known tracks (step 3.2, 2026-10-07) found Deezer reporting a reissue year for 4 of them (Smells Like

@@ -162,7 +162,7 @@ PostgreSQL, EF Core code-first with migrations. Snake_case naming via `UseSnakeC
 | `title` | text | |
 | `artist` | text | primary artist only |
 | `release_year` | int | **the game's core data** |
-| `year_source` | enum | `Spotify`, `Deezer`, `Manual` |
+| `year_source` | enum | `Spotify`, `Deezer`, `Manual`, `MusicBrainz` |
 | `year_verified` | bool | false until a human confirms |
 | `duration_ms` | int | used by the matcher |
 | `match_confidence` | real | 0–1, from the seeder's fuzzy match |
@@ -464,7 +464,16 @@ dotnet run -- match <playlist-id>.csv --out matched.csv
     For each track, find the Deezer track ID. Writes match_confidence and flags
     ambiguous rows for review.
 
+dotnet run -- import <exportify.csv> --out <playlist-id>.csv
+    Stand-in for scrape when Spotify refuses the app (e.g. its owner lacks Premium):
+    converts an exportify.net playlist export into the same CSV.
+
+dotnet run -- years matched.csv...
+    Add each track's MusicBrainz first-release date (ADR-0006) to matched.csv, in place.
+    Resumable: rows already dated are skipped.
+
 dotnet run -- seed matched.csv --playlist <link> --deck "HITSTER Español" --region ES
+        [--corrections year-corrections.csv]
     Upsert tracks, create/refresh the deck. Idempotent on spotify_id (tracks) and on
     the playlist (decks.source_playlist_id is unique).
 
@@ -495,17 +504,13 @@ public catalogue needs no API key. Staying at ~5/s leaves comfortable headroom.
 
 This is the quality problem that silently ruins the game, and it's also free TFG content.
 
-- **[DECIDED]** Deezer's `release_date` year is the **primary** source; Spotify's `album.release_date` is
-  a cross-check vote only, and a `Manual` override wins over both. Compare the two.
-- If they agree within 1 year, use Deezer's year and set `year_verified = true`.
-- **[DECIDED]** When they disagree, prefer the **earlier** year. Remasters and reissues always report
-  later, never earlier, so the earlier value is nearly always the original release.
-- **[DECIDED 2026-10, ADR-0005]** If Spotify's year is the earlier one, it is trusted: `year_source =
-  Spotify`, `year_verified = true`. Deezer often carries only the reissue (4 of 7 in a live sample).
-  If Deezer's is the earlier one, use it but set `year_verified = false` and flag it, since no reissue
-  explains that. A track with only one source's year is also unverified.
-- Compilations are the worst offender: a 1975 song on a 2004 greatest-hits album reports 2004 from both
-  APIs. There is no automated fix. The admin verification queue exists for exactly this.
+- **[DECIDED 2026-10, ADR-0006, superseding ADR-0005]** MusicBrainz's recording `first-release-date` is the
+  **primary** source: Spotify and Deezer date the release they carry, often a remaster or compilation.
+  A `Manual` year wins over all three.
+- With a MusicBrainz year, use it (`year_source = MusicBrainz`); `year_verified = true` only if Spotify's
+  or Deezer's year agrees within 1 year, otherwise flag it.
+- Without one, use the **earlier** streaming year (reissues only ever report later) and always flag it:
+  a 1975 song on a 2004 greatest-hits album reports 2004 from both APIs.
 - **[DECIDED 2026-10]** Reviewed years live in `catalogue/year-corrections.csv` (`spotify_id,year,note`), one
   file for every deck. `seed --corrections <file>` stores them as `Manual`, replacing any earlier Manual year,
   so a fresh database gets the same corrections. Its line count is the manual-correction measurement.

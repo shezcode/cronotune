@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using CsvHelper;
 using Hitster.Tools.Deezer;
+using Hitster.Tools.MusicBrainz;
 using Hitster.Tools.Spotify;
 using Hitster.Tools.Tests.TestInfrastructure;
 
@@ -128,6 +129,7 @@ public sealed class MatchCommandTests : IDisposable
                 _delays.Add(wait);
                 return Task.CompletedTask;
             }),
+            new MusicBrainzClient(http),
             () => throw new InvalidOperationException("only seed uses the database"));
         return root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }

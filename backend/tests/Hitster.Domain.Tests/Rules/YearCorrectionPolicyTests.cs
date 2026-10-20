@@ -6,60 +6,57 @@ namespace Hitster.Domain.Tests.Rules;
 public class YearCorrectionPolicyTests
 {
     [Theory]
-    [InlineData(1975, 1975)]
-    [InlineData(1975, 1976)] // within a year: release-date drift between territories, not a reissue
-    [InlineData(1976, 1975)]
-    public void SourcesAgreeingWithinAYear_UseDeezersYear_Verified(int deezerYear, int spotifyYear)
+    [InlineData(1977, 1977, 2016)] // Spotify agrees
+    [InlineData(1977, 2016, 1978)] // Deezer agrees, within a year
+    [InlineData(1977, 1976, null)]
+    [InlineData(1977, null, 1977)]
+    public void MusicBrainzYear_ConfirmedByAnotherSourceWithinAYear_IsUsed_Verified(int musicBrainzYear, int? deezerYear, int? spotifyYear)
     {
-        var decision = YearCorrectionPolicy.Decide(deezerYear, spotifyYear);
+        var decision = YearCorrectionPolicy.Decide(deezerYear, spotifyYear, musicBrainzYear);
 
-        Assert.Equal(new YearDecision(deezerYear, YearSource.Deezer, Verified: true), decision);
-    }
-
-    [Fact]
-    public void DeezerReportingAReissueYear_TakesSpotifysEarlierYear_Verified()
-    {
-        // Billie Jean: Deezer only carries the 2009 reissue. Reissues only ever move a year later (spec.md §8.3).
-        var decision = YearCorrectionPolicy.Decide(deezerYear: 2009, spotifyYear: 1982);
-
-        Assert.Equal(new YearDecision(1982, YearSource.Spotify, Verified: true), decision);
-    }
-
-    [Fact]
-    public void DeezerEarlierByMoreThanAYear_TakesDeezersYear_ButFlagsIt()
-    {
-        // Nothing explains Spotify being the later one, so a human checks (docs/adr/0005).
-        var decision = YearCorrectionPolicy.Decide(deezerYear: 1975, spotifyYear: 2004);
-
-        Assert.Equal(new YearDecision(1975, YearSource.Deezer, Verified: false), decision);
+        Assert.Equal(new YearDecision(musicBrainzYear, YearSource.MusicBrainz, Verified: true), decision);
     }
 
     [Theory]
-    [InlineData(2009, 1982)]
-    [InlineData(1975, 2004)]
-    [InlineData(null, null)]
-    public void AManualYear_AlwaysWins(int? deezerYear, int? spotifyYear)
+    [InlineData(1953, 2015, 2009)] // That's Amore: both streaming services carry only a compilation
+    [InlineData(1993, 2018, 2010)] // It's My Life: MusicBrainz matched an older recording of the same title
+    [InlineData(1975, 2006, 1958)] // Tequila: Spotify's is the original, MusicBrainz's is wrong
+    [InlineData(1953, null, null)]
+    public void MusicBrainzYear_NobodyConfirms_IsStillUsed_ButFlagged(int musicBrainzYear, int? deezerYear, int? spotifyYear)
     {
-        var decision = YearCorrectionPolicy.Decide(deezerYear, spotifyYear, manualYear: 1991);
+        // MusicBrainz knows first releases, so its year is the best guess; with no second source a human checks.
+        var decision = YearCorrectionPolicy.Decide(deezerYear, spotifyYear, musicBrainzYear);
+
+        Assert.Equal(new YearDecision(musicBrainzYear, YearSource.MusicBrainz, Verified: false), decision);
+    }
+
+    [Theory]
+    [InlineData(1975, 1975, 1975, YearSource.Deezer)] // even two agreeing streaming years can be a compilation's
+    [InlineData(2009, 1982, 1982, YearSource.Spotify)]
+    [InlineData(1975, 2004, 1975, YearSource.Deezer)]
+    [InlineData(1993, null, 1993, YearSource.Deezer)]
+    [InlineData(null, 1993, 1993, YearSource.Spotify)]
+    public void NoMusicBrainzYear_TakesTheEarlierStreamingYear_Flagged(int? deezerYear, int? spotifyYear, int expectedYear, YearSource expectedSource)
+    {
+        var decision = YearCorrectionPolicy.Decide(deezerYear, spotifyYear, musicBrainzYear: null);
+
+        Assert.Equal(new YearDecision(expectedYear, expectedSource, Verified: false), decision);
+    }
+
+    [Theory]
+    [InlineData(2009, 1982, 1982)]
+    [InlineData(1975, 2004, null)]
+    [InlineData(null, null, null)]
+    public void AManualYear_AlwaysWins(int? deezerYear, int? spotifyYear, int? musicBrainzYear)
+    {
+        var decision = YearCorrectionPolicy.Decide(deezerYear, spotifyYear, musicBrainzYear, manualYear: 1991);
 
         Assert.Equal(new YearDecision(1991, YearSource.Manual, Verified: true), decision);
     }
 
     [Fact]
-    public void OnlyADeezerYear_IsUsedUnverified()
-    {
-        Assert.Equal(new YearDecision(1993, YearSource.Deezer, Verified: false), YearCorrectionPolicy.Decide(1993, spotifyYear: null));
-    }
-
-    [Fact]
-    public void OnlyASpotifyYear_IsUsedUnverified()
-    {
-        Assert.Equal(new YearDecision(1993, YearSource.Spotify, Verified: false), YearCorrectionPolicy.Decide(deezerYear: null, 1993));
-    }
-
-    [Fact]
     public void NoYearAtAll_IsNoDecision()
     {
-        Assert.Null(YearCorrectionPolicy.Decide(deezerYear: null, spotifyYear: null));
+        Assert.Null(YearCorrectionPolicy.Decide(deezerYear: null, spotifyYear: null, musicBrainzYear: null));
     }
 }

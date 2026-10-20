@@ -9,6 +9,8 @@ namespace Hitster.Tools.Csv;
 // set accepted to true by hand.
 public static class MatchedTracksCsv
 {
+    private const string MusicBrainzColumn = "musicbrainz_release_date";
+
     public static async Task WriteAsync(string path, IEnumerable<MatchedTrack> tracks, CancellationToken cancellationToken)
     {
         await using var writer = new StreamWriter(path);
@@ -29,7 +31,21 @@ public static class MatchedTracksCsv
         csv.Context.RegisterClassMap<MatchedTrackMap>();
         try
         {
-            return await csv.GetRecordsAsync<MatchedTrack>(cancellationToken).ToListAsync(cancellationToken);
+            var rows = new List<MatchedTrack>();
+            await csv.ReadAsync();
+            csv.ReadHeader();
+            while (await csv.ReadAsync())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // The constructor-built record skips property maps, so the optional column is read by hand.
+                csv.TryGetField<string>(MusicBrainzColumn, out var musicBrainzReleaseDate);
+                rows.Add(csv.GetRecord<MatchedTrack>() with
+                {
+                    MusicBrainzReleaseDate = string.IsNullOrEmpty(musicBrainzReleaseDate) ? null : musicBrainzReleaseDate,
+                });
+            }
+
+            return rows;
         }
         catch (CsvHelperException failure)
         {
@@ -64,6 +80,9 @@ public static class MatchedTracksCsv
                 Parameter(member).Name(column);
             }
 
+            // Written by years, after match; a file from before that step has no such column.
+            Map(track => track.MusicBrainzReleaseDate).Name(MusicBrainzColumn).Optional();
+
             // Lowercase, as a reviewer types it when accepting a candidate by hand. Reading accepts either case.
             Map(track => track.Accepted).Convert(args => args.Value.Accepted ? "true" : "false");
         }
@@ -71,6 +90,7 @@ public static class MatchedTracksCsv
 }
 
 // Title, Artist and ReleaseDate are Spotify's; MatchConfidence is the best candidate's score (0 when none).
+// MusicBrainzReleaseDate is the recording's first release (docs/adr/0006), filled in by years.
 public sealed record MatchedTrack(
     string SpotifyId,
     string Title,
@@ -83,4 +103,7 @@ public sealed record MatchedTrack(
     int? DeezerDurationMs,
     string? DeezerReleaseDate,
     double MatchConfidence,
-    bool Accepted);
+    bool Accepted)
+{
+    public string? MusicBrainzReleaseDate { get; init; }
+}

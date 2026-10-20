@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Hitster.Tools.Csv;
 using Hitster.Tools.Deezer;
+using Hitster.Tools.MusicBrainz;
 using Hitster.Tools.Spotify;
 using Hitster.Tools.Tests.TestInfrastructure;
 
@@ -71,6 +72,7 @@ public sealed class ImportCommandTests : IDisposable
             new SpotifyAuthorizer(http, SpotifyFakes.Options(), new FakeAuthorizationCodeReceiver()),
             new SpotifyPlaylistReader(http),
             new DeezerClient(http),
+            new MusicBrainzClient(http),
             () => throw new InvalidOperationException("only seed uses the database"));
         return root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }

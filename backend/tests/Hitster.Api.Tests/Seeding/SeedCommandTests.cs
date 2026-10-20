@@ -4,6 +4,7 @@ using Hitster.Domain.Entities;
 using Hitster.Tools;
 using Hitster.Tools.Csv;
 using Hitster.Tools.Deezer;
+using Hitster.Tools.MusicBrainz;
 using Hitster.Tools.Spotify;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,21 +21,24 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
     public async Task Seed_StoresEachRowWithThePolicyYear_LinksItToTheDeck_AndSkipsRowsWithNoYear()
     {
         var matched = await WriteMatchedAsync(
-            Row("billie-jean", deezerReleaseDate: "2009-10-26", spotifyReleaseDate: "1982-11-30"), // Deezer's is a reissue
-            Row("agreeing", deezerReleaseDate: "1975-11-21", spotifyReleaseDate: "1975"),
-            Row("not-accepted", deezerReleaseDate: "1960-01-01", spotifyReleaseDate: "1999-05", accepted: false),
+            Row("billie-jean", deezerReleaseDate: "2009-10-26", spotifyReleaseDate: "1982-11-30", musicBrainzReleaseDate: "1982-11-29"),
+            Row("amore", deezerReleaseDate: "2015-01-01", spotifyReleaseDate: "2009", musicBrainzReleaseDate: "1953"), // both compilations
+            Row("no-musicbrainz", deezerReleaseDate: "1975-11-21", spotifyReleaseDate: "1975"),
+            Row("not-accepted", deezerReleaseDate: "1960-01-01", spotifyReleaseDate: "2005-05", accepted: false, musicBrainzReleaseDate: "1960"),
             Row("no-year", deezerReleaseDate: null, spotifyReleaseDate: ""));
 
         var exitCode = await SeedAsync(matched, "plSeed1", "HITSTER Original", "EN");
 
         Assert.True(exitCode == 0, _error.ToString());
         await using var context = database.CreateDbContext();
-        var tracks = await context.Tracks.Where(t => t.SpotifyId == "billie-jean" || t.SpotifyId == "agreeing" || t.SpotifyId == "not-accepted")
+        var tracks = await context.Tracks
+            .Where(t => new[] { "billie-jean", "amore", "no-musicbrainz", "not-accepted" }.Contains(t.SpotifyId))
             .ToDictionaryAsync(t => t.SpotifyId);
-        Assert.Equal((1982, YearSource.Spotify, true, 1000L), Summary(tracks["billie-jean"]));
-        Assert.Equal((1975, YearSource.Deezer, true, 1000L), Summary(tracks["agreeing"]));
-        // A rejected candidate's id and date are not trusted: unplayable, and Spotify's year stands alone.
-        Assert.Equal((1999, YearSource.Spotify, false, (long?)null), Summary(tracks["not-accepted"]));
+        Assert.Equal((1982, YearSource.MusicBrainz, true, 1000L), Summary(tracks["billie-jean"]));
+        Assert.Equal((1953, YearSource.MusicBrainz, false, 1000L), Summary(tracks["amore"]));
+        Assert.Equal((1975, YearSource.Deezer, false, 1000L), Summary(tracks["no-musicbrainz"]));
+        // A rejected candidate's id and date are not trusted: unplayable, and its date can't confirm MusicBrainz's.
+        Assert.Equal((1960, YearSource.MusicBrainz, false, (long?)null), Summary(tracks["not-accepted"]));
         Assert.False(await context.Tracks.AnyAsync(t => t.SpotifyId == "no-year"));
 
         var deck = await context.Decks.SingleAsync(d => d.SourcePlaylistId == "plSeed1");
@@ -102,7 +106,7 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
             Row("compilation", "2004-01-01", "2004"), // both sources wrong: no rule catches it
             Row("flagged", "1994-01-01", "2005"), // Deezer earlier: unverified until corrected
             Row("corrected-again", "2010-01-01", "2010"),
-            Row("uncorrected", "2000-01-01", "2000"));
+            Row("uncorrected", "2000-01-01", "2000", musicBrainzReleaseDate: "2000"));
         var corrections = WriteCorrections("""
             spotify_id,year,note
             compilation,1975,greatest-hits album year
@@ -121,7 +125,7 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
         Assert.Equal((1975, YearSource.Manual, true, 1000L), Summary(tracks["compilation"]));
         Assert.Equal((1977, YearSource.Manual, true, 1000L), Summary(tracks["flagged"]));
         Assert.Equal((1984, YearSource.Manual, true, 1000L), Summary(tracks["corrected-again"]));
-        Assert.Equal((2000, YearSource.Deezer, true, 1000L), Summary(tracks["uncorrected"]));
+        Assert.Equal((2000, YearSource.MusicBrainz, true, 1000L), Summary(tracks["uncorrected"]));
         Assert.Contains("Took 3 years from the corrections file", _output.ToString());
     }
 
@@ -149,7 +153,7 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
         int verified, int unverified, int unplayable, bool expectedActive)
     {
         var playlist = $"plThreshold{verified}x{unverified}x{unplayable}";
-        var rows = Enumerable.Range(0, verified).Select(i => Row($"{playlist}-v{i}", "2000-01-01", "2000"))
+        var rows = Enumerable.Range(0, verified).Select(i => Row($"{playlist}-v{i}", "2000-01-01", "2000", musicBrainzReleaseDate: "2000"))
             .Concat(Enumerable.Range(0, unverified).Select(i => Row($"{playlist}-u{i}", "1990-01-01", "2000"))) // Deezer earlier: flagged
             .Concat(Enumerable.Range(0, unplayable).Select(i => Row($"{playlist}-x{i}", null, "2000", accepted: false)))
             .ToArray();
@@ -162,10 +166,14 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    private static MatchedTrack Row(string spotifyId, string? deezerReleaseDate, string? spotifyReleaseDate, bool accepted = true) =>
+    private static MatchedTrack Row(
+        string spotifyId, string? deezerReleaseDate, string? spotifyReleaseDate, bool accepted = true, string? musicBrainzReleaseDate = null) =>
         new(spotifyId, Title: "Title", Artist: "Artist", spotifyReleaseDate, DurationMs: 200_000,
             DeezerId: 1000, DeezerTitle: "Title", DeezerArtist: "Artist", DeezerDurationMs: 200_000, deezerReleaseDate,
-            MatchConfidence: accepted ? 0.97 : 0.4, accepted);
+            MatchConfidence: accepted ? 0.97 : 0.4, accepted)
+        {
+            MusicBrainzReleaseDate = musicBrainzReleaseDate,
+        };
 
     private static (int, YearSource, bool, long?) Summary(Track track) => (track.ReleaseYear, track.YearSource, track.YearVerified, track.DeezerId);
 
@@ -190,6 +198,7 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
             new SpotifyAuthorizer(http, new SpotifyOptions(), new UnusedReceiver()),
             new SpotifyPlaylistReader(http),
             new DeezerClient(http),
+            new MusicBrainzClient(http),
             database.CreateServices);
         return root.Parse(["seed", matchedPath, "--playlist", playlist, "--deck", deckName, "--region", region, .. extra])
             .InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });

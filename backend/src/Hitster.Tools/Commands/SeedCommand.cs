@@ -62,6 +62,7 @@ public static class SeedCommand
                     var decision = YearCorrectionPolicy.Decide(
                         deezerYear: row.Accepted ? YearOf(row.DeezerReleaseDate) : null,
                         spotifyYear: YearOf(row.ReleaseDate),
+                        musicBrainzYear: YearOf(row.MusicBrainzReleaseDate),
                         manualYear: manualYear);
                     if (decision is null)
                     {
