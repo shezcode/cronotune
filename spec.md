@@ -172,7 +172,8 @@ Index on `deezer_id`, partial index on `year_verified = false` for the admin que
 
 **`decks`** — `id`, `name`, `region` (`EN`, `ES` — `US` unused for now), `source_playlist_id`,
 `is_active`. **[DECIDED]** `is_active` is set true only when ≥95% of the deck's tracks are `year_verified`
-(the deck activation threshold). Two decks ship: an English/International deck (default) and a Spanish deck.
+(the deck activation threshold). **[DECIDED]** Three decks ship, one per source playlist: HITSTER Español (`ES`),
+HITSTER US and HITSTER Platinum (both `EN`). The home screen preselects the first `EN` deck by name.
 **`deck_tracks`** — `deck_id`, `track_id`, composite PK
 
 ### 4.2 Accounts

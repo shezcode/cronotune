@@ -12,8 +12,8 @@ _Avoid_: Song, tune.
 
 **Deck**:
 A curated, region-scoped set of Tracks mirroring one physical Hitster edition. Only decks past the
-activation threshold are playable. Two decks ship: an English/International deck (the default) and a
-Spanish deck.
+activation threshold are playable. Three decks ship: HITSTER Español (Spanish) and two English decks,
+HITSTER US and HITSTER Platinum; the first English deck by name is the default.
 
 **Deck activation threshold**:
 The quality bar a Deck must clear before it can be played: at least 95% of its Tracks year-verified.
