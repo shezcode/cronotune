@@ -5,8 +5,7 @@
 # Build context is the backend/ folder, not the repository root:
 #   docker build -f backend/src/Hitster.Api/Dockerfile backend
 #
-# VERIFY the tags below against https://mcr.microsoft.com/en-us/product/dotnet/sdk/tags
-# Fall back to 9.0 if 10.0 is not published.
+# The 10.0 tags below are published; the image was built and run to confirm (step 12.2).
 
 # ---------- build ----------
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -36,9 +35,8 @@ RUN dotnet publish src/Hitster.Api/Hitster.Api.csproj \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-# Run as a non-root user.
-RUN adduser --system --group --no-create-home hitster
-USER hitster
+# Run as a non-root user: the image ships an `app` user (UID in $APP_UID), and no `adduser`.
+USER $APP_UID
 
 COPY --from=build /app/publish .
 

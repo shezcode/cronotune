@@ -1,0 +1,8 @@
+# Docker reads this file from the build context root (backend/), not the repo root.
+# Without it `COPY . .` overwrites the restored obj/ with the host's, and publish fails.
+# Keep build contexts small and prevent secrets leaking into images.
+**/bin
+**/obj
+**/appsettings.Development.json
+**/*.user
+**/.env

@@ -1,0 +1,7 @@
+# Docker reads this file from the build context root (frontend/client/), not the repo root.
+# Keep build contexts small and prevent host artifacts and secrets leaking into images.
+**/node_modules
+**/dist
+**/.angular
+**/.vscode
+**/.env

@@ -4,7 +4,7 @@
 #   docker build -f frontend/client/Dockerfile frontend/client
 
 # ---------- build ----------
-# VERIFY: pin this to the same Node major your dev container uses.
+# Same Node major as the CI frontend job (.github/workflows/ci.yml).
 FROM node:22-alpine AS build
 WORKDIR /app
 
@@ -17,9 +17,7 @@ RUN npm run build -- --configuration production
 # ---------- runtime ----------
 FROM nginx:alpine AS runtime
 
-# VERIFY the output path. Angular 17+ emits dist/<project-name>/browser.
-# Check your angular.json "outputPath" and your dist/ folder after a build,
-# then correct the line below if needed.
+# Angular 17+ emits dist/<project-name>/browser; this path was confirmed by a real build.
 COPY --from=build /app/dist/hitster-client/browser /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 

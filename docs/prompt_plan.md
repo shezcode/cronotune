@@ -143,7 +143,7 @@ Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 
 **Chunk 12 — Deployment & CI hardening**
 
 - [x] 12.1 CI correctness re-check · `0f05f81`
-- [ ] 12.2 Production image builds `[sonnet]`
+- [x] 12.2 Production image builds `[sonnet]`
 - [ ] 12.3 Nginx Proxy Manager / WebSocket configuration notes `[sonnet]`
 - [ ] 12.4 Environment and CORS wiring `[sonnet]`
 
@@ -1885,7 +1885,14 @@ the frontend job's ChromeHeadless flag, which may not apply to Vitest's default 
 frontend/client/package.json if the flags are stale from an older Karma-based scaffold).
 ```
 
-**Step 12.2 · NEXT UP** `[sonnet]`
+**Step 12.2 · DONE** `[sonnet]`
+
+Result: both images build and run locally. Two API-image bugs found and fixed: the runtime image has no
+`adduser` (now `USER $APP_UID`), and with no `.dockerignore` in the `backend/` context `COPY . .` overwrote
+the restored `obj/` with the host's (per-context `.dockerignore` files replace the unused root one). Checked
+against the dev Postgres: `GET /api/decks` with a guest token → 200, three decks; without a token → 401. Client:
+`/` and `/game/ABC123` return the same index.html, a missing `.js` 404s, `try_files` is in the container's nginx conf.
+CI builds images only on `v*` tags, so these Dockerfiles aren't exercised on PRs (a build-only job is a 12.1 option).
 
 ```text
 Step 12.2 — Production image builds.
