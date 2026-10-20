@@ -1,501 +1,501 @@
-spotify_id,title,artist,release_date,duration_ms,deezer_id,deezer_title,deezer_artist,deezer_duration_ms,deezer_release_date,match_confidence,accepted
-4qjrCkcVbsYlitCqbBkeKe,Colors Of The Wind - End Title,Vanessa Williams,1995-01-01,257933,3118657,Colors Of The Wind - End Title,Vanessa Williams,257000,2006-03-27,0.969,true
-0y1mX0LxNwSMRPXWutJOJu,abcdefu,GAYLE,2023-11-07,168601,1437070342,abcdefu,GAYLE,168000,2021-08-13,0.98,true
-3QigOeWryUCP56I1IlTB9x,Leave (Get Out),JoJo,2004-06-22,242840,3380596181,Leave (Get Out),JoJo,242000,2004-06-22,0.972,true
-6QfS2wq5sSC1xAJCQsTSlj,Shallow - Radio Edit,Lady Gaga,2018-10-05,217212,561856742,Shallow,Lady Gaga,216000,2018-10-05,0.96,true
-1uRKT2LRANv4baowBWHfDS,(We're Gonna) Rock Around The Clock,Bill Haley & His Comets,1955-12-19,129893,907686,(We're Gonna) Rock Around The Clock (Single Version),Bill Haley & His Comets,130000,2007-11-19,0.996,true
-3QksrtI9VFCBHWA4rgvcV8,"Theme From New York, New York",Frank Sinatra,1980-03-26,206066,71483080,"Theme From New York, New York (2008 Remastered)",Frank Sinatra,206000,2013-10-01,0.998,true
-5qyq1H5OPMlfuvZQ1wQNo7,(Your Love Keeps Lifting Me) Higher & Higher,Jackie Wilson,1967,179120,116860346,(Your Love Keeps Lifting Me) Higher & Higher,Jackie Wilson,179000,2010-12-06,0.996,true
-00Mb3DuaIH1kjrwOku9CGU,Sk8er Boi,Avril Lavigne,2002-06-04,204000,15587466,Sk8er Boi,Avril Lavigne,203000,2002-06-04,0.967,true
-3OWcWJz1c0pIc6L3IDDhpP,Knock You Down,Keri Hilson,2009-01-01,326186,4203451192,Knock You Down (Originally Perfomed By Keri Hilson) (Instrumental Karaoke Version),ZZang KARAOKE,328000,2024-03-13,0.335,false
-3RVFcKmgDFuYeYIdxBXK8K,Can't Stay Away from You,Gloria Estefan,1987-06-09,238293,565057,Can't Stay Away from You,Gloria Estefan and Miami Sound Machine,236000,2006-10-03,0.807,false
-7o2CTH4ctstm8TNelqjb51,Sweet Child O' Mine,Guns N' Roses,1987-07-21,354520,518458172,Sweet Child O' Mine,Guns N' Roses,355000,2018-06-29,0.984,true
-4w1lzcaoZ1IC2K5TwjalRP,A Thousand Miles,Vanessa Carlton,2002-04-30,237493,983832,A Thousand Miles,Vanessa Carlton,237000,2002-04-11,0.984,true
-4eGHlplaq1ME8oetnTuFFf,Soul Man,Sam & Dave,1967,159000,3923661,Soul Man,Sam & Dave,159000,2007-10-16,1,true
-6O5PIO5pAWxdoxvaUFQ02G,Leader Of The Pack,The Shangri-Las,1996-01-01,171333,76190129,Leader of the Pack,The Shangri-Las,171000,2014-10-08,0.989,true
-2ptt0Eftq3b2jElTRrctrT,Stuck,Stacie Orrico,2003-01-01,221586,3168752,Stuck,Stacie Orrico,222000,2003-03-13,0.986,true
-2lgz3yy1AyoceOVOOBmiOS,Stickwitu,The Pussycat Dolls,2005-01-01,207506,1161008,Stickwitu,The Pussycat Dolls,208000,2005-10-13,0.984,true
-21cp8L9Pei4AgysZVihjSv,Child in Time,Deep Purple,1990-07-23,619266,3230170,Child in Time (1995 Remaster),Deep Purple,613000,1995-06-19,0.791,false
-4d6eqRtpDX7tydHJGDZUBQ,She Drives Me Crazy,Fine Young Cannibals,1988-01-01,215773,1178372072,She Drives Me Crazy (Remastered),Fine Young Cannibals,217000,1989-02-01,0.959,true
-1YIWYzMq84I46LmgX1vpye,Do You Know the Way to San Jose,Dionne Warwick,1968,179440,724179,Do You Know the Way to San Jose,Dionne Warwick,179000,2005-02-08,0.985,true
-4jRJWlkCn3pAwezfqFODU3,For Your Eyes Only,Sheena Easton,1981,184480,68895740,For Your Eyes Only,Sheena Easton,184000,1988-04-13,0.984,true
-2aibwv5hGXSgw7Yru8IYTO,Snow (Hey Oh),Red Hot Chili Peppers,2006-05-09,334666,680518,Snow (Hey Oh),Red Hot Chili Peppers,334000,2006-05-05,0.978,true
-0F7FA14euOIX8KcbEturGH,Old Town Road,Lil Nas X,2019-06-21,113000,699056262,Old Town Road,Lil Nas X,113000,2019-06-21,1,true
-4d4yVNYVwxrNsy5ukJ4QTJ,My Old Piano,Diana Ross,1980-05-22,235200,4677577,My Old Piano,Diana Ross,237000,2003-08-05,0.94,true
-4bHsxqR3GMrXTxEPLuK5ue,Don't Stop Believin',Journey,1981,250986,625643,Don't Stop Believin',Journey,249000,2001-10-16,0.934,true
-5Nm9ERjJZ5oyfXZTECKmRt,Stay With Me,Sam Smith,2014-05-26,172723,111780376,Stay With Me,Sam Smith,172000,2015-11-06,0.976,true
-4cVHMHgmWgudD399ZdhQ3L,Let's Dance - 2002 Remaster,David Bowie,1983,247600,565656032,Let's Dance (2018 Remaster),David Bowie,249000,2018-10-12,0.953,true
-2ytwDkF0RLOi6qL2uJ2cQG,Licence To Kill,Gladys Knight,1989-01-01,314466,2434771,Licence To Kill,Gladys Knight,313000,2012-10-02,0.951,true
-2aEeghgUcnu75tzcolFMfs,La Bamba - Single Version,Ritchie Valens,1959,126960,1447097112,La Bamba (Remastered),Ritchie Valens,127000,2021-07-30,0.999,true
-0Qh38w01QRXK6KHIv0e3hb,What About Us,P!nk,2017-10-13,269595,392355262,What About Us,P!nk,271000,2017-08-10,0.953,true
-6YffUZJ2R06kyxyK6onezL,Ring of Fire,Johnny Cash,1963-08-06,158426,856630,Ring of Fire,Johnny Cash,155000,2002-02-12,0.886,false
-5X8kkUaUlAyAUr9TYqDFTH,All For You,Janet Jackson,2001-01-01,329933,3168996,All For You,Janet Jackson,329000,2001-11-08,0.969,true
-4SDWMFvYJKtK1QPhIOeZhd,Royals,Lorde,2013-03-08,190185,70403437,Royals,Lorde,190000,2013-09-30,0.994,true
-5ChkMS8OtdzJeqyybCc9R5,Billie Jean,Michael Jackson,2008-02-08,293826,4603408,Billie Jean,Michael Jackson,293000,2009-10-26,0.972,true
-2374M0fQpWi3dLnB54qaLX,Africa,TOTO,1982-04-08,295282,1079668,Africa,Toto,296000,1982-04-08,0.976,true
-0cbFre6QguzhyLoBqhxr1z,Whole Lotta Shakin' Going On - Remastered 2022,Jerry Lee Lewis,2022-09-23,173453,4006545,Whole Lotta’ Shakin’ Goin’ On,Jerry Lee Lewis,173000,2008-03-31,0.978,true
-2iXcvnD3d1gfLBum0cE5Eg,Tutti Frutti,Little Richard,1957-03,144226,2203627,Tutti Frutti,Little Richard,145000,2008-09-11,0.974,true
-2LXjhNee4iPRVemx9NSZQ3,Vienna,Ultravox,2020-01-01,294146,1798659307,Vienna (2008 Remaster),Ultravox,296000,1980-10-15,0.938,true
-6HMvJcdw6qLsyV1b5x29sa,Hello,Lionel Richie,1983-01-01,246933,918048,Hello,Lionel Richie,249000,2007-04-19,0.931,true
-5vNRhkKd0yEAg8suGBpjeY,APT.,ROSÉ,2024-10-18,169917,3050380851,APT.,ROSÉ,169000,2024-10-18,0.969,true
-0XSTOKFdWPXlAEliq17XRw,Die Young,Sheppard,2019-10-18,235500,774814972,Die Young,Sheppard,235000,2019-10-18,0.983,true
-4zYTZvtcww7OWKie7fxA9E,Hit 'Em Up Style (Oops!),Blu Cantrell,2001-07-30,250706,13146847,Hit 'Em Up Style (Oops!),Blu Cantrell,252000,2003-06-11,0.957,true
-20I6sIOMTCkB6w7ryavxtO,Call Me Maybe,Carly Rae Jepsen,2012-01-01,193400,17826508,Call Me Maybe,Carly Rae Jepsen,193000,2012-05-14,0.987,true
-3PQLYVskjUeRmRIfECsL0X,No Woman No Cry,Bob Marley & The Wailers,1974,226240,1583148,No Woman No Cry,Bob Marley & The Wailers,226000,2001-06-18,0.992,true
-2cOUlop2ZakjOKe4WinesN,Slow Hands,Niall Horan,2017-10-20,188174,417673222,Slow Hands,Niall Horan,188000,2017-10-20,0.994,true
-1EzrEOXmMH3G43AXT1y7pA,I'm Yours,Jason Mraz,2008-05-01,242946,2686140,I'm Yours,Jason Mraz,242000,2008-05-01,0.968,true
-6l8EbYRtQMgKOyc1gcDHF9,Bridge Over Troubled Water,Simon & Garfunkel,1970-01-26,296462,13174764,Bridge Over Troubled Water,Simon & Garfunkel,293000,1970-01-26,0.885,false
-7kWaNdfYcumoC1cgFmhkSo,Ain't No Sunshine - Single Version,Bill Withers,1994-08-09,124226,2312047,Ain't No Sunshine,Bill Withers,125000,1971-05-01,0.974,true
-4HlFJV71xXKIGcU3kRyttv,"Hey, Soul Sister",Train,2010-12-01,216773,563683852,"Hey, Soul Sister",Train,216000,2010-12-01,0.974,true
-1DIXPcTDzTj8ZMHt3PDt8p,Gangsta's Paradise,Coolio,1995-11-07,240693,1584416372,Gangsta's Paradise,Coolio,240000,1995-10-02,0.977,true
-2fTsFCKRFQ5M0igJgabnLA,Price Tag,Jessie J,2011-01-01,223053,14405185,Price Tag,Jessie J,223000,2011-11-14,0.998,true
-6Q2pkSKuM08SDOuAS5amQD,The Great Pretender,The Platters,1991-01-01,159066,78064556,The Great Pretender,The Platters,159000,2014-03-10,0.998,true
-4ZiDhG5Ift5I6reAEOBBec,Sweet Nothin's,Brenda Lee,1960-08-01,144600,11973525,Sweet nothin's,Brenda Lee,145000,2011-05-02,0.987,true
-4h4AEqy0iBbjdlbtWvIx5O,Get Get Down,Paul Johnson,1999,367786,69956741,Get Get Down,Paul Johnson,367000,2013-08-25,0.974,true
-4umQbcdBF3YVsNBvvnFLiX,A Good Heart,Feargal Sharkey,1985-01-01,281800,3156940,A Good Heart,Feargal Sharkey,281000,2003-03-01,0.973,true
-1lqMLr9Wj7SM2F9AikGcxN,Hurricane,Bob Dylan,1976-01-16,512609,15347259,Hurricane,Bob Dylan,512000,1976-01-16,0.98,true
-2SpEHTbUuebeLkgs9QB7Ue,Jolene,Dolly Parton,1974-02-04,163275,114422238,Jolene,Dolly Parton,160000,1974-02-04,0.891,false
-7A0apkTSTvMbSI7yplcmlh,Come on over Baby (All I Want Is You) - Radio Version,Christina Aguilera,1999,203333,15629723,Come on over Baby (All I Want Is You) (Radio Version),Christina Aguilera,203000,2000-09-22,0.989,true
-1hGy2eLcmC8eKx7qr1tOqx,Beautiful Girls,Sean Kingston,2007-07-23,225373,1256476052,Beautiful Girls (Re-Recorded),Sean Kingston,224000,2021-08-06,0.954,true
-6wAV49hRfOiCTHztORMy8Y,Crush,Jennifer Paige,1998-08-31,200293,17073833,Crush,Jennifer Paige,200000,2012-02-23,0.99,true
-5mgCMlxQW7fmHbrdJuowbB,Hero,Mariah Carey,1993-08-31,257921,2442224925,Hero (2009 Version),Mariah Carey,258000,2023-09-08,0.997,true
-7JZHsMxhcaRKug5kA0DmDE,Ein bisschen Frieden,Nicole,1992-02-03,181866,15755556,Ein bisschen Frieden,Nicole,180000,1982-01-10,0.938,true
-33IQnmtJYjCcrvUUMQgi80,Fight For This Love,Cheryl,2009-01-01,223253,7438468,Fight For This Love (Moto Blanco Radio Edit),Cheryl,222000,2009-10-18,0.958,true
-0UERoCKd24PKovd4BwRzBQ,It Takes Two,Marvin Gaye,1966-08-25,177666,549282272,It Takes Two,Marvin Gaye,176000,2018-09-07,0.944,true
-65jrjEhWfAvysKfnojk1i0,Under the Boardwalk,The Drifters,1964-06-01,161960,676880,Under the Boardwalk,The Drifters,161000,1964-06-01,0.968,true
-06PdA0DLgF4BfAeUNZAbFG,Blueberry Hill,Fats Domino,1959-01-01,147880,1365705,Blueberry Hill,Fats Domino,149000,2007-04-01,0.963,true
-2IfE8FhnPPEBSS4rL1qhBb,Heartbreak Hotel,Elvis Presley,2002-09-24,127960,7675085,Heartbreak Hotel,Elvis Presley,130000,2002-09-24,0.932,true
-3NJKI4cwlSBuTYNmDoRVb3,My Baby Just Cares for Me - 2012 Re-Issue,Nina Simone,2022-02-11,220545,2789439,My Baby Just Cares for Me,Nina Simone,218000,2009-01-19,0.915,true
-33I3oS8UkebR3KRvqxD9X0,Close To You,Maxi Priest,1990-01-01,325800,3125893,Close To You,Maxi Priest,329000,1992-07-11,0.893,false
-4vOo9fdrahQHyfdyE1J06w,Girl I'm Gonna Miss You,Milli Vanilli,2010-04-30,224413,10287142,Girl I'm Gonna Miss You,Milli Vanilli,224000,2011-04-08,0.986,true
-0qRR9d89hIS0MHRkQ0ejxX,Rich Girl,Daryl Hall & John Oates,1976-08-01,142786,566101,Rich Girl,Daryl Hall & John Oates,144000,2006-10-02,0.96,true
-3SJPRPwpF0MTFKPrshBeKM,All Kinds of Everything,Dana,2015-08-25,178960,117945478,All Kinds of Everything,Dana,178000,2015-08-25,0.968,true
-5SIVWg2sHKAuHAXOelNS0m,King of My Castle,Wamdue Project,2009-07-04,491160,3786234142,King of My Castle,Wamdue Project,493000,2009-01-01,0.939,true
-4PFAm88FBkY7IFtvCaGctZ,Breakaway,Kelly Clarkson,2004,237000,534077,Breakaway,Kelly Clarkson,236000,2009-03-02,0.967,true
-5HVqftYQ37bJx3y0SI4obk,Lily Was Here (feat. Candy Dulfer),Dave Stewart,1990-06-08,260200,579813,Lily Was Here (feat. Candy Dulfer),David A. Stewart,259000,2006-03-24,0.831,false
-7iFdUmdqT9XrsJdSGf9KrX,Twist And Shout,The Isley Brothers,2005,155400,108321864,Twist And Shout,The Isley Brothers,155000,2009-07-03,0.987,true
-1OxDEvjPoQrNhZ5c3tTxSu,"Don't Cry For Me Argentina - From ""Evita""",Julie Covington,2018-03-16,324720,7589002,"Don't Cry For Me Argentina (From ""Evita"")",Julie Covington,325000,1988-11-07,0.991,true
-7wZUrN8oemZfsEd1CGkbXE,Bleeding Love,Leona Lewis,2007,262466,365067,Bleeding Love,Leona Lewis,261000,2008-01-28,0.951,true
-3SdTKo2uVsxFblQjpScoHy,Stand By Me,Ben E. King,1962-08-20,180055,73267973,Stand by Me,Ben E. King,178000,2014-05-12,0.931,true
-7CHi4DtfK4heMlQaudCuHK,Lose Control,MEDUZA,2019-10-11,168387,769757652,Lose Control,Meduza,168000,2019-10-11,0.987,true
-6713iRkhqG9dOF0JIfzAdo,Do That To Me One More Time,Captain & Tennille,1999-01-01,229733,946475742,Do That To Me One More Time (Made Popular By Captain & Tennille) [Vocal Version],Party Tyme Karaoke,234000,2020-05-01,0.488,false
-3X2DWkLXNVGCMxB23Zeg7I,Master Blaster (Jammin'),Stevie Wonder,2002-10-29,307306,2314449,Master Blaster (Jammin'),Stevie Wonder,309000,2010-09-15,0.944,true
-3bNv3VuUOKgrf5hu3YcuRo,Someone Like You,Adele,2011-01-24,285240,8086136,Someone Like You,Adele,285000,2011-01-24,0.992,true
-3vZMkLS1jP7NdNhzqGfUSW,Ben - Single Version,Michael Jackson,1972-08-04,165160,2177874,Ben (Single Version),Michael Jackson,167000,2009-07-16,0.939,true
-0aPaGIX2QIMAH5SMp0VEMe,The Most Beautiful Girl In the World,Prince,1995-09-26,265320,536618412,The Most Beautiful Girl In the World,Prince,265000,1995-09-26,0.989,true
-53W8npbWVQo61IR8R88pra,Papaoutai,Stromae,2013-01-01,231509,69879250,Papaoutai,Stromae,232000,2013-08-19,0.984,true
-09OpntwPHuNICsyEt1ETpE,Lullaby,The Cure,2001-01-01,248973,1143637,Lullaby,The Cure,248000,2001-11-12,0.968,true
-5I4xjdu4DeKUNMiufzQLoA,Big Big World,Emilia,1998-01-01,205466,862596392,Big Big World,Emilia,202000,2020-01-31,0.884,false
-0AH6WMe3OlAlUb5miXt2FQ,Only Girl (In The World),Rihanna,2010-11-16,235493,13529563,Only Girl (In The World),Rihanna,235000,2011-08-18,0.984,true
-4255amV4enzl28KAn16rUO,Are You With Me,Lost Frequencies,2016-10-21,138013,81300218,Are You With Me,Lost Frequencies,138000,2014-08-21,1,true
-7pKfPomDEeI4TPT6EOYjn9,Imagine - Remastered 2010,John Lennon,1971-09-09,187866,542186002,Imagine (Ultimate Mix),John Lennon,186000,2018-10-05,0.938,true
-6DSvUZQdqtNfkJI4cAiUsM,The Twist,Chubby Checker,1962-01-01,158866,64638140,The Twist,Chubby Checker,158000,1962-01-01,0.971,true
-4o9Kj7onklt6xbYl3jVArp,Dance Little Sister,Sananda Maitreya,1987-07-06,234640,868148,Dance Little Sister,Sananda Maitreya,234000,2002-09-30,0.979,true
-265Anh9hGoozFigjUVLUeD,New Shoes,Paolo Nutini,2007-01-30,203653,3657964,New Shoes,Paolo Nutini,203000,2007-01-30,0.978,true
-5VsGMpbqdtvCY2G080KdcH,Still Got The Blues,Gary Moore,1994-01-01,250000,3133088,Still Got The Blues,Gary Moore,250000,1995-01-24,1,true
-4pkb8SbRGeHAvdb87v9rpf,Miles On It,Marshmello,2024-05-03,168355,2769846461,Miles On It,Marshmello,168000,2024-05-03,0.988,true
-4pt5fDVTg5GhEvEtlz9dKk,I WANNA BE YOUR SLAVE,Måneskin,2021-03-19,173346,1279728532,I WANNA BE YOUR SLAVE,Måneskin,172000,2021-03-19,0.955,true
-4fixebDZAVToLbUCuEloa2,Womanizer,Britney Spears,2008-12-02,224034,82199332,Womanizer,Britney Spears,223000,2008-12-02,0.966,true
-0dRcFOOCdwbEMFLeibJhxV,Island In The Sun,Harry Belafonte,2005-08-16,201453,900423,"Island In the Sun (From ""Island In the Sun"")",Harry Belafonte,200000,2006-04-13,0.952,true
-527BVezmvYjbc4JlVJW4Xj,No Time To Die,Billie Eilish,2021-10-01,244213,877873612,No Time To Die,Billie Eilish,242000,2020-02-14,0.926,true
-2G0GextMwZJLkNxcSZ7ZJ3,(What A) Wonderful World - Mono,Sam Cooke,1960-02,128786,514399462,What A Wonderful World,Sam Cooke,125000,2000-01-01,0.874,false
-1jzWQHcMT8rxvgUjUiqGIH,When I Get You Alone,Robin Thicke,2002-10-15,217133,10495987,When I Get You Alone,Robin Thicke,216000,2011-04-25,0.962,true
-1u8c2t2Cy7UBoG4ArRcF5g,Blank Space,Taylor Swift,2014-01-01,231826,89077547,Blank Space,Taylor Swift,232000,2014-10-27,0.994,true
-38GqIQ4RVkat91RnQrLJYP,Love Is In The Air,John Paul Young,1989-06-05,208866,3818296301,Love Is In The Air,John Paul Young,209000,2026-02-06,0.996,true
-3XTefle3zvDkjgS1Fiq14A,Insomnia,Faithless,2008-06-20,214386,7035328,Insomnia (Radio Edit),Faithless,215000,2010-09-10,0.98,true
-3bC1ahPIYt1btJzSSEyyrF,Whistle,Flo Rida,2012-06-22,224653,38290561,Whistle,Flo Rida,224000,2012-06-22,0.978,true
-2NQhQlcVAcDRN3jf6FDTlm,Year of the Cat,Al Stewart,2003,394731,3100130,Year of the Cat (2001 Remaster),Al Stewart,401000,2001-04-30,0.791,false
-2dbaIpJoAk2hhrrX2ljKJo,Surfin' U.S.A. (Mono),The Beach Boys,1963-03-25,150533,3091966,Surfin' U.S.A. (Remastered 2001),The Beach Boys,150000,2003-05-29,0.982,true
-6h5PAsRni4IRlxWr6uDPTP,More Than You Know,Axwell /\ Ingrosso,2017-07-28,203000,362795841,More Than You Know,Axwell /\ Ingrosso,203000,2017-05-24,1,true
-0XHWClSz0v6RIaRSGqJH3X,Smoke on the Water,Deep Purple,1990-07-23,337613,60840057,Smoke On The Water (Remastered 2012),Deep Purple,340000,2012-10-12,0.92,true
-6R4pFpZdnsUCQDPFM33cn5,Angel Of Mine,Frank Duval,2001-01-01,252906,1536795952,Angel Of Mine,Frank Duval,252000,2001-01-01,0.97,true
-0yJvWbn8xQKiDZ84VN5lQG,"De Do Do Do, De Da Da Da",The Police,1980-10-03,247293,2525870,"De Do Do Do, De Da Da Da",The Police,247000,2002-02-10,0.99,true
-6MrILERJLA3Jcq0E9poZsp,Without You,Harry Nilsson,1971,201773,717104332,Without You,Harry Nilsson,202000,2013-04-30,0.992,true
-0n2pjCIMKwHSXoYfEbYMfX,You Are The Sunshine Of My Life,Stevie Wonder,1972-10-28,178200,596034712,You Are The Sunshine Of My Life,Stevie Wonder,170000,2018-11-30,0.727,false
-6B6aCxSBsECsulzOkJRxGv,If You're Not The One,Daniel Bedingfield,2002,257026,2319140,If You're Not The One,Daniel Bedingfield,256000,2005-02-07,0.966,true
-0TzbmxnYrlMV6dEln2l9nb,Happy Ending,MIKA,2007-02-05,273800,953611,Happy Ending,MIKA,273000,2007-02-27,0.973,true
-3PkvYP6223QO3xlW2THd1x,Would I Lie To You?,Charles & Eddie,1992-01-01,279600,1806786907,Would I Lie To You?,Charles & Eddie,278000,2022-07-01,0.947,true
-3b1L5YvC0jtVtVwZJGpxIh,Layla,Derek & The Dominos,2023-07-24,163921,2370293715,Layla,Derek & The Dominos,168000,2023-07-24,0.864,false
-78Ao7RI6XcqQLVA4UaFv8d,El Mismo Sol - Radio Edit,Alvaro Soler,2015-04-24,182666,1096588662,El Mismo Sol,Alvaro Soler,180000,2020-10-02,0.911,true
-57RGKNBUbfIBqMFEfE8CxK,Buona sera,Louis Prima,2018-09-21,186034,104185598,Buona Sera,Louis Prima,179000,2015-07-16,0.766,false
-37ZJ0p5Jm13JPevGcx4SkF,Livin' On A Prayer,Bon Jovi,1986-08-16,249293,538660022,Livin' On A Prayer,Bon Jovi,249000,2018-08-08,0.99,true
-1RKUoGiLEbcXN4GY4spQDx,Clint Eastwood,Gorillaz,2001-03-26,340920,3100444,Clint Eastwood,Gorillaz,340000,2001-03-26,0.969,true
-7ItZM6DMZE2m1X7yIaRxjq,C’Mon Everybody,Eddie Cochran,1960-05-01,118226,79155719,C'mon Everybody,Eddie Cochran,117000,2014-06-01,0.959,true
-6pWzCKTrKrwbUPzY8RLCoP,Rock Wit U (Awww Baby),Ashanti,2003-01-01,209120,2231089,Rock Wit U (Awww Baby),Ashanti,209000,2003-07-18,0.996,true
-1nrackcWUBo87xecPgry2G,Millennium,Robbie Williams,1998,247573,3099002,Millennium,Robbie Williams,249000,2004-04-01,0.952,true
-2YWjW3wwQIBLNhxWKBQd16,Lean On,Major Lazer,2015-11-27,176561,113876568,Lean On,Major Lazer,177000,2015-11-27,0.985,true
-2m1hi0nfMR9vdGC8UcrnwU,All The Small Things,blink-182,1999-06-01,167066,127354207,All The Small Things,blink-182,172000,2016-06-24,0.836,false
-34GmTxmlK3TGlmqYCbcQKT,Cooler Than Me - Single Mix,Mike Posner,2010-09-10,213293,3364058911,Cooler Than Me,Mike Posner,213000,2025-05-16,0.99,true
-4lLtanYk6tkMvooU0tWzG8,Grenade,Bruno Mars,2010-05-11,222091,8011849,Grenade,Bruno Mars,222000,2010-05-11,0.997,true
-1Ehdm1PDlKrdfyBsjwEvd1,Top Of The World,Carpenters,1972,179173,598224262,Top Of The World,Carpenters,179000,2018-12-07,0.994,true
-0zjB7ewBWnMgQDMQpFzt92,Year 3000,Busted,2002-01-01,196200,2192091,Year 3000,Busted,196000,2002-12-02,0.993,true
-2bzBI23EJWHjXmGj3xlYaM,It's Raining Again,Supertramp,1982-10-06,264240,2503285,It's Raining Again,Supertramp,261000,1992-11-16,0.892,false
-3iHzKA9HlXf5wsGdsrsnSA,Forget Me,Lewis Capaldi,2023-05-19,203666,1896602817,Forget Me,Lewis Capaldi,203000,2022-09-09,0.978,true
-7JJmb5XwzOO8jgpou264Ml,There's Nothing Holdin' Me Back,Shawn Mendes,2017-04-20,199440,351595631,There's Nothing Holdin' Me Back,Shawn Mendes,202000,2017-04-20,0.915,true
-4WMBl2wiGUSGa5C7tfQEAo,Doin' It,LL COOL J,1995-11-21,293933,920893,Doin' It,LL Cool J,293000,1996-11-29,0.969,true
-3G69vJMWsX6ZohTykad2AU,One,U2,1991-11-18,276186,14343282,One,U2,276000,2011-10-31,0.994,true
-5haXbSJqjjM0TCJ5XkfEaC,I Got You (I Feel Good),James Brown & The Famous Flames,1966-02-01,165800,820316732,I Don't Mind,James Brown,196000,2019-07-24,0,false
-0mflMxspEfB0VbI1kyLiAv,Stick Season,Noah Kahan,2022-10-14,182346,2310201655,Stick Season,Noah Kahan,182000,2023-06-09,0.988,true
-7BD50ATrF3Vab5FQy7vtK8,How Do I Live,LeAnn Rimes,2003-11-18,266973,75778882,How Do I Live,LeAnn Rimes,266000,2003-11-18,0.968,true
-3iw6V4LH7yPj1ESORX9RIN,Wellerman - Sea Shanty / 220 KID x Billen Ted Remix,Nathan Evans,2021-01-21,116750,1217284152,Wellerman (Sea Shanty / 220 KID x Billen Ted Remix),Nathan Evans,116000,2021-01-21,0.975,true
-3tP0kdmWRSqmJAt4nR3ykw,Mississippi,Pussycat,1976-01-01,273800,3302214,Mississippi (German Language Version),Pussycat,274000,2003-03-03,0.993,true
-0snPJPxkk0MbTc0xeUvAPt,Dancing On The Ceiling,Lionel Richie,1986,270720,905690,Dancing On The Ceiling,Lionel Richie,270000,2003-05-13,0.976,true
-2IGMVunIBsBLtEQyoI1Mu7,Paint The Town Red,Doja Cat,2023-08-04,231750,2387373015,Paint The Town Red,Doja Cat,231000,2023-08-04,0.975,true
-1BbZJplex0pifLjhuhoaK5,Patricia,Pérez Prado,1958-08-13,139840,56893091,Patricia,Pérez Prado,140000,1958-08-13,0.995,true
-6xatfNMI8NkY5XxRHAeiS4,Stand By Your Man,Tammy Wynette,1992-11-10,159760,2166997,Stand By Your Man,Tammy Wynette,160000,2008-04-04,0.992,true
-5MVW8uIuNuL7CQ0RyyogHI,"Get Up, Stand Up",Bob Marley & The Wailers,1973-10-19,221933,2953257,"Get Up, Stand Up",Bob Marley & The Wailers,224000,2007-04-05,0.931,true
-02RbmzVSbkxJVIqMNx47uY,Who's Johnny,El DeBarge,1986-01-01,248466,7276129,Who's Johnny,El DeBarge,251000,2009-03-17,0.916,true
-3UpS7kBnkVQYG13pDDFTC4,As Long as You Love Me,Backstreet Boys,1997-08-12,221106,15608664,As Long as You Love Me,Backstreet Boys,220000,1997-08-12,0.963,true
-2L93TdW2GMue1H2zlkt30F,Suzanne,Leonard Cohen,1967-12-27,229293,830880,Suzanne,Leonard Cohen,227000,1999-10-11,0.924,true
-4y1LsJpmMti1PfRQV9AWWe,Girls Just Want to Have Fun,Cyndi Lauper,1983-10-14,238120,72194071,Girls Just Want to Have Fun,Cyndi Lauper,235000,1983-10-14,0.896,false
-0ZWYwiWvH6fjRo2ie519Sj,Goodnight Saigon,Billy Joel,1985-06-29,420306,67943077,Goodnight Saigon,Billy Joel,424000,2001-10-02,0.877,false
-4poybupy26pTWPr9zY1i7h,Some Say,Nea,2019-09-06,175601,727604702,Some Say,Nea,177000,2019-09-06,0.953,true
-6w0ZI7XTlUq9fsrNLxfjNX,Can't Buy Me Love,The Beatles Greatest Hits Performed By The Frank Berman Band,2010-11-29,133003,,,,,,0,false
-41AE8ODX2JETBCa6muhSLY,Heart Of Glass,Blondie,2006-01-01,252186,3121608,Heart Of Glass (Single Version / Remastered),Blondie,251000,2005-07-05,0.96,true
-6Vh03bkEfXqekWp7Y1UBRb,Live While We're Young,One Direction,2012-11-12,200213,61644195,Live While We're Young,One Direction,200000,2012-11-12,0.993,true
-1VdZ0vKfR5jneCmWIUAMxK,The A Team,Ed Sheeran,2011-09-09,258373,13651702,The A Team,Ed Sheeran,258000,2011-09-09,0.988,true
-1reVP49LT6RsV6kYY9lTZz,MMMBop,Hanson,2005-01-01,267946,88685889,MMMBop,Hanson,267000,2009-05-26,0.968,true
-4l0RmWt52FxpVxMNni6i63,you broke me first,Tate McRae,2021-03-26,170234,929158322,you broke me first,Tate McRae,169000,2025-02-08,0.959,true
-3swiDsJoKHqkmd1Ty0eQ9o,This Is Not America (with The Pat Metheny Group) - 2014 Remaster,David Bowie,2014-11-14,232920,3155616,This Is Not America (2002 Digital Remaster),David Bowie,233000,2003-03-03,0.997,true
-228BxWXUYQPJrJYHDLOHkj,Gasolina,Daddy Yankee,2004-07-13,192600,3165861441,Gasolina,Daddy Yankee,192000,2025-01-08,0.98,true
-1u0l8zWpQeMYStFkc2mLD7,Everywhere,Michelle Branch,2001-07-31,214826,6639082,Everywhere,Michelle Branch,214000,2001-07-31,0.972,true
-10I09MLZCY4pK37XxAfkw0,True - 2003 Remaster,Spandau Ballet,1983-02-25,393386,3159045,True (2003 Remaster),Spandau Ballet,393000,2008-04-25,0.987,true
-5D2mYZuzcgjpchVY1pmTPh,Candy Shop,50 Cent,2005-03-03,209106,2229726,Candy Shop,50 Cent,208000,2005-03-04,0.963,true
-5p9XWUdvbUzmPCukOmwoU3,Suddenly I See,KT Tunstall,2005-01-01,201706,3153322,Suddenly I See,KT Tunstall,199000,2005-07-25,0.91,true
-6V50MyHPGhEmwYu0Wdyf0t,The Way It Is,Bruce Hornsby and the Range,1986-06-02,297847,628518,The Way It Is (Remastered),Bruce Hornsby & The Range,297000,2004-01-12,0.972,true
-5ZSl6gDoV6bPPxzmLeneV9,Rise,Jonas Blue,2018-11-09,194407,502746922,Rise,Jonas Blue,194000,2018-05-25,0.986,true
-0PDUDa38GO8lMxLCRc4lL1,PILLOWTALK,ZAYN,2016-03-25,202749,118204446,PILLOWTALK,ZAYN,203000,2016-01-29,0.992,true
-06TuMCjDEYjTOJScCRzmjf,Don't Let Go (Love),En Vogue,1997-06-17,291880,772257,Don't Let Go (Love),En Vogue,291000,2001-08-21,0.971,true
-04bQwUsZXNj8iFPg67orvF,Tsunami - Radio Edit,DVBBS,2013-09-06,186352,466984522,Tsunami (Radio Edit),DVBBS,186000,2013-09-06,0.988,true
-14MgTooapmJdLlEMAr2zAM,Dilemma (feat. Kelly Rowland),Nelly,2002-10-22,289666,2447443,Dilemma,Nelly,289000,2002-05-28,0.978,true
-2XbwFs07dfm2MGQuYmRMZT,Rapper's Delight,The Sugarhill Gang,2010-01-01,235840,3785968522,Rapper's Delight (Single Version),The Sugarhill Gang,235000,2026-01-28,0.972,true
-6lVmMpWAYOoRVOYxrkD0Qh,A Boy Named Sue,Johnny Cash,2011-12-30,213653,5825797,A Boy Named Sue,Johnny Cash,217000,2009-08-03,0.888,false
-1Jaah2tmN9Hv81A87KZ1MU,Torn,Natalie Imbruglia,1997-11-10,244666,992131,Torn,Natalie Imbruglia,246000,1997-11-10,0.956,true
-6ajyEEzWZbw8ycDcJAN099,Cupid's Chokehold / Breakfast in America - Radio Mix,Gym Class Heroes,2007-01-02,237173,708037,Cupid's Chokehold / Breakfast in America (Radio Mix),Gym Class Heroes,237000,2006-07-25,0.994,true
-4v7DCN09hgXkKazefkznDQ,Lonely,Akon,2005-01-01,235800,78869181,Lonely,Akon,237000,2006-11-14,0.96,true
-1YYhDizHx7PnDhAhko6cDS,"Take Me Home, Country Roads - Original Version",John Denver,1971,193937,2231829207,"Take Me Home, Country Roads",John Denver,194000,2023-11-17,0.998,true
-2GgxS8bUT5G25QJTsfSv0R,Burn,Ellie Goulding,2014-01-01,231211,69627777,Burn,Ellie Goulding,228000,2013-08-12,0.893,false
-2goLsvvODILDzeeiT4dAoR,Believe,Cher,1998,239026,786717,Believe,Cher,239000,1998-10-26,0.999,true
-4oPNN7syJYSjzDhRerF966,Untitled (How Does It Feel),D'Angelo,2000-01-01,430800,139102925,Untitled (How Does It Feel),D'Angelo,431000,2016-12-30,0.993,true
-2QqbBVwpyJn7SL7thga35w,Tonight,New Kids On The Block,1990-06-04,207466,1065851,Tonight,New Kids on the Block,207000,1990-06-04,0.984,true
-2UbVnbE5FH6008mAm6Mmgw,Run,OneRepublic,2021-05-05,169010,1364016952,Run,OneRepublic,169000,2021-05-05,1,true
-1yg7fwwYmx9DQ2TdXUmfpJ,Holding Back the Years - 2008 Remaster,Simply Red,1985,269840,2477001,Holding Back the Years (2008 Remaster),Simply Red,269000,2008-10-24,0.972,true
-6kEpjptnAwt11Atr4cEMe1,All Good Things (Come To An End),Nelly Furtado,2006-01-01,311186,4252841611,All Good Things (Come To An End) (2006 Secret Demo Version),Nelly Furtado,301000,2026-09-04,0.528,false
-0RnCUYXa7jhgTXtiMXF2PQ,You Make Me Feel (Mighty Real),Sylvester,1978-01-01,400115,891619,You Make Me Feel (Mighty Real),Sylvester,394000,2006-06-20,0.796,false
-1QnvpPFP4Q3FHbDchqWiWy,Airplanes (feat. Hayley Williams of Paramore),B.o.B,2010-04-27,180480,5979887,Airplanes (feat. Hayley Williams of Paramore),B.o.B,180000,2010-04-27,0.984,true
-4Vqd7MuPVrciqRS3EzhKWb,She Wants To Move,N.E.R.D,2004-01-01,213786,3088908,She Wants To Move,N.E.R.D,213000,2004-03-23,0.974,true
-6sby78fghipoXHQLeeZFFH,When Doves Cry,Prince,1984-06-25,354133,2806039672,When Doves Cry,Prince,354000,1984-06-25,0.996,true
-4RCWB3V8V0dignt99LZ8vH,Hey There Delilah,Plain White T's,2005-01-25,232533,921959412,Hey There Delilah,Plain White T's,232000,2020-04-10,0.982,true
-3e9HZxeyfWwjeyPAMmWSSQ,"thank u, next",Ariana Grande,2019-02-08,207320,629899852,"thank u, next",Ariana Grande,206000,2019-02-08,0.956,true
-53QF56cjZA9RTuuMZDrSA6,I Won't Give Up,Jason Mraz,2012-04-13,240165,17827563,I Won't Give Up,Jason Mraz,240000,2012-04-13,0.995,true
-3WSyYBhLZRLbQo2tJgFvSR,Sleeping Satellite,Tasmin Archer,1992-10-19,281853,3115574,Sleeping Satellite,Tasmin Archer,281000,1992-10-19,0.972,true
-3rUGC1vUpkDG9CZFHMur1t,greedy,Tate McRae,2023-09-15,131872,2444176345,greedy,Tate McRae,131000,2023-09-15,0.971,true
-26p6GNIQfv9koDVD4rTouu,Blue Bayou,Roy Orbison,1963-07,151394,7675284,Blue Bayou,Roy Orbison,148000,2006-03-28,0.887,false
-6GYqOflskcZxPj8rkTZkOy,That's Amore,Dean Martin,2009-01-01,185466,106122902,That's Amore,Dean Martin,185000,2015-01-01,0.984,true
-3Vr3zh0r7ALn8VLqCiRR10,Stargazing,Myles Smith,2024-05-10,172533,2758844701,Stargazing,Myles Smith,172000,2024-05-10,0.982,true
-1mea3bSkSGXuIRvnydlB5b,Viva La Vida,Coldplay,2008-06-06,242373,3157972,Viva La Vida,Coldplay,242000,2008-06-06,0.988,true
-6zIfdCmmhPCX0cMquBsC37,Sweet Dreams (Are Made of This),Eurythmics,1991-02-28,292560,1022285,Sweet Dreams (Are Made of This),Eurythmics,290000,1991-03-01,0.915,true
-3Ik70XpNvyJ3wV3dxPw90w,Don't Stop The Music,Yarbrough & Peoples,2001-01-01,247626,549283642,Don't Stop The Music,Yarbrough & Peoples,246000,2018-09-07,0.946,true
-7FDV5ELOJHCGLe52AnttEd,Angel,Shaggy,2000-08-08,235133,2122528,Angel,Shaggy,235000,2008-08-25,0.996,true
-73141J8lIcoG8hw3IJVIpi,"All For Love - From ""The Three Musketeers"" Soundtrack",Bryan Adams,2020-10-30,282773,97183250,All for One All for Love,Danny Brian,285000,2015-01-20,0.421,false
-53tPmr0FCq9hDWnBTUCa0d,One Day I'll Fly Away,Randy Crawford,2018-06-08,302333,2658627,One Day I'll Fly Away,Randy Crawford,302000,2008-12-08,0.989,true
-5YjKdeES9QRJ8NmF4Xc8pV,All I Wanna Do Is Make Love To You,Heart,1990-03-25,310893,3482138,All I Wanna Do Is Make Love To You,Heart,310000,1990-03-26,0.97,true
-4N5s8lPTsjI9EGP7K4SXzB,Green Green Grass,George Ezra,2022-06-10,167613,1783950407,Green Green Grass,George Ezra,167000,2022-06-10,0.98,true
-4uUG5RXrOk84mYEfFvj3cK,I'm Good (Blue),David Guetta,2022-08-26,175238,2107937657,I'm Good (Blue),David Guetta,175000,2023-01-17,0.992,true
-7HW5WIw7ZgZORCzUxv5gW5,Don't Go Breaking My Heart,Elton John,1975-10-24,275440,1162676,Don't Go Breaking My Heart,Elton John,275000,2007-04-30,0.985,true
-0ctgmKdlPY8xx41wY339Da,Stumblin' In,Chris Norman,2021-11-26,238853,1559253732,Stumblin' In,Chris Norman,237000,2021-11-26,0.938,true
-2LawezPeJhN4AWuSB0GtAU,Have You Ever Seen The Rain,Creedence Clearwater Revival,1970-12-07,160133,883644,Have You Ever Seen The Rain,Creedence Clearwater Revival,158000,2011-03-29,0.929,true
-4oGTdOClZUxcM2H3UmXlwL,Ironic,Alanis Morissette,1995,225933,789250,Ironic,Alanis Morissette,228000,2005-11-11,0.931,true
-0gPQTLaqHDgdupKEok7J2x,7 Days,Craig David,2000-08-14,235133,143169102,7 Days,Craig David,235000,2000-08-21,0.996,true
-2grjqo0Frpf2okIBiifQKs,September,"Earth, Wind & Fire",1978-11-23,215005,487484142,September,"Earth, Wind & Fire",215000,2018-04-17,1,true
-2WElktskrNJEwgpp5Vouxk,I'm Too Sexy,Right Said Fred,1992-01-07,170466,2625962812,I'm Too Sexy,Right Said Fred,171000,2024-01-09,0.982,true
-31er9IGsfFbwqy1pH4aiTP,I Have Nothing,Whitney Houston,1992-11-17,289160,7675404,I Have Nothing,Whitney Houston,287000,1992-11-17,0.928,true
-7J9pHOGy2F7KwIXAvqFB0p,Feel What You Want,Kristine W,2009-06-05,328560,2366798795,Feel What You Want (2020 Remaster) (Our Tribe Vocal Mix),Kristine W,328000,2020-09-11,0.981,true
-6tNQ70jh4OwmPGpYy6R2o9,Beautiful Things,Benson Boone,2024-01-18,180304,2704682202,Beautiful Things,Benson Boone,180000,2024-04-05,0.99,true
-7LqjznQwfrax7MjQXmxqdQ,Jenny from the Block (feat. Jadakiss & Styles P.) - Track Masters Remix,Jennifer Lopez,2002,187840,42187651,Jenny from the Block (feat. Styles P. & Jadakiss) (Track Masters Remix),Jennifer Lopez,190000,2012-07-24,0.928,true
-78WVLOP9pN0G3gRLFy1rAa,Piano Man,Billy Joel,1973-11-09,339290,14333215,Piano Man,Billy Joel,336000,2011-11-04,0.89,false
-7INi4pMPG4IE0Smx5y4KVf,Easy Lover,Philip Bailey,1985-03-20,304506,102241218,Easy Lover,Philip Bailey,304000,1984-10-01,0.983,true
-57ct8jKi6trntXiRV0NnXi,If You Could Read My Mind,Gordon Lightfoot,1970,228840,4736957,If You Could Read My Mind,Gordon Lightfoot,228000,2009-11-10,0.972,true
-0C3Q3ifKJXdvfzNISw6JXK,Our House,Madness,1982-10-08,203173,3069973981,Our House,Madness,203000,2011-09-19,0.994,true
-2ltpYs0O8uNesHFgGHg0bt,('Til) I Kissed You,The Everly Brothers,1960-01-01,145960,37613541,('Til) I Kissed You,The Everly Brothers,145000,2014-12-18,0.968,true
-1jc24HfkDT31GLKlxesuZl,How 'Bout Us,Champaign,1981,273226,75819622,How 'Bout Us,Champaign,274000,2014-03-14,0.974,true
-3iSws76HjaU7k49EqJVTfF,"Sugar, Sugar",The Archies,2007-11-07,167186,1382508,Sugar Sugar,The Archies,167000,2006-08-08,0.994,true
-4QlzkaRHtU8gAdwqjWmO8n,Friday I'm In Love,The Cure,1992-04-20,215160,1123014,Friday I'm In Love,The Cure,215000,1992-04-20,0.995,true
-3d9DChrdc6BOeFsbrZ3Is0,Under the Bridge,Red Hot Chili Peppers,1991-09-24,264306,785176,Under the Bridge,Red Hot Chili Peppers,264000,2003-11-17,0.99,true
-1mXuMM6zjPgjL4asbBsgnt,Firework,Katy Perry,2010-08-24,227893,10016023,Firework,Katie Perry,229000,2011-01-01,0.862,true
-294ii3rwz6bTJ2XMn5BDu0,Sugar Baby Love,The Rubettes,1990-01-01,209893,2505140,Sugar Baby Love,The Rubettes,209000,1990-10-01,0.97,true
-6ucR4KfvsBFWCMVFDvyKKl,Apologize,Timbaland,2007-04-02,184400,646330622,Apologize,Timbaland,184000,2019-03-15,0.987,true
-7ziHnshbknkpFLDW5yGBjO,Never Ever,All Saints,1997,387573,706847,Never Ever,All Saints,387000,2001-10-05,0.981,true
-2194qvQmG0I2yFuSKdDdi4,All My Life - Radio Edit,K-Ci & JoJo,2006-01-01,221346,2800263,All My Life (Radio Edit),K-Ci & JoJo,221000,2009-02-02,0.988,true
-7iAqvWLgZzXvH38lA06QZg,I Want To Break Free,Queen,2018-10-19,223080,4091936741,I Want To Break Free,Queen,223000,2018-10-19,0.997,true
-0Ph6L4l8dYUuXFmb71Ajnd,Livin' la Vida Loca,Ricky Martin,1999,243160,13704591,Livin' la Vida Loca,Ricky Martin,243000,1999-05-01,0.995,true
-4ypMF4LbWGUbnamCqJc5RO,Drill Instructor - Short Mix,Captain Jack,1996-04-24,254400,61721047,Drill Instructor (Short Mix),Captain Jack,254000,2005-12-02,0.987,true
-7GAaTpSoTWUTbP2Yxlt4Hd,Need You Now,Lady A,2010-01-01,236440,5902858,Need You Now,Lady A,235000,2010-05-07,0.952,true
-1jUA4rb6ZCv4gby4YU53xq,No Air (feat. Chris Brown),Jordin Sparks,2007-11-20,264373,14876039,No Air (feat. Chris Brown),Jordin Sparks,264000,2007-11-20,0.988,true
-0TMrV95mP7sDlvbE4iVfKP,Be-Bop-A-Lula,Gene Vincent & His Blue Caps,1996-01-01,157206,3468934,Be-Bop-A-Lula,Gene Vincent & His Blue Caps,154000,2004-06-07,0.893,false
-5OhwfIapBiHdIkxscQAcmq,Save Your Kisses for Me,Brotherhood of Man,2013-04-19,178586,4895130,Save Your Kisses For Me (Re-Recording),Brotherhood Of Man,184000,2009-12-21,0.82,false
-2uqYupMHANxnwgeiXTZXzd,Austin (Boots Stop Workin'),Dasha,2024-02-16,171782,2716396982,Austin (Boots Stop Workin'),Dasha,171000,2023-11-16,0.974,true
-648TTtYB0bH0P8Hfy0FmkL,Unforgettable,Nat King Cole,1954-01-01,191973,3710641,Unforgettable - Original,Nat King Cole,193000,2006-06-20,0.966,true
-4oJxJpFIGUHlX6limr6rH1,Power to All Our Friends,Cliff Richard,1989-06-12,183066,3124134,Power to All Our Friends,Cliff Richard,183000,1989-06-12,0.998,true
-5HrVgmO1govSOrPUehW1VV,On My Own,Patti LaBelle,1986-01-01,290840,25856691,On My Own,Patti LaBelle,290000,2005-05-17,0.972,true
-22sLuJYcvZOSoLLRYev1s5,Material Girl,Madonna,2009-09-18,240280,678329,Material Girl,Madonna,240000,2005-03-07,0.991,true
-07K4GcCDSTiXUF5ssyTRUM,The Sweet Escape,Gwen Stefani,2006-01-01,246466,1575417,The Sweet Escape,Gwen Stefani,246000,2006-12-07,0.984,true
-5w40ZYhbBMAlHYNDaVJIUu,Chemical,Post Malone,2023-04-14,184013,2235565007,Chemical,Post Malone,184000,2023-04-14,1,true
-1Dr1fXbc2IxaK1Mu8P8Khz,When I Come Around,Green Day,1994-02-01,178000,678053,When I Come Around,Green Day,178000,2003-04-22,1,true
-1FQ0ecMZMI3ArhcJQPROFP,First Time,Robin Beck,2007-01-01,196493,907667,First Time,Robin Beck,197000,2007-11-19,0.983,true
-5IKLwqBQG6KU6MP2zP80Nu,We Are Family - 1995 Remaster,Sister Sledge,1979,216733,846327,We Are Family (1995 Remaster),Sister Sledge,216000,1992-08-11,0.976,true
-3QPbpts7SUadpe02WjdLPH,My Friend The Wind,Demis Roussos,2016-06-17,232240,2249955,My Friend The Wind,Demis Roussos,235000,1988-09-23,0.908,true
-21qnJAMtzC6S5SESuqQLEK,Pump Up The Jam,Technotronic,1989-11-28,320306,2961498,Pump Up The Jam,Technotronic,322000,2009-03-23,0.944,true
-17phhZDn6oGtzMe56NuWvj,Lose Control,Teddy Swims,2023-09-15,210688,2319265555,Lose Control,Teddy Swims,210000,2023-09-15,0.977,true
-1hQFF33xi8ruavZNyovtUN,"December, 1963 (Oh What a Night!)",The Four Seasons,1975,197146,725715,"December, 1963 (Oh What a Night!)",The Four Seasons,201000,2003-01-14,0.872,false
-6fNhZRFEkBfgW39W3wKARJ,Pompeii,Bastille,2013-01-01,214147,63034985,Pompeii,Bastille,214000,2013-02-22,0.995,true
-6mz1fBdKATx6qP4oP1I65G,Pony,Ginuwine,1999-10-08,251733,830571,Pony,Ginuwine,252000,1999-10-11,0.991,true
-4u7ZqpIkq2sDdQD22JOFLZ,ABC,The Jackson 5,2022-03-08,177386,920082,ABC,Jackson 5,178000,1996-01-30,0.98,true
-0e8nrvls4Qqv5Rfa2UhqmO,THATS WHAT I WANT,Lil Nas X,2021-09-17,143901,1493915892,THATS WHAT I WANT,Lil Nas X,143000,2021-09-17,0.97,true
-4356Typ82hUiFAynbLYbPn,DJ Got Us Fallin' In Love (feat. Pitbull),USHER,2010-03-30,220800,15597245,DJ Got Us Fallin' In Love (feat. Pitbull),Usher,220000,2010-08-24,0.973,true
-0Q0IVlqMV64kNLlwjPj0Hl,Killing Me Softly With His Song,Fugees,1996-02-13,298666,869548,Killing Me Softly With His Song,Fugees,290000,2000-12-29,0.711,false
-4LiJE6pqgsTX3FtukW6bNh,Release Me,Agnes,2008-04-01,256213,76561588,Release Me,Agnes,256000,2008-01-01,0.993,true
-3XG7bMVcMWLIn2k9jLAaAt,King Of The Road,Roger Miller,1965-01-01,147306,3629138,King Of The Road,Roger Miller,148000,2008-11-17,0.977,true
-4BycBftNAIjZQr0smhqDBy,A Brand New Day (Everybody Rejoice),Diana Ross,2015-11-27,222821,113944706,A Brand New Day (Everybody Rejoice),Diana Ross,222000,2015-11-27,0.973,true
-4VrWlk8IQxevMvERoX08iC,Chandelier,Sia,2014-07-07,216120,79587580,Chandelier,Sia,216000,2014-07-07,0.996,true
-6D8y7Bck8h11byRY88Pt2z,Houdini,Dua Lipa,2024-05-03,185917,2525537871,Houdini,Dua Lipa,185000,2023-11-09,0.969,true
-1r9xUipOqoNwggBpENDsvJ,Enemy (with JID) - from the series Arcane League of Legends,Imagine Dragons,2021-10-28,173381,1535046792,Enemy (from the series Arcane League of Legends),Imagine Dragons,173000,2021-10-28,0.987,true
-3CBgnToo7AtvvgdxiVvUz6,He Wasn't Man Enough - Radio Edit,Toni Braxton,2003-11-03,240000,567293,He Wasn't Man Enough (Radio Edit),Toni Braxton,240000,2003-01-05,1,true
-31AOj9sFz2gM0O3hMARRBx,Losing My Religion,R.E.M.,1991-03-12,268426,136334560,Losing My Religion,R.E.M.,266000,2016-11-18,0.919,true
-34K7nU8EWQIRI93RfqhdRJ,Brown Sugar,The Rolling Stones,1971-12-20,229173,4125582,Brown Sugar (Remastered 2009),The Rolling Stones,229000,2009-08-17,0.994,true
-3aJlgysR26p6rToB9zBi69,Crazy About Her,Rod Stewart,2015-10-30,295093,2550694,Crazy About Her (2008 Remaster),Rod Stewart,299000,2004-10-29,0.87,false
-4R4JeB3NRZbCLM1mlq1WjB,Running In The Family,Level 42,2016-07-08,236493,1174676,"Running In The Family (7"" Version)",Level 42,236000,1998-10-26,0.984,true
-27QvYgBk0CHOVHthWnkuWt,Vogue,Madonna,2009-09-18,316813,723903,Vogue,Madonna,317000,1990-11-09,0.994,true
-7a53HqqArd4b9NF4XAmlbI,Kings & Queens,Ava Max,2020-09-18,162398,899198132,Kings & Queens,Ava Max,162000,2020-03-12,0.987,true
-6naxalmIoLFWR0siv8dnQQ,Oops!...I Did It Again,Britney Spears,2000-05-16,211160,13142617,Oops!...I Did It Again,Britney Spears,210000,2000-05-16,0.961,true
-7KWoeBqSdZHEloYKVxssfG,In the Ghetto,Elvis Presley,1969-06-17,167993,2933278111,In the Ghetto,Elvis Presley,166000,2024-08-09,0.934,true
-745H5CctFr12Mo7cqa1BMH,My Girl,The Temptations,1965-03-22,165000,538643262,My Girl,The Temptations,165000,2018-08-10,1,true
-0JiY190vktuhSGN6aqJdrt,So What,P!nk,2008-10-24,215160,2281107,So What (Main Version),P!nk,215000,2008-10-27,0.995,true
-1kuGVB7EU95pJObxwvfwKS,vampire,Olivia Rodrigo,2023-09-08,219724,2440763155,vampire,Olivia Rodrigo,220000,2023-09-08,0.991,true
-0fYXsPPFHXY5GeTLuMYbQK,"Shame, Shame, Shame - 7 inch Version",Shirley & Company,1975-01-01,245786,3802969632,"Shame, Shame, Shame (7 inch Version)",Shirley & Company,245000,2026-01-28,0.974,true
-1PYpdnXFzFO4VM5K8G4PCu,"Yeh, Yeh",Georgie Fame & The Blue Flames,1980-01-01,164666,109172084,Yeh Yeh (German Version),Georgie Fame & The Blue Flames,163000,2015-10-09,0.944,true
-1b6AW6uDrtrUN0Y6GJR45j,(I Can't Get No) Satisfaction - Mono,The Rolling Stones,2004-07-12,222973,7677778,(I Can't Get No) Satisfaction (Mono),The Rolling Stones,224000,2010-10-18,0.966,true
-02XnQdf7sipaKBBHixz3Zp,Paparazzi,Lady Gaga,2008-01-01,208306,4709950,Paparazzi,Lady Gaga,208000,2009-11-23,0.99,true
-46xkXPGjR9Ig9BcaTUNus3,Your Song,Rita Ora,2018-11-23,180160,365994881,Your Song,Rita Ora,180000,2017-05-26,0.995,true
-5NN5MQyE3Lo91zAEHpGa7S,Two Tribes,Frankie Goes To Hollywood,1984-10-20,208133,479843792,Two Tribes,Frankie Goes to Hollywood,234000,2018-04-01,0.138,false
-6habFhsOp2NvshLv26DqMb,Despacito,Luis Fonsi,2019-02-01,229360,623698142,Despacito,Luis Fonsi,228000,2019-02-01,0.955,true
-1H4idkmruFoJBg1DvUv2tY,Band On The Run - 2010 Remaster,Paul McCartney,1973-12-05,313026,2636112252,Band On The Run (Underdubbed Mix),Paul McCartney,315000,2024-02-02,0.934,true
-2zYzyRzz6pRmhPzyfMEC8s,Highway to Hell,AC/DC,1979-07-27,208110,2083158417,Highway To Hell,AC/DC,207000,2022-12-30,0.963,true
-3vjQt1znaFEnX3PBXsgtVc,Next To Me,Emeli Sandé,2012-01-01,196746,61109750,Next To Me,Emeli Sandé,195000,2012-10-26,0.942,true
-3Dq2FHZ73hBUG815MoapQu,"Men In Black - From ""Men In Black"" Soundtrack",Will Smith,1997-06-27,225360,626417,"Men In Black (From ""Men In Black"" Soundtrack)",Will Smith,227000,2002-11-25,0.945,true
-7ofV2J7Ndzo2s5NBEgfpxl,The Show Must Go On - Remastered 2011,Queen,1991-10-28,263626,4092326741,The Show Must Go On,Queen,264000,1991-10-28,0.988,true
-5zCJvrT3C7cIfHsR5iG95l,Lean on Me,Bill Withers,1994-08-09,257532,863911,Lean On Me,Bill Withers,257000,2000-09-25,0.982,true
-2nGFzvICaeEWjIrBrL2RAx,Put Your Records On,Corinne Bailey Rae,2006-01-01,215360,3154435,Put Your Records On,Corinne Bailey Rae,215000,2007-01-16,0.988,true
-1QQiyD0aFC9h0UrNBdm1yX,Stop,Sam Brown,1988-01-01,295906,1173523,Stop,Sam Brown,295000,1988-06-20,0.97,true
-7Ewz6bJ97vUqk5HdkvguFQ,Heaven,Bryan Adams,1984-11-05,243360,88902737,Heaven,Bryan Adams,243000,2014-11-24,0.988,true
-1oYYd2gnWZYrt89EBXdFiO,Message In A Bottle,The Police,1979-10-02,290280,2525861,Message In A Bottle,The Police,289000,2002-02-10,0.957,true
-1eZYPl1jqsPG2IeVenCIwb,Showing Out (Get Fresh At the Weekend) [7''Version],Mel & Kim,1991-03-18,214866,3066072791,Showing Out (Get Fresh At the Weekend) [7''Version],Mel & Kim,214000,2012-09-28,0.971,true
-2iUXsYOEPhVqEBwsqP70rE,Youngblood,5 Seconds of Summer,2018-06-15,203417,483399272,Youngblood,5 Seconds Of Summer,203000,2018-04-12,0.986,true
-6VnpKLtfNH4Dk09YSGPSyR,It Ain't Over 'Til It's Over,Lenny Kravitz,1991-04-02,242640,3151232,It Ain't Over 'Til It's Over,Lenny Kravitz,242000,1992-07-11,0.979,true
-4fIWvT19w9PR0VVBuPYpWA,Haven't Met You Yet,Michael Bublé,2009-10-06,244586,3068965371,Haven't Met You Yet (Sing-a-Long with Michael Bublé),Michael Bublé,245000,2025-01-10,0.986,true
-06hsdMbBxWGqBO0TV0Zrkf,Cotton Eye Joe,Rednex,1994-08-12,194000,419139102,Cotton Eye Joe,Rednex,194000,1994-08-12,1,true
-2i0AUcEnsDm3dsqLrFWUCq,Tonight Tonight,Hot Chelle Rae,2011-11-25,200466,14567024,Tonight Tonight,Hot Chelle Rae,200000,2011-11-25,0.984,true
-6UelLqGlWMcVH1E5c4H7lY,Watermelon Sugar,Harry Styles,2019-12-13,173991,830336922,Watermelon Sugar,Harry Styles,173000,2019-12-13,0.967,true
-27u7t9d7ZQoyjsCROHuZJ3,Tick Tock (feat. 24kGoldn),Clean Bandit,2020-08-21,178373,1053930962,Tick Tock (feat. 24kGoldn),Clean Bandit,178000,2020-08-21,0.988,true
-3XY0oIVf2roUFIwkzjBgwt,I Only Wanna Be with You,Bay City Rollers,1976,216906,559240,I Only Wanna Be with You,Bay City Rollers,217000,2004-04-03,0.997,true
-6ToFxXRBtl5TJFEyIoYK3f,Mirrors - Radio Edit,Justin Timberlake,2013-02-11,277185,65372358,Mirrors (Radio Edit),Justin Timberlake,277000,2013-03-13,0.994,true
-5YbgcwHjQhdT1BYQ4rxWlD,Don't Worry Be Happy,Bobby McFerrin,1997-01-01,292400,3127387,Don't Worry Be Happy,Bobby McFerrin,288000,1988-03-23,0.853,false
-1lfjTOtTRUDkzcmahA4lcs,"I'll Be There for You (Theme from ""Friends')",The Rembrandts,1995,187293,769477,I'll Be There for You (Theme from Friends) (Single Version),The Rembrandts,189000,2006-06-20,0.943,true
-31bf9SEOppLU6lQ85d8om6,Ghetto Supastar (That is What You Are) (feat. Ol' Dirty Bastard & Mýa),Pras,1998-10-03,261133,626546,Ghetto Supastar (That is What You Are) (feat. Ol' Dirty Bastard & Mýa),Pras,261000,1998-10-03,0.996,true
-2EBCVPNAG46nbgs6jXPGvv,Starships,Nicki Minaj,2012-01-01,210626,28852751,Starships,Nicki Minaj,210000,2012-05-15,0.979,true
-3unsLiH5FXmaDWtT5Imolu,Fallin',Alicia Keys,2001-06-26,210200,959183,Fallin',Alicia Keys,208000,2001-06-05,0.927,true
-4t1fWWJQs5V9YErfsrDslC,Cryin',Aerosmith,1993-01-01,308560,2246520677,Cryin',Aerosmith,308000,1993-04-20,0.981,true
-5tf1VVWniHgryyumXyJM7w,Sugar (feat. Francesco Yates),Robin Schulz,2015-09-25,219043,107471416,Sugar (feat. Francesco Yates),Robin Schulz,219000,2015-09-25,0.999,true
-3EFb1qDgIqf9MegIryKtDj,"Monday, Monday - Single Version",The Mamas & The Papas,1966-03,208293,5984651,"Monday, Monday",The Mamas & The Papas,206000,2010-03-29,0.924,true
-0yfNXxlyXdmP0ue1iJijx1,Come Undone,Duran Duran,1993-02-15,256519,3166606,Come Undone,Duran Duran,256000,1993-02-15,0.983,true
-5eTaQYBE1yrActixMAeLcZ,Miracle (with Ellie Goulding),Calvin Harris,2023-03-10,186496,2182322087,Miracle,Calvin Harris,186000,2023-03-10,0.983,true
-3ZFTkvIE7kyPt6Nu3PEa7V,Hips Don't Lie (feat. Wyclef Jean),Shakira,2005-11-28,218093,15643690,Hips Don't Lie - Bamboo (feat. Wyclef Jean),Shakira,216000,2006-05-05,0.93,true
-2mTiKaGdMPA4wfOGGUroE5,When a Man Loves a Woman - Mono,Percy Sledge,1966,173662,727540,When a Man Loves a Woman,Percy Sledge,173000,2005-02-08,0.978,true
-1H5tvpoApNDxvxDexoaAUo,Who Let The Dogs Out,Baha Men,2000,198400,3389258,Who Let The Dogs Out,Baha Men,196000,2006-03-07,0.92,true
-5AhRNIjYPBleR1lfHphcrE,The Edge of Heaven,Wham!,1986-07-01,270800,14525094,The Edge of Heaven,Wham!,277000,1986-11-25,0.793,false
-4hLk7Bjz1XJWNDiqovvgBW,Sylvia's Mother,Dr. Hook,1972,228333,569737,Sylvia's Mother,Dr. Hook & The Medicine Show,229000,2005-07-26,0.829,false
-5QTxFnGygVM4jFQiBovmRo,(Don't Fear) The Reaper,Blue Öyster Cult,1976,308123,82692320,(Don't Fear) The Reaper,Blue Öyster Cult,308000,2012-04-17,0.996,true
-6PbJ1H3yLkRLrQRsRbQOso,Hit Me with Your Rhythm Stick,Ian Dury,1987-01-01,223840,3223178421,Hit Me with Your Rhythm Stick,Ian Dury,223000,1979-05-18,0.972,true
-44JITu0xanJn3TLMQZJw0G,She's Not There,Santana,1977-10-01,248470,77879711,She's Not There,Santana,246000,1977-10-01,0.918,true
-7bYZBVrnRfqeaPbhRyEvK3,Thrift Shop (feat. Wanz),Macklemore & Ryan Lewis,2012-10-09,235613,61424042,Thrift Shop (feat. Wanz),Macklemore & Ryan Lewis,235000,2013-01-14,0.98,true
-4FUNMAuSJbxKI6vnpWtajt,Samson And Delilah,Middle Of The Road,1989-07-13,181600,1713159107,Samson And Delilah,Middle of the Road,182000,1972-01-01,0.987,true
-3yfqSUWxFvZELEM4PmlwIR,The Real Slim Shady,Eminem,2000-05-23,284200,1109737,The Real Slim Shady,Eminem,284000,2005-11-21,0.993,true
-08GOw3NsrJ0LsCCeyqzt3b,Thank You For The Music,ABBA,1977,229453,884045,Thank You For The Music,ABBA,229000,2008-06-02,0.985,true
-5LFzj73ZwSep0377OQj4bp,Circle of Life,Elton John,2011-01-01,292413,81105456,Circle of Life,Elton John,292000,2014-07-22,0.986,true
-11LmqTE2naFULdEP94AUBa,Heart-Shaped Box,Nirvana,1993-09-21,281160,70466227,Heart-Shaped Box,Nirvana,281000,2013-09-24,0.995,true
-2PlI7o2iEjMytXSVPPiKbl,Sugar Me,Lynsey De Paul,1973-03-10,220133,3785927062,Sugar Me,Lynsey De Paul,220000,2026-01-28,0.996,true
-3SFXsFpeGmBTtQvKiwYMDA,Pretty Fly (For A White Guy),The Offspring,1998-11-16,188666,137233982,Pretty Fly (For A White Guy),The Offspring,189000,2016-12-02,0.989,true
-70eDxAyAraNTiD6lx2ZEnH,Ex's & Oh's,Elle King,2015-02-13,202177,94753848,Ex's & Oh's,Elle King,201000,2015-02-13,0.961,true
-0R03f3Axt495bkgGhivLEe,What Goes Around...Comes Around - Radio Edit,Justin Timberlake,2006-12-19,313133,82299064,What Goes Around...Comes Around (Radio Edit),Justin Timberlake,313000,2007-01-16,0.996,true
-1hwJKpe0BPUsq6UUrwBWTw,Boulevard of Broken Dreams,Green Day,2004,261266,6611231,Boulevard of Broken Dreams,Green Day,261000,2009-06-16,0.991,true
-3qjXFLKMp4zfMmugEGPaBx,I'm Alive,Céline Dion,2002,210226,14552292,I'm Alive,Céline Dion,210000,2008-10-24,0.992,true
-0AQqrtK1pULuwZUXhwaaDz,All By Myself,Eric Carmen,1975-11-03,429996,391680222,All By Myself,Eric Carmen,430000,1975-11-03,1,true
-7GZim9NjDWBBzSOIqSd0Hp,Goodnight Girl,Wet Wet Wet,1992-01-27,221266,1448958702,Goodnight Girl,Wet Wet Wet,221000,2021-11-05,0.991,true
-3dkIE8P7hvl3tHl9KSb6dA,"Non, je ne regrette rien",Édith Piaf,1991-07-22,142280,3156614,"Non, je ne regrette rien",Édith Piaf,142000,2003-02-28,0.991,true
-4tCtwWceOPWzenK2HAIJSb,Work from Home (feat. Ty Dolla $ign),Fifth Harmony,2016-05-27,214477,125513414,Work from Home (feat. Ty Dolla $ign),Fifth Harmony,217000,2016-05-27,0.916,true
-623ZeL2lWuz5v03TVkRBZa,Private Dancer - Single Edit,Tina Turner,1991-01-01,242480,3120269,Private Dancer (Single Edit),Tina Turner,242000,2005-09-30,0.984,true
-3hb2ScEVkGchcAQqrPLP0R,Photograph,Nickelback,2005-09-26,258920,71828722,Photograph,Nickelback,259000,2013-11-01,0.997,true
-4QHfFzsVXbLewUmI2UMel5,I've Seen That Face Before (Libertango),Grace Jones,1981,270466,1359256602,Esta Cara Me Es Conocida (I've Seen That Face Before (Libertango)) (Remastered 2013),Grace Jones,272000,2021-05-07,0.617,false
-4Puh2M4qWDAY5qYMdIYic1,I Won't Let You Down,Ph.D.,2012-07-13,229440,1191387212,I Won't Let You Down,Ph.d.,242000,1981-01-01,0.581,false
-0B9x2BRHqj3Qer7biM3pU3,You're The One That I Want - From “Grease”,John Travolta,1978-04-04,169840,781563062,You're The One That I Want (From “Grease”),John Travolta,169000,2019-10-25,0.972,true
-5RzFJd6W40SDTyZkX6xx45,I Know You Want Me (Calle Ocho),Pitbull,2009-08-31,237120,4216277,I Know You Want Me (Calle Ocho),Pitbull,237000,2009-08-31,0.996,true
-3gIwZZv9V6tgtwCcCkw6Z6,Two Can Play That Game,Bobby Brown,1992-08-24,299862,538655752,Two Can Play That Game,Bobby Brown,299000,2018-08-10,0.971,true
-1PckUlxKqWQs3RlWXVBLw3,About Damn Time,Lizzo,2022-04-14,191822,1818665207,About Damn Time,Lizzo,191000,2022-07-15,0.973,true
-5w1ingzqrsJka9nlnEFB64,Nights In White Satin,The Moody Blues,2017-05-19,264997,366450991,Nights In White Satin,The Moody Blues,265000,2017-06-02,1,true
-7iWIdiJlKvJ4PjFYVrWLUU,Avalon,Roxy Music,1982-05-01,256840,3364099,Avalon,Roxy Music,256000,2003-03-03,0.972,true
-5UU5FbITNm5OunvHQdsKME,"When the Going Gets Tough, The Tough Get Going",Billy Ocean,2010-04-26,248000,6071028,"When the Going Gets Tough, The Tough Get Going",Billy Ocean,245000,2010-04-26,0.9,true
-4TsmezEQVSZNNPv5RJ65Ov,Pon de Replay,Rihanna,2005-08-29,246960,2953166,Pon de Replay,Rihanna,246000,2005-08-12,0.968,true
-4BbxSTDqfnX76DtwZLHuJb,The Boy Does Nothing,Alesha Dixon,2008-10-31,214906,2475886,The Boy Does Nothing,Alesha Dixon,212000,2008-10-31,0.903,true
-0XvOoNb9zZOwFIOM0mwbiq,I Wanna Be the Only One (feat. Bebe Winans),Eternal,1997-03-17,216693,3151970,I Wanna Be the Only One (feat. Bebe Winans),Eternal,216000,1997-10-20,0.977,true
-2sX7lJXsOYGP1Us6CqM9t1,Little Bit of Love,Tom Grennan,2021-01-08,226268,1472881752,Little Bit of Love,Tom Grennan,226000,2021-09-03,0.991,true
-0vWUhCPxpJOJR5urYbZypB,Hypnotized,Purple Disco Machine,2020-04-08,195704,2321056295,Paradise,Sophie and the Giants,197000,2023-06-16,0.305,false
-6dgWWAs5yhWPOtvE1zuoQ1,Big Girls Don't Cry (Personal),Fergie,2006-09-13,268120,882296,Big Girls Don't Cry (Personal),Fergie,268000,2015-01-06,0.996,true
-0A9mHc7oYUoCECqByV8cQR,Animals,Martin Garrix,2013-06-17,304228,2102633427,Animals,Martin Garrix,304000,2013-06-17,0.992,true
-1P17dC1amhFzptugyAO7Il,Look What You Made Me Do,Taylor Swift,2017-11-10,211853,435491492,Look What You Made Me Do,Taylor Swift,211000,2017-11-17,0.972,true
-5xQr5TxQ77siaKfuyiJbT0,Hands Up - Single Version,Ottawan,1980-01-01,208573,1436220782,Hands Up (Single Version),Ottawan,208000,1980-01-01,0.981,true
-3jGTua1brraVUrUOioMqLS,Babe,Take That,1993-10-25,291506,848872352,Babe,Take That,291000,1993-10-25,0.983,true
-3Z2tPWiNiIpg8UMMoowHIk,We Are The World,U.S.A. For Africa,1985-01-01,427333,11118881,We Are The World,U.S.A. for Africa,427000,1985-01-01,0.989,true
-06JokgprGDKrtZ1eP6z2CQ,Take Good Care Of My Baby,Bobby Vee,1962-02-01,149800,468638012,Take Good Care of My Baby (Remastered),Bobby Vee,148000,2018-01-28,0.94,true
-1lbXEepatjRVjoG8pZMtdp,Dreams,Fleetwood Mac,1988-11-22,254453,63480987,Dreams (2004 Remaster),Fleetwood Mac,257000,1977-02-04,0.915,true
-0bMbDctzMmTyK2j74j3nF3,"Alone, Pt. II",Alan Walker,2019-12-27,179052,829185532,"Alone, Pt. II",Alan Walker,179000,2019-12-27,0.998,true
-359CiGkSa8dE8vsqd67IWL,Vaya Con Dios,Les Paul,2005-01-01,173306,3532600,Vaya Con Dios,Les Paul,170000,1992-07-20,0.89,false
-2bbeNsFmjZqdoDhjLsKNWe,Bailamos,Enrique Iglesias,1999-11-23,214066,2279352,"Bailamos (From ""Wild Wild West"")",Enrique Iglesias,212000,2000-07-24,0.931,true
-1r9QBciQVM1BnW72cQUA4R,Lay Back in the Arms of Someone,Smokie,1977,245106,96061570,Lay Back in the Arms of Someone,Smokie,244000,2015-03-27,0.963,true
-0OsWMTxDjtpmJjX43113oq,The Reflex,Duran Duran,1998-11-03,266933,3130428,The Reflex,Duran Duran,266000,1998-11-03,0.969,true
-7sZUHAC6nadme4EwrLe99Q,Summertime Sadness,Lana Del Rey,2012-01-30,264773,1550803182,Summertime (Imanbek Remix),Lana Del Rey,263000,2021-11-19,0.686,false
-1HLegA4MSL8HYheQaZLefi,Après toi,Vicky Leandros,2012-01-01,209693,103472552,Après toi,Vicky Leandros,211000,2015-07-24,0.956,true
-1lZSR5NKeNGuCPSTNL7BhW,A Guy Is a Guy,Doris Day,1999-06-01,159506,982994192,A Guy Is a Guy,Doris Day,160000,2020-06-12,0.984,true
-3PzsbWSQdLCKDLxn7YZfkM,I'm On Fire,Bruce Springsteen,1984-06-04,159313,15586369,I'm On Fire,Bruce Springsteen,156000,1984-06-04,0.89,false
-5T0FdfvcOuzsRsQhcbWAH8,Jeanny,Falco,1999-01-25,352293,142334591,Jeanny,Falco,355000,2017-02-17,0.91,true
-6vRDTaPLjpDAwj4ETixyeX,Funny Funny,Sweet,1971-11-27,168000,107736836,Funny Funny,Sweet,165000,2015-09-25,0.9,true
-37R0bQOQj5a7DOqh1TGzvB,One Call Away,Charlie Puth,2016-01-29,194453,117797204,One Call Away,Charlie Puth,194000,2016-01-29,0.985,true
-3vSn1frPgFcRXrjWOfhMLl,Be My Lover,La Bouche,2003-03-28,240866,4096754,Be My Lover,La Bouche,240000,2009-08-31,0.971,true
-7982sGZuvo5OXsY6REzgIn,Boom Clap,Charli xcx,2014-12-15,169866,79590714,Boom Clap,Charli xcx,169000,2014-06-16,0.971,true
-3YVPpVJvJG2EauXurPA90F,Tell It to My Heart,Taylor Dayne,1988-01-19,220880,2477190871,Tell It To My Heart,Taylor Dayne,220000,2018-07-17,0.971,true
-1058fW9H3fZA6QjYCdOBad,Don't Go Yet,Camila Cabello,2021-07-23,164842,1438790502,Don't Go Yet,Camila Cabello,164000,2021-07-23,0.972,true
-0n2nEtLP3OzDdi12ziIekx,SOS,Avicii,2019-04-10,157202,660953132,SOS,Avicii,157000,2019-04-10,0.993,true
-4n8iSiSWRdaSeSpJMbdk9O,Jessie,Joshua Kadison,1993-01-01,319026,3126311,Jessie,Joshua Kadison,318000,1993-05-18,0.966,true
-0YN4BbP8czMk6QiL62qnWT,Jesus He Knows Me - 2007 Remaster,Genesis,1991-11-11,256519,14639815,Jesus He Knows Me (2007 Remaster),Genesis,256000,1991-11-11,0.983,true
-1kgdslQYmeTR4thk9whoRw,Tears in Heaven,Eric Clapton,1992-01-10,271760,4654895,Tears in Heaven,Eric Clapton,271000,1992-01-10,0.975,true
-4B0JvthVoAAuygILe3n4Bs,What Do You Mean?,Justin Bieber,2015-11-13,205680,112662364,What Do You Mean?,Justin Bieber,205000,2015-11-13,0.977,true
-6kTakcO9wwXh8tEqmJSV8h,"How Come, How Long (feat. Stevie Wonder)",Babyface,1996-10-29,315093,70857327,"How Come, How Long (feat. Stevie Wonder)",Babyface,315000,1996-10-22,0.997,true
-6RX5iL93VZ5fKmyvNXvF1r,Irreplaceable,Beyoncé,2007-05-29,227853,13131048,Irreplaceable,Beyoncé,227000,2007-05-29,0.972,true
-1d2eMMrAuIsw85u3YklKoc,Toosie Slide,Drake,2020-04-02,247058,919708552,Toosie Slide,Drake,247000,2020-04-03,0.998,true
-37mk7t1x4VmKmmqgRU8E2w,Sunrise,Simply Red,2012-10-01,199040,75814706,Sunrise,Simply Red,199000,2012-10-01,0.999,true
-45Ia1U4KtIjAPPU7Wv1Sea,Are You Gonna Go My Way,Lenny Kravitz,1993-03-09,211933,3107395,Are You Gonna Go My Way,Lenny Kravitz,210000,2007-05-22,0.936,true
-1gVgkQFOKa8Wc1HYsJtPdH,More Than Words,Extreme,1990-01-01,334106,906621,More Than Words,Extreme,333000,2007-09-10,0.963,true
-1KZyVnyptQcPzkx7ELCnZC,Hold Back The River,James Bay,2015-03-20,238746,89824821,Hold Back The River,James Bay,239000,2014-11-17,0.992,true
-4F2t297QK40XFcIHqkmLHs,I Wish It Would Rain Down - 2016 Remaster,Phil Collins,1989-11-20,327746,134036250,I Wish It Would Rain Down (2016 Remaster),Phil Collins,328000,2016-10-14,0.992,true
-3l3xTXsUXeWlkPqzMs7mPD,End Of The Road,Boyz II Men,1991-04-30,351466,2426056,End Of The Road,Boyz II Men,349000,2002-01-27,0.918,true
-5CdJveJgiGXoGwDFqF6afp,Freak Me,Silk,1992,274533,3822013,Freak Me,Silk,274000,2009-07-14,0.982,true
-4f4RRYN3R7glPElFjeoUnC,The Night Chicago Died,Paper Lace,2008-06-01,203333,1226497,The Night Chicago Died,Paper Lace,203000,2008-06-01,0.989,true
-3nqQXoyQOWXiESFLlDF1hG,Unholy (feat. Kim Petras),Sam Smith,2022-09-22,156943,1905751117,Unholy,Sam Smith,157000,2022-09-22,0.998,true
-4bO6DljpuAeQh6HS20i0I5,Money For Nothing,Dire Straits,1985-05-13,504333,2514681,Money For Nothing,Dire Straits,505000,2005-11-07,0.978,true
-315aBOUD3xtj7sUMXtRgMV,In The Stars,Benson Boone,2024-04-05,216410,1732735297,In The Stars,Benson Boone,216000,2022-04-29,0.986,true
-5eZcaAVCwEAmqP4b9cZAZf,If I Let You Go - Radio Edit,Westlife,2011-11-21,221855,1170251852,If I Let You Go (Radio Edit),Westlife,218000,2011-11-21,0.872,false
-2QsoVMTKj5m5kgztTOep98,Hey Baby,No Doubt,2001-12-11,207040,623730022,Hey Baby,No Doubt,207000,2019-02-01,0.999,true
-72M1VRh6Qyq6nOIABIPtVw,Fading Like A Flower (Every Time You Leave),Roxette,1991-03-29,230680,3098303,Fading Like A Flower (Every Time You Leave),Roxette,230000,2002-11-04,0.977,true
-3PfIrDoz19wz7qK7tYeu62,Don't Start Now,Dua Lipa,2020-03-27,183290,1124841652,Don't Start Now,Dua Lipa,183000,2020-03-27,0.99,true
-76E0QcBrJSXr9wzAA8Xzgi,Yesterday,The Beatles Greatest Hits Performed By The Frank Berman Band,2010-11-29,133375,,,,,,0,false
-0VjIjW4GlUZAMYd2vXMi3b,Blinding Lights,The Weeknd,2020-03-20,200040,908604612,Blinding Lights,The Weeknd,200000,2020-03-20,0.999,true
-1rfofaqEpACxVEHIZBJe6W,Havana (feat. Young Thug),Camila Cabello,2018-01-12,217308,447098092,Havana (feat. Young Thug),Camila Cabello,216000,2018-01-12,0.956,true
-5N3hjp1WNayUPZrA8kJmJP,Please Please Please,Sabrina Carpenter,2024-06-06,186365,2831602002,Please Please Please,Sabrina Carpenter,186000,2024-06-07,0.988,true
-4I7DV3MIgxJGlObiy9s6nx,That Don't Impress Me Much,Shania Twain,1999-11-09,238706,731732422,That Don't Impress Me Much,Shania Twain,239000,2019-08-20,0.99,true
-4S1VYqwfkLit9mKVY3MXoo,Forever Young,Alphaville,1984,226706,698274,Forever Young,Alphaville,226000,2005-02-22,0.976,true
-6y0Etr2KJr0sdcEp7ajoUK,Cosmic Girl - Remastered 2013,Jamiroquai,1996-09-09,244146,747399482,Cosmic Girl,Jamiroquai,244000,1996-09-09,0.995,true
-5UIq2zbapMbSU7Z2SEq8j0,Crazy,Patsy Cline,2019-09-06,162426,910546232,Crazy,Patsy Cline,163000,2019-07-22,0.981,true
-5AoBNJQDXXEnIJGjJjZu3y,Just Another Day,Jon Secada,1992-01-01,327426,3359659,Just Another Day,Jon Secada,325000,2005-12-14,0.919,true
-6diFcq4UcYDlBeRVqOCWY1,Shut Up,Black Eyed Peas,2003,296186,1697351887,Shut Up,Black Eyed Peas,295000,2022-04-01,0.96,true
-6bFsQ6yOp3z5mGNkhWP0P1,You Give Me Something,James Morrison,2006-01-01,213173,1575966,You Give Me Something,James Morrison,216000,2006-09-11,0.906,true
-5uQ7de4EWjb3rkcFxyEOpu,Belong Together,Mark Ambor,2024-02-16,148317,2676462772,Belong Together,Mark Ambor,148000,2024-02-26,0.989,true
-1eqGYJJr2z2GXK1i0hD3BC,Love Letters In The Sand,Pat Boone,1993-01-01,134560,6089527,Love Letters in the Sand,Pat Boone,134000,2009-02-11,0.981,true
-0EUhmjEAQApjjbss7S8h1F,Unpretty,TLC,1999-05-17,279256,1076856,Unpretty,TLC,278000,1999-02-23,0.958,true
-1789Nv2WZXHDuhwdZ0jqHZ,Overcome,Live,2001-01-01,256066,1102546,Overcome,Live,255000,2004-11-15,0.964,true
-4LJcNiq2pBb8OeqrGdBJQw,I'm Sorry,Brenda Lee,1960-08-01,161546,11973520,I'm sorry,Brenda Lee,162000,2011-05-02,0.985,true
-1I6q6nwNjNgik1Qe8Oi0Y7,Do You Really Want To Hurt Me,Culture Club,1982-09-01,262173,3152785,Do You Really Want To Hurt Me,Culture Club,262000,2003-03-01,0.994,true
-5E4jBLx4P0UBji68bBThSw,Another Love,Tom Odell,2013-06-24,244360,65723649,Another Love,Tom Odell,243000,2013-06-24,0.955,true
-4qu63nuBpdn0qHUHuObEj1,Leave Before You Love Me (with Jonas Brothers),Marshmello,2021-05-21,154983,1379257332,Leave Before You Love Me,Marshmello,155000,2021-05-21,0.999,true
-5K52YrogiliMuDnh8uYNOc,You Won't Find Another Fool Like Me,The New Seekers,1974-01-01,192760,486567392,You Won't Find Another Fool Like Me,The New Seekers,192000,1974-01-01,0.975,true
-6vcNJUWtUPB0hKC6VbZriY,San Francisco (Be Sure to Wear Flowers in Your Hair) - Single Version,Scott McKenzie,1967-07-16,178506,869731,San Francisco (Be Sure to Wear Flowers in Your Hair) (Single Version),Scott McKenzie,179000,1967-07-16,0.984,true
-1BkY0N8ChFk2mdLbAUu8ZK,Pass The Dutchie,Musical Youth,1994-02-28,205426,2234298,Pass The Dutchie,Musical Youth,203000,2003-10-13,0.919,true
-1A6Kwtsg3JWKU2KWM2udpM,I'm Not In Love,10cc,2002-01-01,368226,1581601,I'm Not In Love,10cc,366000,1997-07-14,0.926,true
-7DH5dXVuQaqcKf9oTy9oUN,He'll Have to Go,Jim Reeves,1997-02-14,138640,995204,He'll Have to Go,Jim Reeves,137000,1999-10-25,0.945,true
-6bLopGnirdrilrpdVB6Um1,The Greatest,Sia,2016-10-21,210906,134533250,The Greatest,Sia,210000,2016-10-21,0.97,true
-7kUyEpjTz8Q1loiC1xlF07,Rhinestone Cowboy,Glen Campbell,1987-01-01,197826,3476217,Rhinestone Cowboy,Glen Campbell,195000,2007-07-31,0.906,true
-41L3O37CECZt3N7ziG2z7l,Yummy,Justin Bieber,2020-01-03,210426,845095592,Yummy,Justin Bieber,208000,2020-01-03,0.919,true
-0ntQJM78wzOLVeCUAW7Y45,Sex on Fire,Kings of Leon,2008-09-23,203346,15531170,Sex on Fire,Kings of Leon,203000,2008-09-19,0.988,true
-1bWrJnsvHCo8vsXWaatWIs,The Promise You Made,Cock Robin,1985-05-01,235373,895054,The Promise You Made,Cock Robin,232000,2000-11-26,0.888,false
-18AXbzPzBS8Y3AkgSxzJPb,In the Air Tonight - 2015 Remaster,Phil Collins,1981-01-01,336453,134036212,In the Air Tonight (2015 Remaster),Phil Collins,335000,2016-10-14,0.952,true
-2dpO3NteNWUDL2S9e0t0Mi,Make Me Smile (Come up and See Me) - 2014 Remaster,Steve Harley,1975-03-22,239213,1798616887,Make Me Smile (Come up and See Me) (2014 Remaster),Steve Harley,239000,1975-03-22,0.993,true
-0UaMYEvWZi0ZqiDOoHU3YI,Lose Control (feat. Ciara & Fat Man Scoop),Missy Elliott,2005-07-04,226863,662589,Lose Control (feat. Ciara & Fat Man Scoop),Missy Elliott,226000,2005-07-04,0.971,true
-5o0osRx8kYJTOqlOSggr9Z,Carry You Home,Alex Warren,2024-09-27,166880,2930803951,Carry You Home (feat. Ella Henderson),Alex Warren,166000,2024-08-09,0.971,true
-4vl2zwXsTmAxgu9iY0g6UK,I Don't Want to Be,Gavin DeGraw,2003-07-21,217760,570585,I Don't Want to Be,Gavin DeGraw,218000,2003-05-26,0.992,true
-2AP52g6U0MijxNHjlaB3Qa,Itsy Bitsy Teeny Weeny Yellow Polka Dot Bikini,Brian Hyland,2021-08-18,144274,1502169122,Itsy Bitsy Teeny Weeny Yellow Polka Dot Bikini,Brian Hyland,144000,2021-08-18,0.991,true
-2RChe0r2cMoyOvuKobZy44,Always,Bon Jovi,1994-10-18,353026,538586982,Always,Bon Jovi,352000,2018-08-10,0.966,true
-6nek1Nin9q48AVZcWs9e9D,Paradise,Coldplay,2011-10-24,278719,14299589,Paradise,Coldplay,278000,2011-10-19,0.976,true
-44BmNSqH9uZV5OfIjGcER3,River Deep - Mountain High,Ike & Tina Turner,1966-01-01,214880,115704642,River Deep - Mountain High,Ike & Tina Turner,216000,2015-12-18,0.963,true
-5xl5582IihbEZAnfj0xyso,Straight Up,Paula Abdul,1988-01-01,251466,3109328,Straight Up,Paula Abdul,251000,2007-05-08,0.984,true
-4OSBTYWVwsQhGLF9NHvIbR,Rolling in the Deep,Adele,2011-01-24,228093,8086126,Rolling in the Deep,Adele,228000,2011-01-24,0.997,true
-1ctdfJSzp6qF2iDAVdDrfl,About You Now,Sugababes,2007-01-01,212400,911356,About You Now,Sugababes,212000,2007-10-01,0.987,true
-3Gf5nttwcX9aaSQXRWidEZ,Ride Wit Me,Nelly,2000-06-27,291781,7292333,Ride Wit Me,Nelly,291000,2009-02-04,0.974,true
-5tmkX2fJ7KUAnMz3W1ibEr,Manchild,Neneh Cherry,1989-01-01,232333,3324537,Manchild,Neneh Cherry,231000,1992-07-11,0.956,true
-2QfiRTz5Yc8DdShCxG1tB2,Johnny B. Goode,Chuck Berry,1959-07-01,161560,2689636,Johnny B. Goode,Chuck Berry,162000,2008-11-15,0.985,true
-5ubvP9oKmxLUVq506fgLhk,Stayin Alive,Bee Gees,2020-12-11,285373,139138743,Stayin Alive,Bee Gees,284000,2016-12-31,0.954,true
-2yBVeksU2EtrPJbTu4ZslK,What a Fool Believes,The Doobie Brothers,1978,223866,4688887,What a Fool Believes,The Doobie Brothers,219000,1995-06-27,0.838,false
-1exLL81vN8mD55M9HMOt1t,Nothing's Gonna Change My Love For You,Glenn Medeiros,1986-01-01,231586,1586991322,Nothing's Gonna Change My Love For You,Glenn Medeiros,231000,1986-01-01,0.98,true
-1qPbGZqppFwLwcBC1JQ6Vr,Wonderwall,Oasis,1995-10-02,258906,985745702,Wonderwall,Oasis,258000,1995-10-02,0.97,true
-5Ihd9HrPvOADyVoonH9ZjB,Un-Break My Heart,Toni Braxton,1996-06-18,270333,67163992,Un-Break My Heart,Toni Braxton,270000,1996-06-18,0.989,true
-4BFMQ15vXr626UOoZL8bUI,"(I've Had) The Time of My Life - From ""Dirty Dancing"" Soundtrack",Bill Medley,2004-07-13,289066,2847445,"(I've Had) The Time of My Life (From ""Dirty Dancing"" Soundtrack)",Bill Medley,287000,2009-01-29,0.931,true
-6iXQrhhgBisdfvS34EMTZ3,Mandy,Barry Manilow,1974,213333,548250,Mandy,Barry Manilow,213000,2006-05-08,0.989,true
-3xl7PsO7Hzuig6To9FgDm6,Left Outside Alone,Anastacia,2004,257426,575228,Left Outside Alone,Anastacia,257000,2005-10-25,0.986,true
-0GONea6G2XdnHWjNZd6zt3,Summer Of '69,Bryan Adams,1984-11-05,216053,88902741,Summer Of '69,Bryan Adams,215000,2014-11-24,0.965,true
-18QuuMKFKOBZPRtt2G2qBU,Que sera mi vida,Gibson Brothers,2005-09-05,222426,61527377,Que Sera Mi Vida,Gibson Brothers,222000,2014-05-17,0.986,true
-4Dq749x2QP6OXTURJ9GGY8,The Tears Of A Clown,Smokey Robinson & The Miracles,1967-08-29,181800,613088742,The Tears Of A Clown,Smokey Robinson & The Miracles,181000,2019-01-11,0.973,true
-60L8m3PCDp0cTytHjUe0qW,Pump up the Volume,M/A/R/R/S,2011-06-24,246213,1095177162,"Pump Up The Volume (7"")",M/A/R/R/S,250000,1992-01-01,0.874,false
-49sFew6AZ9ItgmIHCcabm0,Big Log,Robert Plant,2019-08-16,303706,773073,Big Log (2006 Remaster),Robert Plant,304000,2007-05-21,0.99,true
-4hQ6UGyWQIGJmHSo0J88JW,Back To You - From 13 Reasons Why – Season 2 Soundtrack,Selena Gomez,2018-05-10,207904,499988792,Back To You,Selena Gomez,207000,2018-05-18,0.97,true
-22VdIZQfgXJea34mQxlt81,Can't Feel My Face,The Weeknd,2015-08-28,213520,106506516,Can't Feel My Face,The Weeknd,215000,2015-08-28,0.951,true
-2RlgNHKcydI9sayD2Df2xp,Mr. Blue Sky,Electric Light Orchestra,1977,303820,112662184,Mr. Blue Sky,Electric Light Orchestra,305000,2015-11-13,0.961,true
-6wpGqhRvJGNNXwWlPmkMyO,I Still Haven't Found What I'm Looking For,U2,1987-03-03,277476,912481,I Still Haven't Found What I'm Looking For (Remastered 2007),U2,277000,2007-11-20,0.984,true
-0iGckQFyv6svOfAbAY9aWJ,Hot N Cold,Katy Perry,2008-06-17,220226,3160142,Hot N Cold,Katy Perry,220000,2008-11-24,0.992,true
-6ZNw9Cnc85OeHZrjMAZJfY,Goodbye,Spice Girls,2000-01-01,275426,3135706,Goodbye,Spice Girls,275000,2000-11-06,0.986,true
-3ldG6XCLDXxWg1N6XhrSKo,Shy Guy,Diana King,1995-04-14,258560,13165731,Shy Guy,Diana King,259000,2002-09-30,0.985,true
-6Up545NUflOiXo8cEraH49,You Say,Lauren Daigle,2018-09-07,274693,576250922,You Say (Tu Dices),Lauren Daigle,275000,2018-10-25,0.99,true
-5YZuePCawcrg0DJrWovPu7,Witch Doctor,Cartoons,2005,187453,3104924,Witch Doctor (Radio Mix),Cartoons,187000,1998-09-24,0.985,true
-1RmgLVx1f90AuMnqRHZS5j,Come Back and Stay,Paul Young,2003-07-01,263373,582418,Come Back and Stay,Paul Young,262000,2003-07-01,0.954,true
-5IVuqXILoxVWvWEPm82Jxr,Crazy In Love (feat. JAŸ-Z),Beyoncé,2003-06-24,236133,609244,Crazy In Love (feat. JAŸ-Z),Beyoncé,235000,2003-06-24,0.962,true
-6tCe4Te0w9dtIDO68FpFUA,Boogie Nights - Single Version,Heatwave,1977-06-27,220573,96540014,Boogie Nights,Heatwave,220000,2015-03-10,0.981,true
-17OqI90oTFZ3J8PVu6j07V,Voulez-Vous,ABBA,1979,309173,884040,Voulez-Vous,ABBA,305000,2008-06-02,0.861,false
-0e9yNhxYfJul6sQ8Cizr1B,The Climb,Miley Cyrus,2009-01-01,237066,85205798,The Climb (Hybrid Pop Mix),Miley Cyrus,238000,2009-04-10,0.969,true
-0G21yYKMZoHa30cYVi1iA8,Welcome To The Jungle,Guns N' Roses,1987-07-21,273480,518458092,Welcome To The Jungle,Guns N' Roses,271000,2018-06-29,0.917,true
-4OjJAGDDZTLlTNeOMBl7UM,Volare (Nel Blu di Pinto di Blu),Gipsy Kings,1989-05-01,218520,958716372,Volare (Nel Blu di Pinto di Blu),Gipsy Kings,218000,2012-08-27,0.983,true
-6HxweNytuEQdmGeVtZPZz3,The Seed (2.0),The Roots,2002,267933,1140883672,The Seed (2.0),The Roots,268000,2020-11-20,0.998,true
-4DEAiNBvq5yBy7NzpVc02h,Georgia on My Mind,Ray Charles,2011-09-20,215120,136308028,Georgia on My Mind,Ray Charles,213000,2016-12-16,0.929,true
-4dT3qLUU6fFUmomLzk2cUA,Freedom! '90 - Remastered,George Michael,1998-11-09,388680,10392088,Freedom! '90 (Remastered),George Michael,390000,2011-04-04,0.956,true
-18GiV1BaXzPVYpp9rmOg0E,Blowin' in the Wind,Bob Dylan,1963-05-27,168756,75768709,Blowin' in the Wind,Bob Dylan,167000,2014-03-25,0.941,true
-40bm28QcJT5My540ymSQ2y,Untouched,The Veronicas,2007-10-30,255360,904320,Untouched,The Veronicas,255000,2007-10-30,0.988,true
-4w3tQBXhn5345eUXDGBWZG,9 to 5,Dolly Parton,1980,166749,992937,9 to 5,Dolly Parton,165000,1980-11-17,0.942,true
-1DFdbWXLe4D2MHvBfIPQKQ,Rikki Don't Lose That Number,Steely Dan,1985-01-01,272133,75785436,Rikki Don't Lose That Number,Steely Dan,271000,2009-06-29,0.962,true
-62eAoNfrrS84177LOzJMQx,Papa Loves Mambo,Perry Como,1975-09-30,162106,632307,Papa Loves Mambo,Perry Como,159000,2003-09-29,0.896,false
-5WfyQanwCqp5Qc6TkTfyoO,Nightshift,Commodores,1995-01-01,262105,4585243,Nightshift (Single Version),Commodores,265000,2009-10-12,0.904,true
-3N4DI1vuTSX1tz7fa2NQZw,Rehab,Amy Winehouse,2006,214946,2176852,Rehab,Amy Winehouse,212000,2006-10-30,0.902,true
-4PLRzGDnoCp7zQP2w6nwIY,Tous les garçons et les filles,Françoise Hardy,2013-10-04,185269,487451822,Tous les garçons et les filles (Remastered),Françoise Hardy,185000,2018-04-14,0.991,true
-5t2gSYVvBV9kH4t7Czertq,There You'll Be,Faith Hill,2001-10-01,222120,3598718,There You'll Be,Faith Hill,222000,2005-12-06,0.996,true
-4E6cwWJWZw2zWf7VFbH7wf,Love Song,Sara Bareilles,2007-07-03,258483,13132590,Love Song,Sara Bareilles,258000,2007-07-03,0.984,true
-0p9kp28VdoiuIxgzkzhZLU,Ain't Got No / I Got Life,Nina Simone,2022-02-11,140631,632018,"Ain't Got No - I Got Life (From the Musical Production ""Hair"") (Live)",Nina Simone,128000,2003-05-19,0.417,false
-69XUpOpjzDKcfdxqZebGiI,"Independent Women, Pt. 1",Destiny's Child,2001-05-01,221133,5817088,"Independent Women, Pt. 1",Destiny's Child,223000,2001-01-01,0.938,true
-0v9kGNjkKdQUdDoBIuiph4,My Prerogative,Bobby Brown,1988-01-01,291560,921945582,My Prerogative,Bobby Brown,291000,2020-04-10,0.981,true
-5vVZaiK2mIL9WE1GWikOE6,Down Down,Status Quo,1975-02-01,324960,1158804,Down Down,Status Quo,324000,2005-01-31,0.968,true
-3nvuPQTw2zuFAVuLsC9IYQ,Nothing Compares 2 U,Sinéad O'Connor,1990-07-01,280040,1787569267,Nothing Compares 2 U,Sinéad O'Connor,280000,1997-11-10,0.999,true
-0ire4j2mcGovF5JA1D2cTp,Don't Leave Me This Way (with Sarah Jane Morris),The Communards,1986-01-01,271066,428735742,Don't Leave Me This Way (with Sarah Jane Morris),The Communards,271000,2002-01-01,0.998,true
-7vS3Y0IKjde7Xg85LWIEdP,Problem,Ariana Grande,2014-08-22,193920,83844534,Problem,Ariana Grande,193000,2014-08-25,0.969,true
-2AtBXRPCZhtIqSGF5ap33B,Anything,3T,1995-10-01,321000,1012851,Anything,3T,321000,1995-10-01,1,true
-0hiUOCWNdPefjaEAjcJ8Cq,It's Alright - The Guvnor Mix,East 17,1992-01-01,280961,428735372,It's Alright (The Guvnor Mix),East 17,280000,1992-01-01,0.968,true
-4P0osvTXoSYZZC2n8IFH3c,Payphone,Maroon 5,2012-01-01,231386,38934641,Payphone,Maroon 5,231000,2012-06-25,0.987,true
-7fbBhfx6KPy2pymlqIgqsa,I Can't Help Myself (I Love You I Want You),The Kelly Family,1996-10-25,187560,144939668,I Can't Help Myself,The Kelly Family,189000,2017-03-24,0.952,true
-4UzVcXufOhGUwF56HT7b8M,My Immortal,Evanescence,2003-03-04,262533,80274516,My Immortal,Evanescence,264000,2026-08-28,0.951,true
-4zoZQvmST8gliv9S9L8lUw,Please Don't Go,KC & The Sunshine Band,1979,230440,3232938,Please Don't Go,Kc & The Sunshine Band,230000,2003-02-28,0.985,true
-7aQjPecQdIuNd1sz3KCDhD,Lovefool,The Cardigans,1996-01-01,193953,1088392,Lovefool (Puck Version),The Cardigans,194000,2008-03-17,0.998,true
-4W5RTgMacKQ42dloD2nAul,Just A Little,Liberty X,2019-07-30,237359,4193526,Just A Little,Liberty X,236000,2008-06-02,0.955,true
-5CQ30WqJwcep0pYcV4AMNc,Stairway to Heaven - Remaster,Led Zeppelin,1971-11-08,482830,88003875,Stairway to Heaven (Sunset Sound Mix),Led Zeppelin,483000,1971-11-08,0.994,true
-39shmbIHICJ2Wxnk1fPSdz,Should I Stay or Should I Go - Remastered,The Clash,1982,188987,69962764,Should I Stay or Should I Go (Remastered),The Clash,186000,1982-05-17,0.9,true
+spotify_id,title,artist,release_date,duration_ms,deezer_id,deezer_title,deezer_artist,deezer_duration_ms,deezer_release_date,match_confidence,accepted,musicbrainz_release_date
+4qjrCkcVbsYlitCqbBkeKe,Colors Of The Wind - End Title,Vanessa Williams,1995-01-01,257933,3118657,Colors Of The Wind - End Title,Vanessa Williams,257000,2006-03-27,0.969,true,1994
+0y1mX0LxNwSMRPXWutJOJu,abcdefu,GAYLE,2023-11-07,168601,1437070342,abcdefu,GAYLE,168000,2021-08-13,0.98,true,2021-08-13
+3QigOeWryUCP56I1IlTB9x,Leave (Get Out),JoJo,2004-06-22,242840,3380596181,Leave (Get Out),JoJo,242000,2004-06-22,0.972,true,2004
+6QfS2wq5sSC1xAJCQsTSlj,Shallow - Radio Edit,Lady Gaga,2018-10-05,217212,561856742,Shallow,Lady Gaga,216000,2018-10-05,0.96,true,2018-09-27
+1uRKT2LRANv4baowBWHfDS,(We're Gonna) Rock Around The Clock,Bill Haley & His Comets,1955-12-19,129893,907686,(We're Gonna) Rock Around The Clock (Single Version),Bill Haley & His Comets,130000,2007-11-19,0.996,true,1954
+3QksrtI9VFCBHWA4rgvcV8,"Theme From New York, New York",Frank Sinatra,1980-03-26,206066,71483080,"Theme From New York, New York (2008 Remastered)",Frank Sinatra,206000,2013-10-01,0.998,true,1980-03-26
+5qyq1H5OPMlfuvZQ1wQNo7,(Your Love Keeps Lifting Me) Higher & Higher,Jackie Wilson,1967,179120,116860346,(Your Love Keeps Lifting Me) Higher & Higher,Jackie Wilson,179000,2010-12-06,0.996,true,1967-11
+00Mb3DuaIH1kjrwOku9CGU,Sk8er Boi,Avril Lavigne,2002-06-04,204000,15587466,Sk8er Boi,Avril Lavigne,203000,2002-06-04,0.967,true,2002
+3OWcWJz1c0pIc6L3IDDhpP,Knock You Down,Keri Hilson,2009-01-01,326186,4203451192,Knock You Down (Originally Perfomed By Keri Hilson) (Instrumental Karaoke Version),ZZang KARAOKE,328000,2024-03-13,0.335,false,2009
+3RVFcKmgDFuYeYIdxBXK8K,Can't Stay Away from You,Gloria Estefan,1987-06-09,238293,565057,Can't Stay Away from You,Gloria Estefan and Miami Sound Machine,236000,2006-10-03,0.807,false,
+7o2CTH4ctstm8TNelqjb51,Sweet Child O' Mine,Guns N' Roses,1987-07-21,354520,518458172,Sweet Child O' Mine,Guns N' Roses,355000,2018-06-29,0.984,true,1988
+4w1lzcaoZ1IC2K5TwjalRP,A Thousand Miles,Vanessa Carlton,2002-04-30,237493,983832,A Thousand Miles,Vanessa Carlton,237000,2002-04-11,0.984,true,2000-04-05
+4eGHlplaq1ME8oetnTuFFf,Soul Man,Sam & Dave,1967,159000,3923661,Soul Man,Sam & Dave,159000,2007-10-16,1,true,1967-08
+6O5PIO5pAWxdoxvaUFQ02G,Leader Of The Pack,The Shangri-Las,1996-01-01,171333,76190129,Leader of the Pack,The Shangri-Las,171000,2014-10-08,0.989,true,1966
+2ptt0Eftq3b2jElTRrctrT,Stuck,Stacie Orrico,2003-01-01,221586,3168752,Stuck,Stacie Orrico,222000,2003-03-13,0.986,true,2002-08-08
+2lgz3yy1AyoceOVOOBmiOS,Stickwitu,The Pussycat Dolls,2005-01-01,207506,1161008,Stickwitu,The Pussycat Dolls,208000,2005-10-13,0.984,true,2005-01-01
+21cp8L9Pei4AgysZVihjSv,Child in Time,Deep Purple,1990-07-23,619266,3230170,Child in Time (1995 Remaster),Deep Purple,613000,1995-06-19,0.791,false,1970-06-03
+4d6eqRtpDX7tydHJGDZUBQ,She Drives Me Crazy,Fine Young Cannibals,1988-01-01,215773,1178372072,She Drives Me Crazy (Remastered),Fine Young Cannibals,217000,1989-02-01,0.959,true,1988
+1YIWYzMq84I46LmgX1vpye,Do You Know the Way to San Jose,Dionne Warwick,1968,179440,724179,Do You Know the Way to San Jose,Dionne Warwick,179000,2005-02-08,0.985,true,1968
+4jRJWlkCn3pAwezfqFODU3,For Your Eyes Only,Sheena Easton,1981,184480,68895740,For Your Eyes Only,Sheena Easton,184000,1988-04-13,0.984,true,1981
+2aibwv5hGXSgw7Yru8IYTO,Snow (Hey Oh),Red Hot Chili Peppers,2006-05-09,334666,680518,Snow (Hey Oh),Red Hot Chili Peppers,334000,2006-05-05,0.978,true,2006
+0F7FA14euOIX8KcbEturGH,Old Town Road,Lil Nas X,2019-06-21,113000,699056262,Old Town Road,Lil Nas X,113000,2019-06-21,1,true,2018-12-03
+4d4yVNYVwxrNsy5ukJ4QTJ,My Old Piano,Diana Ross,1980-05-22,235200,4677577,My Old Piano,Diana Ross,237000,2003-08-05,0.94,true,1980-05-22
+4bHsxqR3GMrXTxEPLuK5ue,Don't Stop Believin',Journey,1981,250986,625643,Don't Stop Believin',Journey,249000,2001-10-16,0.934,true,2025-10-10
+5Nm9ERjJZ5oyfXZTECKmRt,Stay With Me,Sam Smith,2014-05-26,172723,111780376,Stay With Me,Sam Smith,172000,2015-11-06,0.976,true,2014
+4cVHMHgmWgudD399ZdhQ3L,Let's Dance - 2002 Remaster,David Bowie,1983,247600,565656032,Let's Dance (2018 Remaster),David Bowie,249000,2018-10-12,0.953,true,2004
+2ytwDkF0RLOi6qL2uJ2cQG,Licence To Kill,Gladys Knight,1989-01-01,314466,2434771,Licence To Kill,Gladys Knight,313000,2012-10-02,0.951,true,1989
+2aEeghgUcnu75tzcolFMfs,La Bamba - Single Version,Ritchie Valens,1959,126960,1447097112,La Bamba (Remastered),Ritchie Valens,127000,2021-07-30,0.999,true,1959
+0Qh38w01QRXK6KHIv0e3hb,What About Us,P!nk,2017-10-13,269595,392355262,What About Us,P!nk,271000,2017-08-10,0.953,true,2017
+6YffUZJ2R06kyxyK6onezL,Ring of Fire,Johnny Cash,1963-08-06,158426,856630,Ring of Fire,Johnny Cash,155000,2002-02-12,0.886,false,1963
+5X8kkUaUlAyAUr9TYqDFTH,All For You,Janet Jackson,2001-01-01,329933,3168996,All For You,Janet Jackson,329000,2001-11-08,0.969,true,2001-01-01
+4SDWMFvYJKtK1QPhIOeZhd,Royals,Lorde,2013-03-08,190185,70403437,Royals,Lorde,190000,2013-09-30,0.994,true,2012
+5ChkMS8OtdzJeqyybCc9R5,Billie Jean,Michael Jackson,2008-02-08,293826,4603408,Billie Jean,Michael Jackson,293000,2009-10-26,0.972,true,1982
+2374M0fQpWi3dLnB54qaLX,Africa,TOTO,1982-04-08,295282,1079668,Africa,Toto,296000,1982-04-08,0.976,true,1982
+0cbFre6QguzhyLoBqhxr1z,Whole Lotta Shakin' Going On - Remastered 2022,Jerry Lee Lewis,2022-09-23,173453,4006545,Whole Lotta’ Shakin’ Goin’ On,Jerry Lee Lewis,173000,2008-03-31,0.978,true,1969
+2iXcvnD3d1gfLBum0cE5Eg,Tutti Frutti,Little Richard,1957-03,144226,2203627,Tutti Frutti,Little Richard,145000,2008-09-11,0.974,true,1967-07
+2LXjhNee4iPRVemx9NSZQ3,Vienna,Ultravox,2020-01-01,294146,1798659307,Vienna (2008 Remaster),Ultravox,296000,1980-10-15,0.938,true,1981
+6HMvJcdw6qLsyV1b5x29sa,Hello,Lionel Richie,1983-01-01,246933,918048,Hello,Lionel Richie,249000,2007-04-19,0.931,true,1983-10-11
+5vNRhkKd0yEAg8suGBpjeY,APT.,ROSÉ,2024-10-18,169917,3050380851,APT.,ROSÉ,169000,2024-10-18,0.969,true,2024-10-18
+0XSTOKFdWPXlAEliq17XRw,Die Young,Sheppard,2019-10-18,235500,774814972,Die Young,Sheppard,235000,2019-10-18,0.983,true,2019-10-18
+4zYTZvtcww7OWKie7fxA9E,Hit 'Em Up Style (Oops!),Blu Cantrell,2001-07-30,250706,13146847,Hit 'Em Up Style (Oops!),Blu Cantrell,252000,2003-06-11,0.957,true,2001-01-18
+20I6sIOMTCkB6w7ryavxtO,Call Me Maybe,Carly Rae Jepsen,2012-01-01,193400,17826508,Call Me Maybe,Carly Rae Jepsen,193000,2012-05-14,0.987,true,2011-09-20
+3PQLYVskjUeRmRIfECsL0X,No Woman No Cry,Bob Marley & The Wailers,1974,226240,1583148,No Woman No Cry,Bob Marley & The Wailers,226000,2001-06-18,0.992,true,1973-10
+2cOUlop2ZakjOKe4WinesN,Slow Hands,Niall Horan,2017-10-20,188174,417673222,Slow Hands,Niall Horan,188000,2017-10-20,0.994,true,2017-05-05
+1EzrEOXmMH3G43AXT1y7pA,I'm Yours,Jason Mraz,2008-05-01,242946,2686140,I'm Yours,Jason Mraz,242000,2008-05-01,0.968,true,
+6l8EbYRtQMgKOyc1gcDHF9,Bridge Over Troubled Water,Simon & Garfunkel,1970-01-26,296462,13174764,Bridge Over Troubled Water,Simon & Garfunkel,293000,1970-01-26,0.885,false,1970
+7kWaNdfYcumoC1cgFmhkSo,Ain't No Sunshine - Single Version,Bill Withers,1994-08-09,124226,2312047,Ain't No Sunshine,Bill Withers,125000,1971-05-01,0.974,true,
+4HlFJV71xXKIGcU3kRyttv,"Hey, Soul Sister",Train,2010-12-01,216773,563683852,"Hey, Soul Sister",Train,216000,2010-12-01,0.974,true,2009-08-11
+1DIXPcTDzTj8ZMHt3PDt8p,Gangsta's Paradise,Coolio,1995-11-07,240693,1584416372,Gangsta's Paradise,Coolio,240000,1995-10-02,0.977,true,2016
+2fTsFCKRFQ5M0igJgabnLA,Price Tag,Jessie J,2011-01-01,223053,14405185,Price Tag,Jessie J,223000,2011-11-14,0.998,true,2011
+6Q2pkSKuM08SDOuAS5amQD,The Great Pretender,The Platters,1991-01-01,159066,78064556,The Great Pretender,The Platters,159000,2014-03-10,0.998,true,1956
+4ZiDhG5Ift5I6reAEOBBec,Sweet Nothin's,Brenda Lee,1960-08-01,144600,11973525,Sweet nothin's,Brenda Lee,145000,2011-05-02,0.987,true,
+4h4AEqy0iBbjdlbtWvIx5O,Get Get Down,Paul Johnson,1999,367786,69956741,Get Get Down,Paul Johnson,367000,2013-08-25,0.974,true,1999
+4umQbcdBF3YVsNBvvnFLiX,A Good Heart,Feargal Sharkey,1985-01-01,281800,3156940,A Good Heart,Feargal Sharkey,281000,2003-03-01,0.973,true,1985-07
+1lqMLr9Wj7SM2F9AikGcxN,Hurricane,Bob Dylan,1976-01-16,512609,15347259,Hurricane,Bob Dylan,512000,1976-01-16,0.98,true,1975-10-31
+2SpEHTbUuebeLkgs9QB7Ue,Jolene,Dolly Parton,1974-02-04,163275,114422238,Jolene,Dolly Parton,160000,1974-02-04,0.891,false,1973-10-15
+7A0apkTSTvMbSI7yplcmlh,Come on over Baby (All I Want Is You) - Radio Version,Christina Aguilera,1999,203333,15629723,Come on over Baby (All I Want Is You) (Radio Version),Christina Aguilera,203000,2000-09-22,0.989,true,2001
+1hGy2eLcmC8eKx7qr1tOqx,Beautiful Girls,Sean Kingston,2007-07-23,225373,1256476052,Beautiful Girls (Re-Recorded),Sean Kingston,224000,2021-08-06,0.954,true,2007-06-04
+6wAV49hRfOiCTHztORMy8Y,Crush,Jennifer Paige,1998-08-31,200293,17073833,Crush,Jennifer Paige,200000,2012-02-23,0.99,true,1998
+5mgCMlxQW7fmHbrdJuowbB,Hero,Mariah Carey,1993-08-31,257921,2442224925,Hero (2009 Version),Mariah Carey,258000,2023-09-08,0.997,true,1993
+7JZHsMxhcaRKug5kA0DmDE,Ein bisschen Frieden,Nicole,1992-02-03,181866,15755556,Ein bisschen Frieden,Nicole,180000,1982-01-10,0.938,true,1982
+33IQnmtJYjCcrvUUMQgi80,Fight For This Love,Cheryl,2009-01-01,223253,7438468,Fight For This Love (Moto Blanco Radio Edit),Cheryl,222000,2009-10-18,0.958,true,2010
+0UERoCKd24PKovd4BwRzBQ,It Takes Two,Marvin Gaye,1966-08-25,177666,549282272,It Takes Two,Marvin Gaye,176000,2018-09-07,0.944,true,1966
+65jrjEhWfAvysKfnojk1i0,Under the Boardwalk,The Drifters,1964-06-01,161960,676880,Under the Boardwalk,The Drifters,161000,1964-06-01,0.968,true,1965
+06PdA0DLgF4BfAeUNZAbFG,Blueberry Hill,Fats Domino,1959-01-01,147880,1365705,Blueberry Hill,Fats Domino,149000,2007-04-01,0.963,true,1956-09
+2IfE8FhnPPEBSS4rL1qhBb,Heartbreak Hotel,Elvis Presley,2002-09-24,127960,7675085,Heartbreak Hotel,Elvis Presley,130000,2002-09-24,0.932,true,1956-01-27
+3NJKI4cwlSBuTYNmDoRVb3,My Baby Just Cares for Me - 2012 Re-Issue,Nina Simone,2022-02-11,220545,2789439,My Baby Just Cares for Me,Nina Simone,218000,2009-01-19,0.915,true,1958-06-24
+33I3oS8UkebR3KRvqxD9X0,Close To You,Maxi Priest,1990-01-01,325800,3125893,Close To You,Maxi Priest,329000,1992-07-11,0.893,false,1990
+4vOo9fdrahQHyfdyE1J06w,Girl I'm Gonna Miss You,Milli Vanilli,2010-04-30,224413,10287142,Girl I'm Gonna Miss You,Milli Vanilli,224000,2011-04-08,0.986,true,
+0qRR9d89hIS0MHRkQ0ejxX,Rich Girl,Daryl Hall & John Oates,1976-08-01,142786,566101,Rich Girl,Daryl Hall & John Oates,144000,2006-10-02,0.96,true,1976
+3SJPRPwpF0MTFKPrshBeKM,All Kinds of Everything,Dana,2015-08-25,178960,117945478,All Kinds of Everything,Dana,178000,2015-08-25,0.968,true,1970
+5SIVWg2sHKAuHAXOelNS0m,King of My Castle,Wamdue Project,2009-07-04,491160,3786234142,King of My Castle,Wamdue Project,493000,2009-01-01,0.939,true,1998
+4PFAm88FBkY7IFtvCaGctZ,Breakaway,Kelly Clarkson,2004,237000,534077,Breakaway,Kelly Clarkson,236000,2009-03-02,0.967,true,2003
+5HVqftYQ37bJx3y0SI4obk,Lily Was Here (feat. Candy Dulfer),Dave Stewart,1990-06-08,260200,579813,Lily Was Here (feat. Candy Dulfer),David A. Stewart,259000,2006-03-24,0.831,false,1990
+7iFdUmdqT9XrsJdSGf9KrX,Twist And Shout,The Isley Brothers,2005,155400,108321864,Twist And Shout,The Isley Brothers,155000,2009-07-03,0.987,true,1962
+1OxDEvjPoQrNhZ5c3tTxSu,"Don't Cry For Me Argentina - From ""Evita""",Julie Covington,2018-03-16,324720,7589002,"Don't Cry For Me Argentina (From ""Evita"")",Julie Covington,325000,1988-11-07,0.991,true,
+7wZUrN8oemZfsEd1CGkbXE,Bleeding Love,Leona Lewis,2007,262466,365067,Bleeding Love,Leona Lewis,261000,2008-01-28,0.951,true,2007-09-18
+3SdTKo2uVsxFblQjpScoHy,Stand By Me,Ben E. King,1962-08-20,180055,73267973,Stand by Me,Ben E. King,178000,2014-05-12,0.931,true,1961
+7CHi4DtfK4heMlQaudCuHK,Lose Control,MEDUZA,2019-10-11,168387,769757652,Lose Control,Meduza,168000,2019-10-11,0.987,true,2019-09-27
+6713iRkhqG9dOF0JIfzAdo,Do That To Me One More Time,Captain & Tennille,1999-01-01,229733,946475742,Do That To Me One More Time (Made Popular By Captain & Tennille) [Vocal Version],Party Tyme Karaoke,234000,2020-05-01,0.488,false,1979-10
+3X2DWkLXNVGCMxB23Zeg7I,Master Blaster (Jammin'),Stevie Wonder,2002-10-29,307306,2314449,Master Blaster (Jammin'),Stevie Wonder,309000,2010-09-15,0.944,true,1980
+3bNv3VuUOKgrf5hu3YcuRo,Someone Like You,Adele,2011-01-24,285240,8086136,Someone Like You,Adele,285000,2011-01-24,0.992,true,2010-10-21
+3vZMkLS1jP7NdNhzqGfUSW,Ben - Single Version,Michael Jackson,1972-08-04,165160,2177874,Ben (Single Version),Michael Jackson,167000,2009-07-16,0.939,true,1972
+0aPaGIX2QIMAH5SMp0VEMe,The Most Beautiful Girl In the World,Prince,1995-09-26,265320,536618412,The Most Beautiful Girl In the World,Prince,265000,1995-09-26,0.989,true,1994
+53W8npbWVQo61IR8R88pra,Papaoutai,Stromae,2013-01-01,231509,69879250,Papaoutai,Stromae,232000,2013-08-19,0.984,true,2013-05-13
+09OpntwPHuNICsyEt1ETpE,Lullaby,The Cure,2001-01-01,248973,1143637,Lullaby,The Cure,248000,2001-11-12,0.968,true,1989-04
+5I4xjdu4DeKUNMiufzQLoA,Big Big World,Emilia,1998-01-01,205466,862596392,Big Big World,Emilia,202000,2020-01-31,0.884,false,1998
+0AH6WMe3OlAlUb5miXt2FQ,Only Girl (In The World),Rihanna,2010-11-16,235493,13529563,Only Girl (In The World),Rihanna,235000,2011-08-18,0.984,true,2009
+4255amV4enzl28KAn16rUO,Are You With Me,Lost Frequencies,2016-10-21,138013,81300218,Are You With Me,Lost Frequencies,138000,2014-08-21,1,true,2014-08-01
+7pKfPomDEeI4TPT6EOYjn9,Imagine - Remastered 2010,John Lennon,1971-09-09,187866,542186002,Imagine (Ultimate Mix),John Lennon,186000,2018-10-05,0.938,true,1971-09-09
+6DSvUZQdqtNfkJI4cAiUsM,The Twist,Chubby Checker,1962-01-01,158866,64638140,The Twist,Chubby Checker,158000,1962-01-01,0.971,true,1961
+4o9Kj7onklt6xbYl3jVArp,Dance Little Sister,Sananda Maitreya,1987-07-06,234640,868148,Dance Little Sister,Sananda Maitreya,234000,2002-09-30,0.979,true,2026-02-13
+265Anh9hGoozFigjUVLUeD,New Shoes,Paolo Nutini,2007-01-30,203653,3657964,New Shoes,Paolo Nutini,203000,2007-01-30,0.978,true,2006-07-17
+5VsGMpbqdtvCY2G080KdcH,Still Got The Blues,Gary Moore,1994-01-01,250000,3133088,Still Got The Blues,Gary Moore,250000,1995-01-24,1,true,1990
+4pkb8SbRGeHAvdb87v9rpf,Miles On It,Marshmello,2024-05-03,168355,2769846461,Miles On It,Marshmello,168000,2024-05-03,0.988,true,2024-05-03
+4pt5fDVTg5GhEvEtlz9dKk,I WANNA BE YOUR SLAVE,Måneskin,2021-03-19,173346,1279728532,I WANNA BE YOUR SLAVE,Måneskin,172000,2021-03-19,0.955,true,2021
+4fixebDZAVToLbUCuEloa2,Womanizer,Britney Spears,2008-12-02,224034,82199332,Womanizer,Britney Spears,223000,2008-12-02,0.966,true,2008-10-03
+0dRcFOOCdwbEMFLeibJhxV,Island In The Sun,Harry Belafonte,2005-08-16,201453,900423,"Island In the Sun (From ""Island In the Sun"")",Harry Belafonte,200000,2006-04-13,0.952,true,1957
+527BVezmvYjbc4JlVJW4Xj,No Time To Die,Billie Eilish,2021-10-01,244213,877873612,No Time To Die,Billie Eilish,242000,2020-02-14,0.926,true,2020-02-13
+2G0GextMwZJLkNxcSZ7ZJ3,(What A) Wonderful World - Mono,Sam Cooke,1960-02,128786,514399462,What A Wonderful World,Sam Cooke,125000,2000-01-01,0.874,false,1995
+1jzWQHcMT8rxvgUjUiqGIH,When I Get You Alone,Robin Thicke,2002-10-15,217133,10495987,When I Get You Alone,Robin Thicke,216000,2011-04-25,0.962,true,
+1u8c2t2Cy7UBoG4ArRcF5g,Blank Space,Taylor Swift,2014-01-01,231826,89077547,Blank Space,Taylor Swift,232000,2014-10-27,0.994,true,2014
+38GqIQ4RVkat91RnQrLJYP,Love Is In The Air,John Paul Young,1989-06-05,208866,3818296301,Love Is In The Air,John Paul Young,209000,2026-02-06,0.996,true,1977
+3XTefle3zvDkjgS1Fiq14A,Insomnia,Faithless,2008-06-20,214386,7035328,Insomnia (Radio Edit),Faithless,215000,2010-09-10,0.98,true,1995
+3bC1ahPIYt1btJzSSEyyrF,Whistle,Flo Rida,2012-06-22,224653,38290561,Whistle,Flo Rida,224000,2012-06-22,0.978,true,2012
+2NQhQlcVAcDRN3jf6FDTlm,Year of the Cat,Al Stewart,2003,394731,3100130,Year of the Cat (2001 Remaster),Al Stewart,401000,2001-04-30,0.791,false,1976
+2dbaIpJoAk2hhrrX2ljKJo,Surfin' U.S.A. (Mono),The Beach Boys,1963-03-25,150533,3091966,Surfin' U.S.A. (Remastered 2001),The Beach Boys,150000,2003-05-29,0.982,true,
+6h5PAsRni4IRlxWr6uDPTP,More Than You Know,Axwell /\ Ingrosso,2017-07-28,203000,362795841,More Than You Know,Axwell /\ Ingrosso,203000,2017-05-24,1,true,
+0XHWClSz0v6RIaRSGqJH3X,Smoke on the Water,Deep Purple,1990-07-23,337613,60840057,Smoke On The Water (Remastered 2012),Deep Purple,340000,2012-10-12,0.92,true,1972
+6R4pFpZdnsUCQDPFM33cn5,Angel Of Mine,Frank Duval,2001-01-01,252906,1536795952,Angel Of Mine,Frank Duval,252000,2001-01-01,0.97,true,1980-12
+0yJvWbn8xQKiDZ84VN5lQG,"De Do Do Do, De Da Da Da",The Police,1980-10-03,247293,2525870,"De Do Do Do, De Da Da Da",The Police,247000,2002-02-10,0.99,true,1980
+6MrILERJLA3Jcq0E9poZsp,Without You,Harry Nilsson,1971,201773,717104332,Without You,Harry Nilsson,202000,2013-04-30,0.992,true,1987
+0n2pjCIMKwHSXoYfEbYMfX,You Are The Sunshine Of My Life,Stevie Wonder,1972-10-28,178200,596034712,You Are The Sunshine Of My Life,Stevie Wonder,170000,2018-11-30,0.727,false,1972-10-27
+6B6aCxSBsECsulzOkJRxGv,If You're Not The One,Daniel Bedingfield,2002,257026,2319140,If You're Not The One,Daniel Bedingfield,256000,2005-02-07,0.966,true,
+0TzbmxnYrlMV6dEln2l9nb,Happy Ending,MIKA,2007-02-05,273800,953611,Happy Ending,MIKA,273000,2007-02-27,0.973,true,2007-01
+3PkvYP6223QO3xlW2THd1x,Would I Lie To You?,Charles & Eddie,1992-01-01,279600,1806786907,Would I Lie To You?,Charles & Eddie,278000,2022-07-01,0.947,true,1992-01-01
+3b1L5YvC0jtVtVwZJGpxIh,Layla,Derek & The Dominos,2023-07-24,163921,2370293715,Layla,Derek & The Dominos,168000,2023-07-24,0.864,false,1970-11
+78Ao7RI6XcqQLVA4UaFv8d,El Mismo Sol - Radio Edit,Alvaro Soler,2015-04-24,182666,1096588662,El Mismo Sol,Alvaro Soler,180000,2020-10-02,0.911,true,2015-05-08
+57RGKNBUbfIBqMFEfE8CxK,Buona sera,Louis Prima,2018-09-21,186034,104185598,Buona Sera,Louis Prima,179000,2015-07-16,0.766,false,1956-11
+37ZJ0p5Jm13JPevGcx4SkF,Livin' On A Prayer,Bon Jovi,1986-08-16,249293,538660022,Livin' On A Prayer,Bon Jovi,249000,2018-08-08,0.99,true,1986-08-10
+1RKUoGiLEbcXN4GY4spQDx,Clint Eastwood,Gorillaz,2001-03-26,340920,3100444,Clint Eastwood,Gorillaz,340000,2001-03-26,0.969,true,2000
+7ItZM6DMZE2m1X7yIaRxjq,C’Mon Everybody,Eddie Cochran,1960-05-01,118226,79155719,C'mon Everybody,Eddie Cochran,117000,2014-06-01,0.959,true,2021-06-11
+6pWzCKTrKrwbUPzY8RLCoP,Rock Wit U (Awww Baby),Ashanti,2003-01-01,209120,2231089,Rock Wit U (Awww Baby),Ashanti,209000,2003-07-18,0.996,true,2002
+1nrackcWUBo87xecPgry2G,Millennium,Robbie Williams,1998,247573,3099002,Millennium,Robbie Williams,249000,2004-04-01,0.952,true,1998
+2YWjW3wwQIBLNhxWKBQd16,Lean On,Major Lazer,2015-11-27,176561,113876568,Lean On,Major Lazer,177000,2015-11-27,0.985,true,2015
+2m1hi0nfMR9vdGC8UcrnwU,All The Small Things,blink-182,1999-06-01,167066,127354207,All The Small Things,blink-182,172000,2016-06-24,0.836,false,2010
+34GmTxmlK3TGlmqYCbcQKT,Cooler Than Me - Single Mix,Mike Posner,2010-09-10,213293,3364058911,Cooler Than Me,Mike Posner,213000,2025-05-16,0.99,true,2009
+4lLtanYk6tkMvooU0tWzG8,Grenade,Bruno Mars,2010-05-11,222091,8011849,Grenade,Bruno Mars,222000,2010-05-11,0.997,true,2010-09-28
+1Ehdm1PDlKrdfyBsjwEvd1,Top Of The World,Carpenters,1972,179173,598224262,Top Of The World,Carpenters,179000,2018-12-07,0.994,true,1972-06-13
+0zjB7ewBWnMgQDMQpFzt92,Year 3000,Busted,2002-01-01,196200,2192091,Year 3000,Busted,196000,2002-12-02,0.993,true,2002-01-01
+2bzBI23EJWHjXmGj3xlYaM,It's Raining Again,Supertramp,1982-10-06,264240,2503285,It's Raining Again,Supertramp,261000,1992-11-16,0.892,false,
+3iHzKA9HlXf5wsGdsrsnSA,Forget Me,Lewis Capaldi,2023-05-19,203666,1896602817,Forget Me,Lewis Capaldi,203000,2022-09-09,0.978,true,2022-09-09
+7JJmb5XwzOO8jgpou264Ml,There's Nothing Holdin' Me Back,Shawn Mendes,2017-04-20,199440,351595631,There's Nothing Holdin' Me Back,Shawn Mendes,202000,2017-04-20,0.915,true,
+4WMBl2wiGUSGa5C7tfQEAo,Doin' It,LL COOL J,1995-11-21,293933,920893,Doin' It,LL Cool J,293000,1996-11-29,0.969,true,1995
+3G69vJMWsX6ZohTykad2AU,One,U2,1991-11-18,276186,14343282,One,U2,276000,2011-10-31,0.994,true,1992
+5haXbSJqjjM0TCJ5XkfEaC,I Got You (I Feel Good),James Brown & The Famous Flames,1966-02-01,165800,820316732,I Don't Mind,James Brown,196000,2019-07-24,0,false,1965-10
+0mflMxspEfB0VbI1kyLiAv,Stick Season,Noah Kahan,2022-10-14,182346,2310201655,Stick Season,Noah Kahan,182000,2023-06-09,0.988,true,2022-07-08
+7BD50ATrF3Vab5FQy7vtK8,How Do I Live,LeAnn Rimes,2003-11-18,266973,75778882,How Do I Live,LeAnn Rimes,266000,2003-11-18,0.968,true,1997-05-27
+3iw6V4LH7yPj1ESORX9RIN,Wellerman - Sea Shanty / 220 KID x Billen Ted Remix,Nathan Evans,2021-01-21,116750,1217284152,Wellerman (Sea Shanty / 220 KID x Billen Ted Remix),Nathan Evans,116000,2021-01-21,0.975,true,2021
+3tP0kdmWRSqmJAt4nR3ykw,Mississippi,Pussycat,1976-01-01,273800,3302214,Mississippi (German Language Version),Pussycat,274000,2003-03-03,0.993,true,1975-04
+0snPJPxkk0MbTc0xeUvAPt,Dancing On The Ceiling,Lionel Richie,1986,270720,905690,Dancing On The Ceiling,Lionel Richie,270000,2003-05-13,0.976,true,1985
+2IGMVunIBsBLtEQyoI1Mu7,Paint The Town Red,Doja Cat,2023-08-04,231750,2387373015,Paint The Town Red,Doja Cat,231000,2023-08-04,0.975,true,2023-08-04
+1BbZJplex0pifLjhuhoaK5,Patricia,Pérez Prado,1958-08-13,139840,56893091,Patricia,Pérez Prado,140000,1958-08-13,0.995,true,1960
+6xatfNMI8NkY5XxRHAeiS4,Stand By Your Man,Tammy Wynette,1992-11-10,159760,2166997,Stand By Your Man,Tammy Wynette,160000,2008-04-04,0.992,true,1967
+5MVW8uIuNuL7CQ0RyyogHI,"Get Up, Stand Up",Bob Marley & The Wailers,1973-10-19,221933,2953257,"Get Up, Stand Up",Bob Marley & The Wailers,224000,2007-04-05,0.931,true,1973
+02RbmzVSbkxJVIqMNx47uY,Who's Johnny,El DeBarge,1986-01-01,248466,7276129,Who's Johnny,El DeBarge,251000,2009-03-17,0.916,true,
+3UpS7kBnkVQYG13pDDFTC4,As Long as You Love Me,Backstreet Boys,1997-08-12,221106,15608664,As Long as You Love Me,Backstreet Boys,220000,1997-08-12,0.963,true,1997-08-11
+2L93TdW2GMue1H2zlkt30F,Suzanne,Leonard Cohen,1967-12-27,229293,830880,Suzanne,Leonard Cohen,227000,1999-10-11,0.924,true,1967-12-27
+4y1LsJpmMti1PfRQV9AWWe,Girls Just Want to Have Fun,Cyndi Lauper,1983-10-14,238120,72194071,Girls Just Want to Have Fun,Cyndi Lauper,235000,1983-10-14,0.896,false,1983-10-14
+0ZWYwiWvH6fjRo2ie519Sj,Goodnight Saigon,Billy Joel,1985-06-29,420306,67943077,Goodnight Saigon,Billy Joel,424000,2001-10-02,0.877,false,1982
+4poybupy26pTWPr9zY1i7h,Some Say,Nea,2019-09-06,175601,727604702,Some Say,Nea,177000,2019-09-06,0.953,true,2019-09-06
+6w0ZI7XTlUq9fsrNLxfjNX,Can't Buy Me Love,The Beatles Greatest Hits Performed By The Frank Berman Band,2010-11-29,133003,,,,,,0,false,
+41AE8ODX2JETBCa6muhSLY,Heart Of Glass,Blondie,2006-01-01,252186,3121608,Heart Of Glass (Single Version / Remastered),Blondie,251000,2005-07-05,0.96,true,1979
+6Vh03bkEfXqekWp7Y1UBRb,Live While We're Young,One Direction,2012-11-12,200213,61644195,Live While We're Young,One Direction,200000,2012-11-12,0.993,true,
+1VdZ0vKfR5jneCmWIUAMxK,The A Team,Ed Sheeran,2011-09-09,258373,13651702,The A Team,Ed Sheeran,258000,2011-09-09,0.988,true,2010
+1reVP49LT6RsV6kYY9lTZz,MMMBop,Hanson,2005-01-01,267946,88685889,MMMBop,Hanson,267000,2009-05-26,0.968,true,1996-03-17
+4l0RmWt52FxpVxMNni6i63,you broke me first,Tate McRae,2021-03-26,170234,929158322,you broke me first,Tate McRae,169000,2025-02-08,0.959,true,2020-04-17
+3swiDsJoKHqkmd1Ty0eQ9o,This Is Not America (with The Pat Metheny Group) - 2014 Remaster,David Bowie,2014-11-14,232920,3155616,This Is Not America (2002 Digital Remaster),David Bowie,233000,2003-03-03,0.997,true,1985
+228BxWXUYQPJrJYHDLOHkj,Gasolina,Daddy Yankee,2004-07-13,192600,3165861441,Gasolina,Daddy Yankee,192000,2025-01-08,0.98,true,2004-06-13
+1u0l8zWpQeMYStFkc2mLD7,Everywhere,Michelle Branch,2001-07-31,214826,6639082,Everywhere,Michelle Branch,214000,2001-07-31,0.972,true,2001
+10I09MLZCY4pK37XxAfkw0,True - 2003 Remaster,Spandau Ballet,1983-02-25,393386,3159045,True (2003 Remaster),Spandau Ballet,393000,2008-04-25,0.987,true,1983
+5D2mYZuzcgjpchVY1pmTPh,Candy Shop,50 Cent,2005-03-03,209106,2229726,Candy Shop,50 Cent,208000,2005-03-04,0.963,true,2005
+5p9XWUdvbUzmPCukOmwoU3,Suddenly I See,KT Tunstall,2005-01-01,201706,3153322,Suddenly I See,KT Tunstall,199000,2005-07-25,0.91,true,2004-12-13
+6V50MyHPGhEmwYu0Wdyf0t,The Way It Is,Bruce Hornsby and the Range,1986-06-02,297847,628518,The Way It Is (Remastered),Bruce Hornsby & The Range,297000,2004-01-12,0.972,true,1986-04-01
+5ZSl6gDoV6bPPxzmLeneV9,Rise,Jonas Blue,2018-11-09,194407,502746922,Rise,Jonas Blue,194000,2018-05-25,0.986,true,2018
+0PDUDa38GO8lMxLCRc4lL1,PILLOWTALK,ZAYN,2016-03-25,202749,118204446,PILLOWTALK,ZAYN,203000,2016-01-29,0.992,true,2016
+06TuMCjDEYjTOJScCRzmjf,Don't Let Go (Love),En Vogue,1997-06-17,291880,772257,Don't Let Go (Love),En Vogue,291000,2001-08-21,0.971,true,
+04bQwUsZXNj8iFPg67orvF,Tsunami - Radio Edit,DVBBS,2013-09-06,186352,466984522,Tsunami (Radio Edit),DVBBS,186000,2013-09-06,0.988,true,2013
+14MgTooapmJdLlEMAr2zAM,Dilemma (feat. Kelly Rowland),Nelly,2002-10-22,289666,2447443,Dilemma,Nelly,289000,2002-05-28,0.978,true,2002-06-24
+2XbwFs07dfm2MGQuYmRMZT,Rapper's Delight,The Sugarhill Gang,2010-01-01,235840,3785968522,Rapper's Delight (Single Version),The Sugarhill Gang,235000,2026-01-28,0.972,true,1990
+6lVmMpWAYOoRVOYxrkD0Qh,A Boy Named Sue,Johnny Cash,2011-12-30,213653,5825797,A Boy Named Sue,Johnny Cash,217000,2009-08-03,0.888,false,1969-06
+1Jaah2tmN9Hv81A87KZ1MU,Torn,Natalie Imbruglia,1997-11-10,244666,992131,Torn,Natalie Imbruglia,246000,1997-11-10,0.956,true,1997-10-24
+6ajyEEzWZbw8ycDcJAN099,Cupid's Chokehold / Breakfast in America - Radio Mix,Gym Class Heroes,2007-01-02,237173,708037,Cupid's Chokehold / Breakfast in America (Radio Mix),Gym Class Heroes,237000,2006-07-25,0.994,true,
+4v7DCN09hgXkKazefkznDQ,Lonely,Akon,2005-01-01,235800,78869181,Lonely,Akon,237000,2006-11-14,0.96,true,2003
+1YYhDizHx7PnDhAhko6cDS,"Take Me Home, Country Roads - Original Version",John Denver,1971,193937,2231829207,"Take Me Home, Country Roads",John Denver,194000,2023-11-17,0.998,true,1971
+2GgxS8bUT5G25QJTsfSv0R,Burn,Ellie Goulding,2014-01-01,231211,69627777,Burn,Ellie Goulding,228000,2013-08-12,0.893,false,2013
+2goLsvvODILDzeeiT4dAoR,Believe,Cher,1998,239026,786717,Believe,Cher,239000,1998-10-26,0.999,true,1998
+4oPNN7syJYSjzDhRerF966,Untitled (How Does It Feel),D'Angelo,2000-01-01,430800,139102925,Untitled (How Does It Feel),D'Angelo,431000,2016-12-30,0.993,true,
+2QqbBVwpyJn7SL7thga35w,Tonight,New Kids On The Block,1990-06-04,207466,1065851,Tonight,New Kids on the Block,207000,1990-06-04,0.984,true,1990
+2UbVnbE5FH6008mAm6Mmgw,Run,OneRepublic,2021-05-05,169010,1364016952,Run,OneRepublic,169000,2021-05-05,1,true,2021
+1yg7fwwYmx9DQ2TdXUmfpJ,Holding Back the Years - 2008 Remaster,Simply Red,1985,269840,2477001,Holding Back the Years (2008 Remaster),Simply Red,269000,2008-10-24,0.972,true,1985
+6kEpjptnAwt11Atr4cEMe1,All Good Things (Come To An End),Nelly Furtado,2006-01-01,311186,4252841611,All Good Things (Come To An End) (2006 Secret Demo Version),Nelly Furtado,301000,2026-09-04,0.528,false,2006-06-07
+0RnCUYXa7jhgTXtiMXF2PQ,You Make Me Feel (Mighty Real),Sylvester,1978-01-01,400115,891619,You Make Me Feel (Mighty Real),Sylvester,394000,2006-06-20,0.796,false,1979
+1QnvpPFP4Q3FHbDchqWiWy,Airplanes (feat. Hayley Williams of Paramore),B.o.B,2010-04-27,180480,5979887,Airplanes (feat. Hayley Williams of Paramore),B.o.B,180000,2010-04-27,0.984,true,2010-04-27
+4Vqd7MuPVrciqRS3EzhKWb,She Wants To Move,N.E.R.D,2004-01-01,213786,3088908,She Wants To Move,N.E.R.D,213000,2004-03-23,0.974,true,2003
+6sby78fghipoXHQLeeZFFH,When Doves Cry,Prince,1984-06-25,354133,2806039672,When Doves Cry,Prince,354000,1984-06-25,0.996,true,1984-05-16
+4RCWB3V8V0dignt99LZ8vH,Hey There Delilah,Plain White T's,2005-01-25,232533,921959412,Hey There Delilah,Plain White T's,232000,2020-04-10,0.982,true,
+3e9HZxeyfWwjeyPAMmWSSQ,"thank u, next",Ariana Grande,2019-02-08,207320,629899852,"thank u, next",Ariana Grande,206000,2019-02-08,0.956,true,2018-11-03
+53QF56cjZA9RTuuMZDrSA6,I Won't Give Up,Jason Mraz,2012-04-13,240165,17827563,I Won't Give Up,Jason Mraz,240000,2012-04-13,0.995,true,
+3WSyYBhLZRLbQo2tJgFvSR,Sleeping Satellite,Tasmin Archer,1992-10-19,281853,3115574,Sleeping Satellite,Tasmin Archer,281000,1992-10-19,0.972,true,1992-08-31
+3rUGC1vUpkDG9CZFHMur1t,greedy,Tate McRae,2023-09-15,131872,2444176345,greedy,Tate McRae,131000,2023-09-15,0.971,true,2023-09-15
+26p6GNIQfv9koDVD4rTouu,Blue Bayou,Roy Orbison,1963-07,151394,7675284,Blue Bayou,Roy Orbison,148000,2006-03-28,0.887,false,1963
+6GYqOflskcZxPj8rkTZkOy,That's Amore,Dean Martin,2009-01-01,185466,106122902,That's Amore,Dean Martin,185000,2015-01-01,0.984,true,2007
+3Vr3zh0r7ALn8VLqCiRR10,Stargazing,Myles Smith,2024-05-10,172533,2758844701,Stargazing,Myles Smith,172000,2024-05-10,0.982,true,2024-05-10
+1mea3bSkSGXuIRvnydlB5b,Viva La Vida,Coldplay,2008-06-06,242373,3157972,Viva La Vida,Coldplay,242000,2008-06-06,0.988,true,2008
+6zIfdCmmhPCX0cMquBsC37,Sweet Dreams (Are Made of This),Eurythmics,1991-02-28,292560,1022285,Sweet Dreams (Are Made of This),Eurythmics,290000,1991-03-01,0.915,true,1982
+3Ik70XpNvyJ3wV3dxPw90w,Don't Stop The Music,Yarbrough & Peoples,2001-01-01,247626,549283642,Don't Stop The Music,Yarbrough & Peoples,246000,2018-09-07,0.946,true,
+7FDV5ELOJHCGLe52AnttEd,Angel,Shaggy,2000-08-08,235133,2122528,Angel,Shaggy,235000,2008-08-25,0.996,true,2000-08-08
+73141J8lIcoG8hw3IJVIpi,"All For Love - From ""The Three Musketeers"" Soundtrack",Bryan Adams,2020-10-30,282773,97183250,All for One All for Love,Danny Brian,285000,2015-01-20,0.421,false,1993-10-19
+53tPmr0FCq9hDWnBTUCa0d,One Day I'll Fly Away,Randy Crawford,2018-06-08,302333,2658627,One Day I'll Fly Away,Randy Crawford,302000,2008-12-08,0.989,true,
+5YjKdeES9QRJ8NmF4Xc8pV,All I Wanna Do Is Make Love To You,Heart,1990-03-25,310893,3482138,All I Wanna Do Is Make Love To You,Heart,310000,1990-03-26,0.97,true,1990
+4N5s8lPTsjI9EGP7K4SXzB,Green Green Grass,George Ezra,2022-06-10,167613,1783950407,Green Green Grass,George Ezra,167000,2022-06-10,0.98,true,2022-03-22
+4uUG5RXrOk84mYEfFvj3cK,I'm Good (Blue),David Guetta,2022-08-26,175238,2107937657,I'm Good (Blue),David Guetta,175000,2023-01-17,0.992,true,
+7HW5WIw7ZgZORCzUxv5gW5,Don't Go Breaking My Heart,Elton John,1975-10-24,275440,1162676,Don't Go Breaking My Heart,Elton John,275000,2007-04-30,0.985,true,
+0ctgmKdlPY8xx41wY339Da,Stumblin' In,Chris Norman,2021-11-26,238853,1559253732,Stumblin' In,Chris Norman,237000,2021-11-26,0.938,true,1978
+2LawezPeJhN4AWuSB0GtAU,Have You Ever Seen The Rain,Creedence Clearwater Revival,1970-12-07,160133,883644,Have You Ever Seen The Rain,Creedence Clearwater Revival,158000,2011-03-29,0.929,true,1970-12-01
+4oGTdOClZUxcM2H3UmXlwL,Ironic,Alanis Morissette,1995,225933,789250,Ironic,Alanis Morissette,228000,2005-11-11,0.931,true,1995
+0gPQTLaqHDgdupKEok7J2x,7 Days,Craig David,2000-08-14,235133,143169102,7 Days,Craig David,235000,2000-08-21,0.996,true,2000
+2grjqo0Frpf2okIBiifQKs,September,"Earth, Wind & Fire",1978-11-23,215005,487484142,September,"Earth, Wind & Fire",215000,2018-04-17,1,true,1978-11
+2WElktskrNJEwgpp5Vouxk,I'm Too Sexy,Right Said Fred,1992-01-07,170466,2625962812,I'm Too Sexy,Right Said Fred,171000,2024-01-09,0.982,true,1994
+31er9IGsfFbwqy1pH4aiTP,I Have Nothing,Whitney Houston,1992-11-17,289160,7675404,I Have Nothing,Whitney Houston,287000,1992-11-17,0.928,true,1992
+7J9pHOGy2F7KwIXAvqFB0p,Feel What You Want,Kristine W,2009-06-05,328560,2366798795,Feel What You Want (2020 Remaster) (Our Tribe Vocal Mix),Kristine W,328000,2020-09-11,0.981,true,1994
+6tNQ70jh4OwmPGpYy6R2o9,Beautiful Things,Benson Boone,2024-01-18,180304,2704682202,Beautiful Things,Benson Boone,180000,2024-04-05,0.99,true,2024-01-18
+7LqjznQwfrax7MjQXmxqdQ,Jenny from the Block (feat. Jadakiss & Styles P.) - Track Masters Remix,Jennifer Lopez,2002,187840,42187651,Jenny from the Block (feat. Styles P. & Jadakiss) (Track Masters Remix),Jennifer Lopez,190000,2012-07-24,0.928,true,2001-01-01
+78WVLOP9pN0G3gRLFy1rAa,Piano Man,Billy Joel,1973-11-09,339290,14333215,Piano Man,Billy Joel,336000,2011-11-04,0.89,false,1973
+7INi4pMPG4IE0Smx5y4KVf,Easy Lover,Philip Bailey,1985-03-20,304506,102241218,Easy Lover,Philip Bailey,304000,1984-10-01,0.983,true,1984-10-01
+57ct8jKi6trntXiRV0NnXi,If You Could Read My Mind,Gordon Lightfoot,1970,228840,4736957,If You Could Read My Mind,Gordon Lightfoot,228000,2009-11-10,0.972,true,1970
+0C3Q3ifKJXdvfzNISw6JXK,Our House,Madness,1982-10-08,203173,3069973981,Our House,Madness,203000,2011-09-19,0.994,true,1982
+2ltpYs0O8uNesHFgGHg0bt,('Til) I Kissed You,The Everly Brothers,1960-01-01,145960,37613541,('Til) I Kissed You,The Everly Brothers,145000,2014-12-18,0.968,true,1959-08-03
+1jc24HfkDT31GLKlxesuZl,How 'Bout Us,Champaign,1981,273226,75819622,How 'Bout Us,Champaign,274000,2014-03-14,0.974,true,1981
+3iSws76HjaU7k49EqJVTfF,"Sugar, Sugar",The Archies,2007-11-07,167186,1382508,Sugar Sugar,The Archies,167000,2006-08-08,0.994,true,1969-09-12
+4QlzkaRHtU8gAdwqjWmO8n,Friday I'm In Love,The Cure,1992-04-20,215160,1123014,Friday I'm In Love,The Cure,215000,1992-04-20,0.995,true,
+3d9DChrdc6BOeFsbrZ3Is0,Under the Bridge,Red Hot Chili Peppers,1991-09-24,264306,785176,Under the Bridge,Red Hot Chili Peppers,264000,2003-11-17,0.99,true,1991-09-24
+1mXuMM6zjPgjL4asbBsgnt,Firework,Katy Perry,2010-08-24,227893,10016023,Firework,Katie Perry,229000,2011-01-01,0.862,true,2010
+294ii3rwz6bTJ2XMn5BDu0,Sugar Baby Love,The Rubettes,1990-01-01,209893,2505140,Sugar Baby Love,The Rubettes,209000,1990-10-01,0.97,true,1974
+6ucR4KfvsBFWCMVFDvyKKl,Apologize,Timbaland,2007-04-02,184400,646330622,Apologize,Timbaland,184000,2019-03-15,0.987,true,2007-03-31
+7ziHnshbknkpFLDW5yGBjO,Never Ever,All Saints,1997,387573,706847,Never Ever,All Saints,387000,2001-10-05,0.981,true,1994-12-31
+2194qvQmG0I2yFuSKdDdi4,All My Life - Radio Edit,K-Ci & JoJo,2006-01-01,221346,2800263,All My Life (Radio Edit),K-Ci & JoJo,221000,2009-02-02,0.988,true,1997-06-17
+7iAqvWLgZzXvH38lA06QZg,I Want To Break Free,Queen,2018-10-19,223080,4091936741,I Want To Break Free,Queen,223000,2018-10-19,0.997,true,1984-02-27
+0Ph6L4l8dYUuXFmb71Ajnd,Livin' la Vida Loca,Ricky Martin,1999,243160,13704591,Livin' la Vida Loca,Ricky Martin,243000,1999-05-01,0.995,true,1999
+4ypMF4LbWGUbnamCqJc5RO,Drill Instructor - Short Mix,Captain Jack,1996-04-24,254400,61721047,Drill Instructor (Short Mix),Captain Jack,254000,2005-12-02,0.987,true,1996
+7GAaTpSoTWUTbP2Yxlt4Hd,Need You Now,Lady A,2010-01-01,236440,5902858,Need You Now,Lady A,235000,2010-05-07,0.952,true,2021
+1jUA4rb6ZCv4gby4YU53xq,No Air (feat. Chris Brown),Jordin Sparks,2007-11-20,264373,14876039,No Air (feat. Chris Brown),Jordin Sparks,264000,2007-11-20,0.988,true,2007-10-29
+0TMrV95mP7sDlvbE4iVfKP,Be-Bop-A-Lula,Gene Vincent & His Blue Caps,1996-01-01,157206,3468934,Be-Bop-A-Lula,Gene Vincent & His Blue Caps,154000,2004-06-07,0.893,false,1956
+5OhwfIapBiHdIkxscQAcmq,Save Your Kisses for Me,Brotherhood of Man,2013-04-19,178586,4895130,Save Your Kisses For Me (Re-Recording),Brotherhood Of Man,184000,2009-12-21,0.82,false,1976
+2uqYupMHANxnwgeiXTZXzd,Austin (Boots Stop Workin'),Dasha,2024-02-16,171782,2716396982,Austin (Boots Stop Workin'),Dasha,171000,2023-11-16,0.974,true,2023-11-16
+648TTtYB0bH0P8Hfy0FmkL,Unforgettable,Nat King Cole,1954-01-01,191973,3710641,Unforgettable - Original,Nat King Cole,193000,2006-06-20,0.966,true,1964
+4oJxJpFIGUHlX6limr6rH1,Power to All Our Friends,Cliff Richard,1989-06-12,183066,3124134,Power to All Our Friends,Cliff Richard,183000,1989-06-12,0.998,true,1972-02
+5HrVgmO1govSOrPUehW1VV,On My Own,Patti LaBelle,1986-01-01,290840,25856691,On My Own,Patti LaBelle,290000,2005-05-17,0.972,true,1986-04-28
+22sLuJYcvZOSoLLRYev1s5,Material Girl,Madonna,2009-09-18,240280,678329,Material Girl,Madonna,240000,2005-03-07,0.991,true,1984-11-13
+07K4GcCDSTiXUF5ssyTRUM,The Sweet Escape,Gwen Stefani,2006-01-01,246466,1575417,The Sweet Escape,Gwen Stefani,246000,2006-12-07,0.984,true,2006
+5w40ZYhbBMAlHYNDaVJIUu,Chemical,Post Malone,2023-04-14,184013,2235565007,Chemical,Post Malone,184000,2023-04-14,1,true,2023-04-14
+1Dr1fXbc2IxaK1Mu8P8Khz,When I Come Around,Green Day,1994-02-01,178000,678053,When I Come Around,Green Day,178000,2003-04-22,1,true,1994
+1FQ0ecMZMI3ArhcJQPROFP,First Time,Robin Beck,2007-01-01,196493,907667,First Time,Robin Beck,197000,2007-11-19,0.983,true,1988
+5IKLwqBQG6KU6MP2zP80Nu,We Are Family - 1995 Remaster,Sister Sledge,1979,216733,846327,We Are Family (1995 Remaster),Sister Sledge,216000,1992-08-11,0.976,true,1979
+3QPbpts7SUadpe02WjdLPH,My Friend The Wind,Demis Roussos,2016-06-17,232240,2249955,My Friend The Wind,Demis Roussos,235000,1988-09-23,0.908,true,1973
+21qnJAMtzC6S5SESuqQLEK,Pump Up The Jam,Technotronic,1989-11-28,320306,2961498,Pump Up The Jam,Technotronic,322000,2009-03-23,0.944,true,1989
+17phhZDn6oGtzMe56NuWvj,Lose Control,Teddy Swims,2023-09-15,210688,2319265555,Lose Control,Teddy Swims,210000,2023-09-15,0.977,true,2023-06-10
+1hQFF33xi8ruavZNyovtUN,"December, 1963 (Oh What a Night!)",The Four Seasons,1975,197146,725715,"December, 1963 (Oh What a Night!)",The Four Seasons,201000,2003-01-14,0.872,false,1975
+6fNhZRFEkBfgW39W3wKARJ,Pompeii,Bastille,2013-01-01,214147,63034985,Pompeii,Bastille,214000,2013-02-22,0.995,true,2012-04-27
+6mz1fBdKATx6qP4oP1I65G,Pony,Ginuwine,1999-10-08,251733,830571,Pony,Ginuwine,252000,1999-10-11,0.991,true,1996-08-20
+4u7ZqpIkq2sDdQD22JOFLZ,ABC,The Jackson 5,2022-03-08,177386,920082,ABC,Jackson 5,178000,1996-01-30,0.98,true,1970-02-24
+0e8nrvls4Qqv5Rfa2UhqmO,THATS WHAT I WANT,Lil Nas X,2021-09-17,143901,1493915892,THATS WHAT I WANT,Lil Nas X,143000,2021-09-17,0.97,true,2021-09-17
+4356Typ82hUiFAynbLYbPn,DJ Got Us Fallin' In Love (feat. Pitbull),USHER,2010-03-30,220800,15597245,DJ Got Us Fallin' In Love (feat. Pitbull),Usher,220000,2010-08-24,0.973,true,2010
+0Q0IVlqMV64kNLlwjPj0Hl,Killing Me Softly With His Song,Fugees,1996-02-13,298666,869548,Killing Me Softly With His Song,Fugees,290000,2000-12-29,0.711,false,2010
+4LiJE6pqgsTX3FtukW6bNh,Release Me,Agnes,2008-04-01,256213,76561588,Release Me,Agnes,256000,2008-01-01,0.993,true,2008
+3XG7bMVcMWLIn2k9jLAaAt,King Of The Road,Roger Miller,1965-01-01,147306,3629138,King Of The Road,Roger Miller,148000,2008-11-17,0.977,true,1965-01
+4BycBftNAIjZQr0smhqDBy,A Brand New Day (Everybody Rejoice),Diana Ross,2015-11-27,222821,113944706,A Brand New Day (Everybody Rejoice),Diana Ross,222000,2015-11-27,0.973,true,1978-09-18
+4VrWlk8IQxevMvERoX08iC,Chandelier,Sia,2014-07-07,216120,79587580,Chandelier,Sia,216000,2014-07-07,0.996,true,2014
+6D8y7Bck8h11byRY88Pt2z,Houdini,Dua Lipa,2024-05-03,185917,2525537871,Houdini,Dua Lipa,185000,2023-11-09,0.969,true,2023-11-09
+1r9xUipOqoNwggBpENDsvJ,Enemy (with JID) - from the series Arcane League of Legends,Imagine Dragons,2021-10-28,173381,1535046792,Enemy (from the series Arcane League of Legends),Imagine Dragons,173000,2021-10-28,0.987,true,2023-07-28
+3CBgnToo7AtvvgdxiVvUz6,He Wasn't Man Enough - Radio Edit,Toni Braxton,2003-11-03,240000,567293,He Wasn't Man Enough (Radio Edit),Toni Braxton,240000,2003-01-05,1,true,
+31AOj9sFz2gM0O3hMARRBx,Losing My Religion,R.E.M.,1991-03-12,268426,136334560,Losing My Religion,R.E.M.,266000,2016-11-18,0.919,true,
+34K7nU8EWQIRI93RfqhdRJ,Brown Sugar,The Rolling Stones,1971-12-20,229173,4125582,Brown Sugar (Remastered 2009),The Rolling Stones,229000,2009-08-17,0.994,true,1978
+3aJlgysR26p6rToB9zBi69,Crazy About Her,Rod Stewart,2015-10-30,295093,2550694,Crazy About Her (2008 Remaster),Rod Stewart,299000,2004-10-29,0.87,false,1988-05-11
+4R4JeB3NRZbCLM1mlq1WjB,Running In The Family,Level 42,2016-07-08,236493,1174676,"Running In The Family (7"" Version)",Level 42,236000,1998-10-26,0.984,true,1987
+27QvYgBk0CHOVHthWnkuWt,Vogue,Madonna,2009-09-18,316813,723903,Vogue,Madonna,317000,1990-11-09,0.994,true,1990
+7a53HqqArd4b9NF4XAmlbI,Kings & Queens,Ava Max,2020-09-18,162398,899198132,Kings & Queens,Ava Max,162000,2020-03-12,0.987,true,2020-03-12
+6naxalmIoLFWR0siv8dnQQ,Oops!...I Did It Again,Britney Spears,2000-05-16,211160,13142617,Oops!...I Did It Again,Britney Spears,210000,2000-05-16,0.961,true,2000
+7KWoeBqSdZHEloYKVxssfG,In the Ghetto,Elvis Presley,1969-06-17,167993,2933278111,In the Ghetto,Elvis Presley,166000,2024-08-09,0.934,true,1969-01-21
+745H5CctFr12Mo7cqa1BMH,My Girl,The Temptations,1965-03-22,165000,538643262,My Girl,The Temptations,165000,2018-08-10,1,true,1967
+0JiY190vktuhSGN6aqJdrt,So What,P!nk,2008-10-24,215160,2281107,So What (Main Version),P!nk,215000,2008-10-27,0.995,true,2008
+1kuGVB7EU95pJObxwvfwKS,vampire,Olivia Rodrigo,2023-09-08,219724,2440763155,vampire,Olivia Rodrigo,220000,2023-09-08,0.991,true,2023
+0fYXsPPFHXY5GeTLuMYbQK,"Shame, Shame, Shame - 7 inch Version",Shirley & Company,1975-01-01,245786,3802969632,"Shame, Shame, Shame (7 inch Version)",Shirley & Company,245000,2026-01-28,0.974,true,1975
+1PYpdnXFzFO4VM5K8G4PCu,"Yeh, Yeh",Georgie Fame & The Blue Flames,1980-01-01,164666,109172084,Yeh Yeh (German Version),Georgie Fame & The Blue Flames,163000,2015-10-09,0.944,true,1964
+1b6AW6uDrtrUN0Y6GJR45j,(I Can't Get No) Satisfaction - Mono,The Rolling Stones,2004-07-12,222973,7677778,(I Can't Get No) Satisfaction (Mono),The Rolling Stones,224000,2010-10-18,0.966,true,2016
+02XnQdf7sipaKBBHixz3Zp,Paparazzi,Lady Gaga,2008-01-01,208306,4709950,Paparazzi,Lady Gaga,208000,2009-11-23,0.99,true,2008-08-19
+46xkXPGjR9Ig9BcaTUNus3,Your Song,Rita Ora,2018-11-23,180160,365994881,Your Song,Rita Ora,180000,2017-05-26,0.995,true,2017-05-25
+5NN5MQyE3Lo91zAEHpGa7S,Two Tribes,Frankie Goes To Hollywood,1984-10-20,208133,479843792,Two Tribes,Frankie Goes to Hollywood,234000,2018-04-01,0.138,false,1984
+6habFhsOp2NvshLv26DqMb,Despacito,Luis Fonsi,2019-02-01,229360,623698142,Despacito,Luis Fonsi,228000,2019-02-01,0.955,true,2017
+1H4idkmruFoJBg1DvUv2tY,Band On The Run - 2010 Remaster,Paul McCartney,1973-12-05,313026,2636112252,Band On The Run (Underdubbed Mix),Paul McCartney,315000,2024-02-02,0.934,true,1976
+2zYzyRzz6pRmhPzyfMEC8s,Highway to Hell,AC/DC,1979-07-27,208110,2083158417,Highway To Hell,AC/DC,207000,2022-12-30,0.963,true,1979
+3vjQt1znaFEnX3PBXsgtVc,Next To Me,Emeli Sandé,2012-01-01,196746,61109750,Next To Me,Emeli Sandé,195000,2012-10-26,0.942,true,2012-01-01
+3Dq2FHZ73hBUG815MoapQu,"Men In Black - From ""Men In Black"" Soundtrack",Will Smith,1997-06-27,225360,626417,"Men In Black (From ""Men In Black"" Soundtrack)",Will Smith,227000,2002-11-25,0.945,true,1997
+7ofV2J7Ndzo2s5NBEgfpxl,The Show Must Go On - Remastered 2011,Queen,1991-10-28,263626,4092326741,The Show Must Go On,Queen,264000,1991-10-28,0.988,true,1991
+5zCJvrT3C7cIfHsR5iG95l,Lean on Me,Bill Withers,1994-08-09,257532,863911,Lean On Me,Bill Withers,257000,2000-09-25,0.982,true,1972
+2nGFzvICaeEWjIrBrL2RAx,Put Your Records On,Corinne Bailey Rae,2006-01-01,215360,3154435,Put Your Records On,Corinne Bailey Rae,215000,2007-01-16,0.988,true,2006
+1QQiyD0aFC9h0UrNBdm1yX,Stop,Sam Brown,1988-01-01,295906,1173523,Stop,Sam Brown,295000,1988-06-20,0.97,true,1988
+7Ewz6bJ97vUqk5HdkvguFQ,Heaven,Bryan Adams,1984-11-05,243360,88902737,Heaven,Bryan Adams,243000,2014-11-24,0.988,true,1984-10-29
+1oYYd2gnWZYrt89EBXdFiO,Message In A Bottle,The Police,1979-10-02,290280,2525861,Message In A Bottle,The Police,289000,2002-02-10,0.957,true,1979-09
+1eZYPl1jqsPG2IeVenCIwb,Showing Out (Get Fresh At the Weekend) [7''Version],Mel & Kim,1991-03-18,214866,3066072791,Showing Out (Get Fresh At the Weekend) [7''Version],Mel & Kim,214000,2012-09-28,0.971,true,1987
+2iUXsYOEPhVqEBwsqP70rE,Youngblood,5 Seconds of Summer,2018-06-15,203417,483399272,Youngblood,5 Seconds Of Summer,203000,2018-04-12,0.986,true,2018
+6VnpKLtfNH4Dk09YSGPSyR,It Ain't Over 'Til It's Over,Lenny Kravitz,1991-04-02,242640,3151232,It Ain't Over 'Til It's Over,Lenny Kravitz,242000,1992-07-11,0.979,true,
+4fIWvT19w9PR0VVBuPYpWA,Haven't Met You Yet,Michael Bublé,2009-10-06,244586,3068965371,Haven't Met You Yet (Sing-a-Long with Michael Bublé),Michael Bublé,245000,2025-01-10,0.986,true,
+06hsdMbBxWGqBO0TV0Zrkf,Cotton Eye Joe,Rednex,1994-08-12,194000,419139102,Cotton Eye Joe,Rednex,194000,1994-08-12,1,true,1994
+2i0AUcEnsDm3dsqLrFWUCq,Tonight Tonight,Hot Chelle Rae,2011-11-25,200466,14567024,Tonight Tonight,Hot Chelle Rae,200000,2011-11-25,0.984,true,2011
+6UelLqGlWMcVH1E5c4H7lY,Watermelon Sugar,Harry Styles,2019-12-13,173991,830336922,Watermelon Sugar,Harry Styles,173000,2019-12-13,0.967,true,2019-11-16
+27u7t9d7ZQoyjsCROHuZJ3,Tick Tock (feat. 24kGoldn),Clean Bandit,2020-08-21,178373,1053930962,Tick Tock (feat. 24kGoldn),Clean Bandit,178000,2020-08-21,0.988,true,2019-02-08
+3XY0oIVf2roUFIwkzjBgwt,I Only Wanna Be with You,Bay City Rollers,1976,216906,559240,I Only Wanna Be with You,Bay City Rollers,217000,2004-04-03,0.997,true,1976-09-03
+6ToFxXRBtl5TJFEyIoYK3f,Mirrors - Radio Edit,Justin Timberlake,2013-02-11,277185,65372358,Mirrors (Radio Edit),Justin Timberlake,277000,2013-03-13,0.994,true,2013
+5YbgcwHjQhdT1BYQ4rxWlD,Don't Worry Be Happy,Bobby McFerrin,1997-01-01,292400,3127387,Don't Worry Be Happy,Bobby McFerrin,288000,1988-03-23,0.853,false,
+1lfjTOtTRUDkzcmahA4lcs,"I'll Be There for You (Theme from ""Friends')",The Rembrandts,1995,187293,769477,I'll Be There for You (Theme from Friends) (Single Version),The Rembrandts,189000,2006-06-20,0.943,true,
+31bf9SEOppLU6lQ85d8om6,Ghetto Supastar (That is What You Are) (feat. Ol' Dirty Bastard & Mýa),Pras,1998-10-03,261133,626546,Ghetto Supastar (That is What You Are) (feat. Ol' Dirty Bastard & Mýa),Pras,261000,1998-10-03,0.996,true,
+2EBCVPNAG46nbgs6jXPGvv,Starships,Nicki Minaj,2012-01-01,210626,28852751,Starships,Nicki Minaj,210000,2012-05-15,0.979,true,2012
+3unsLiH5FXmaDWtT5Imolu,Fallin',Alicia Keys,2001-06-26,210200,959183,Fallin',Alicia Keys,208000,2001-06-05,0.927,true,2001
+4t1fWWJQs5V9YErfsrDslC,Cryin',Aerosmith,1993-01-01,308560,2246520677,Cryin',Aerosmith,308000,1993-04-20,0.981,true,1993
+5tf1VVWniHgryyumXyJM7w,Sugar (feat. Francesco Yates),Robin Schulz,2015-09-25,219043,107471416,Sugar (feat. Francesco Yates),Robin Schulz,219000,2015-09-25,0.999,true,2015
+3EFb1qDgIqf9MegIryKtDj,"Monday, Monday - Single Version",The Mamas & The Papas,1966-03,208293,5984651,"Monday, Monday",The Mamas & The Papas,206000,2010-03-29,0.924,true,1966
+0yfNXxlyXdmP0ue1iJijx1,Come Undone,Duran Duran,1993-02-15,256519,3166606,Come Undone,Duran Duran,256000,1993-02-15,0.983,true,1993
+5eTaQYBE1yrActixMAeLcZ,Miracle (with Ellie Goulding),Calvin Harris,2023-03-10,186496,2182322087,Miracle,Calvin Harris,186000,2023-03-10,0.983,true,2023
+3ZFTkvIE7kyPt6Nu3PEa7V,Hips Don't Lie (feat. Wyclef Jean),Shakira,2005-11-28,218093,15643690,Hips Don't Lie - Bamboo (feat. Wyclef Jean),Shakira,216000,2006-05-05,0.93,true,
+2mTiKaGdMPA4wfOGGUroE5,When a Man Loves a Woman - Mono,Percy Sledge,1966,173662,727540,When a Man Loves a Woman,Percy Sledge,173000,2005-02-08,0.978,true,1971
+1H5tvpoApNDxvxDexoaAUo,Who Let The Dogs Out,Baha Men,2000,198400,3389258,Who Let The Dogs Out,Baha Men,196000,2006-03-07,0.92,true,2000
+5AhRNIjYPBleR1lfHphcrE,The Edge of Heaven,Wham!,1986-07-01,270800,14525094,The Edge of Heaven,Wham!,277000,1986-11-25,0.793,false,1986-05-31
+4hLk7Bjz1XJWNDiqovvgBW,Sylvia's Mother,Dr. Hook,1972,228333,569737,Sylvia's Mother,Dr. Hook & The Medicine Show,229000,2005-07-26,0.829,false,1988
+5QTxFnGygVM4jFQiBovmRo,(Don't Fear) The Reaper,Blue Öyster Cult,1976,308123,82692320,(Don't Fear) The Reaper,Blue Öyster Cult,308000,2012-04-17,0.996,true,1976-05-21
+6PbJ1H3yLkRLrQRsRbQOso,Hit Me with Your Rhythm Stick,Ian Dury,1987-01-01,223840,3223178421,Hit Me with Your Rhythm Stick,Ian Dury,223000,1979-05-18,0.972,true,2000
+44JITu0xanJn3TLMQZJw0G,She's Not There,Santana,1977-10-01,248470,77879711,She's Not There,Santana,246000,1977-10-01,0.918,true,1981
+7bYZBVrnRfqeaPbhRyEvK3,Thrift Shop (feat. Wanz),Macklemore & Ryan Lewis,2012-10-09,235613,61424042,Thrift Shop (feat. Wanz),Macklemore & Ryan Lewis,235000,2013-01-14,0.98,true,2012-08-01
+4FUNMAuSJbxKI6vnpWtajt,Samson And Delilah,Middle Of The Road,1989-07-13,181600,1713159107,Samson And Delilah,Middle of the Road,182000,1972-01-01,0.987,true,1971
+3yfqSUWxFvZELEM4PmlwIR,The Real Slim Shady,Eminem,2000-05-23,284200,1109737,The Real Slim Shady,Eminem,284000,2005-11-21,0.993,true,1999
+08GOw3NsrJ0LsCCeyqzt3b,Thank You For The Music,ABBA,1977,229453,884045,Thank You For The Music,ABBA,229000,2008-06-02,0.985,true,1977-12-12
+5LFzj73ZwSep0377OQj4bp,Circle of Life,Elton John,2011-01-01,292413,81105456,Circle of Life,Elton John,292000,2014-07-22,0.986,true,1994-05-31
+11LmqTE2naFULdEP94AUBa,Heart-Shaped Box,Nirvana,1993-09-21,281160,70466227,Heart-Shaped Box,Nirvana,281000,2013-09-24,0.995,true,1993
+2PlI7o2iEjMytXSVPPiKbl,Sugar Me,Lynsey De Paul,1973-03-10,220133,3785927062,Sugar Me,Lynsey De Paul,220000,2026-01-28,0.996,true,1972
+3SFXsFpeGmBTtQvKiwYMDA,Pretty Fly (For A White Guy),The Offspring,1998-11-16,188666,137233982,Pretty Fly (For A White Guy),The Offspring,189000,2016-12-02,0.989,true,1998-09
+70eDxAyAraNTiD6lx2ZEnH,Ex's & Oh's,Elle King,2015-02-13,202177,94753848,Ex's & Oh's,Elle King,201000,2015-02-13,0.961,true,
+0R03f3Axt495bkgGhivLEe,What Goes Around...Comes Around - Radio Edit,Justin Timberlake,2006-12-19,313133,82299064,What Goes Around...Comes Around (Radio Edit),Justin Timberlake,313000,2007-01-16,0.996,true,2006
+1hwJKpe0BPUsq6UUrwBWTw,Boulevard of Broken Dreams,Green Day,2004,261266,6611231,Boulevard of Broken Dreams,Green Day,261000,2009-06-16,0.991,true,2004
+3qjXFLKMp4zfMmugEGPaBx,I'm Alive,Céline Dion,2002,210226,14552292,I'm Alive,Céline Dion,210000,2008-10-24,0.992,true,
+0AQqrtK1pULuwZUXhwaaDz,All By Myself,Eric Carmen,1975-11-03,429996,391680222,All By Myself,Eric Carmen,430000,1975-11-03,1,true,1975
+7GZim9NjDWBBzSOIqSd0Hp,Goodnight Girl,Wet Wet Wet,1992-01-27,221266,1448958702,Goodnight Girl,Wet Wet Wet,221000,2021-11-05,0.991,true,1990
+3dkIE8P7hvl3tHl9KSb6dA,"Non, je ne regrette rien",Édith Piaf,1991-07-22,142280,3156614,"Non, je ne regrette rien",Édith Piaf,142000,2003-02-28,0.991,true,1960
+4tCtwWceOPWzenK2HAIJSb,Work from Home (feat. Ty Dolla $ign),Fifth Harmony,2016-05-27,214477,125513414,Work from Home (feat. Ty Dolla $ign),Fifth Harmony,217000,2016-05-27,0.916,true,2016
+623ZeL2lWuz5v03TVkRBZa,Private Dancer - Single Edit,Tina Turner,1991-01-01,242480,3120269,Private Dancer (Single Edit),Tina Turner,242000,2005-09-30,0.984,true,1984
+3hb2ScEVkGchcAQqrPLP0R,Photograph,Nickelback,2005-09-26,258920,71828722,Photograph,Nickelback,259000,2013-11-01,0.997,true,2005-08-09
+4QHfFzsVXbLewUmI2UMel5,I've Seen That Face Before (Libertango),Grace Jones,1981,270466,1359256602,Esta Cara Me Es Conocida (I've Seen That Face Before (Libertango)) (Remastered 2013),Grace Jones,272000,2021-05-07,0.617,false,2004-05
+4Puh2M4qWDAY5qYMdIYic1,I Won't Let You Down,Ph.D.,2012-07-13,229440,1191387212,I Won't Let You Down,Ph.d.,242000,1981-01-01,0.581,false,
+0B9x2BRHqj3Qer7biM3pU3,You're The One That I Want - From “Grease”,John Travolta,1978-04-04,169840,781563062,You're The One That I Want (From “Grease”),John Travolta,169000,2019-10-25,0.972,true,
+5RzFJd6W40SDTyZkX6xx45,I Know You Want Me (Calle Ocho),Pitbull,2009-08-31,237120,4216277,I Know You Want Me (Calle Ocho),Pitbull,237000,2009-08-31,0.996,true,2007
+3gIwZZv9V6tgtwCcCkw6Z6,Two Can Play That Game,Bobby Brown,1992-08-24,299862,538655752,Two Can Play That Game,Bobby Brown,299000,2018-08-10,0.971,true,1992-08-24
+1PckUlxKqWQs3RlWXVBLw3,About Damn Time,Lizzo,2022-04-14,191822,1818665207,About Damn Time,Lizzo,191000,2022-07-15,0.973,true,2022-04-11
+5w1ingzqrsJka9nlnEFB64,Nights In White Satin,The Moody Blues,2017-05-19,264997,366450991,Nights In White Satin,The Moody Blues,265000,2017-06-02,1,true,1967-11
+7iWIdiJlKvJ4PjFYVrWLUU,Avalon,Roxy Music,1982-05-01,256840,3364099,Avalon,Roxy Music,256000,2003-03-03,0.972,true,1982
+5UU5FbITNm5OunvHQdsKME,"When the Going Gets Tough, The Tough Get Going",Billy Ocean,2010-04-26,248000,6071028,"When the Going Gets Tough, The Tough Get Going",Billy Ocean,245000,2010-04-26,0.9,true,1985
+4TsmezEQVSZNNPv5RJ65Ov,Pon de Replay,Rihanna,2005-08-29,246960,2953166,Pon de Replay,Rihanna,246000,2005-08-12,0.968,true,2005
+4BbxSTDqfnX76DtwZLHuJb,The Boy Does Nothing,Alesha Dixon,2008-10-31,214906,2475886,The Boy Does Nothing,Alesha Dixon,212000,2008-10-31,0.903,true,2008-10-31
+0XvOoNb9zZOwFIOM0mwbiq,I Wanna Be the Only One (feat. Bebe Winans),Eternal,1997-03-17,216693,3151970,I Wanna Be the Only One (feat. Bebe Winans),Eternal,216000,1997-10-20,0.977,true,1997
+2sX7lJXsOYGP1Us6CqM9t1,Little Bit of Love,Tom Grennan,2021-01-08,226268,1472881752,Little Bit of Love,Tom Grennan,226000,2021-09-03,0.991,true,2021-01-08
+0vWUhCPxpJOJR5urYbZypB,Hypnotized,Purple Disco Machine,2020-04-08,195704,2321056295,Paradise,Sophie and the Giants,197000,2023-06-16,0.305,false,2020
+6dgWWAs5yhWPOtvE1zuoQ1,Big Girls Don't Cry (Personal),Fergie,2006-09-13,268120,882296,Big Girls Don't Cry (Personal),Fergie,268000,2015-01-06,0.996,true,
+0A9mHc7oYUoCECqByV8cQR,Animals,Martin Garrix,2013-06-17,304228,2102633427,Animals,Martin Garrix,304000,2013-06-17,0.992,true,2013
+1P17dC1amhFzptugyAO7Il,Look What You Made Me Do,Taylor Swift,2017-11-10,211853,435491492,Look What You Made Me Do,Taylor Swift,211000,2017-11-17,0.972,true,2017-08-24
+5xQr5TxQ77siaKfuyiJbT0,Hands Up - Single Version,Ottawan,1980-01-01,208573,1436220782,Hands Up (Single Version),Ottawan,208000,1980-01-01,0.981,true,1981
+3jGTua1brraVUrUOioMqLS,Babe,Take That,1993-10-25,291506,848872352,Babe,Take That,291000,1993-10-25,0.983,true,1993-10-11
+3Z2tPWiNiIpg8UMMoowHIk,We Are The World,U.S.A. For Africa,1985-01-01,427333,11118881,We Are The World,U.S.A. for Africa,427000,1985-01-01,0.989,true,
+06JokgprGDKrtZ1eP6z2CQ,Take Good Care Of My Baby,Bobby Vee,1962-02-01,149800,468638012,Take Good Care of My Baby (Remastered),Bobby Vee,148000,2018-01-28,0.94,true,1962
+1lbXEepatjRVjoG8pZMtdp,Dreams,Fleetwood Mac,1988-11-22,254453,63480987,Dreams (2004 Remaster),Fleetwood Mac,257000,1977-02-04,0.915,true,1977
+0bMbDctzMmTyK2j74j3nF3,"Alone, Pt. II",Alan Walker,2019-12-27,179052,829185532,"Alone, Pt. II",Alan Walker,179000,2019-12-27,0.998,true,2019-12-27
+359CiGkSa8dE8vsqd67IWL,Vaya Con Dios,Les Paul,2005-01-01,173306,3532600,Vaya Con Dios,Les Paul,170000,1992-07-20,0.89,false,2005
+2bbeNsFmjZqdoDhjLsKNWe,Bailamos,Enrique Iglesias,1999-11-23,214066,2279352,"Bailamos (From ""Wild Wild West"")",Enrique Iglesias,212000,2000-07-24,0.931,true,1998
+1r9QBciQVM1BnW72cQUA4R,Lay Back in the Arms of Someone,Smokie,1977,245106,96061570,Lay Back in the Arms of Someone,Smokie,244000,2015-03-27,0.963,true,1977
+0OsWMTxDjtpmJjX43113oq,The Reflex,Duran Duran,1998-11-03,266933,3130428,The Reflex,Duran Duran,266000,1998-11-03,0.969,true,1983-11-21
+7sZUHAC6nadme4EwrLe99Q,Summertime Sadness,Lana Del Rey,2012-01-30,264773,1550803182,Summertime (Imanbek Remix),Lana Del Rey,263000,2021-11-19,0.686,false,2012-01-24
+1HLegA4MSL8HYheQaZLefi,Après toi,Vicky Leandros,2012-01-01,209693,103472552,Après toi,Vicky Leandros,211000,2015-07-24,0.956,true,1972
+1lZSR5NKeNGuCPSTNL7BhW,A Guy Is a Guy,Doris Day,1999-06-01,159506,982994192,A Guy Is a Guy,Doris Day,160000,2020-06-12,0.984,true,1952
+3PzsbWSQdLCKDLxn7YZfkM,I'm On Fire,Bruce Springsteen,1984-06-04,159313,15586369,I'm On Fire,Bruce Springsteen,156000,1984-06-04,0.89,false,
+5T0FdfvcOuzsRsQhcbWAH8,Jeanny,Falco,1999-01-25,352293,142334591,Jeanny,Falco,355000,2017-02-17,0.91,true,1985-09-11
+6vRDTaPLjpDAwj4ETixyeX,Funny Funny,Sweet,1971-11-27,168000,107736836,Funny Funny,Sweet,165000,2015-09-25,0.9,true,1971
+37R0bQOQj5a7DOqh1TGzvB,One Call Away,Charlie Puth,2016-01-29,194453,117797204,One Call Away,Charlie Puth,194000,2016-01-29,0.985,true,2015-08-21
+3vSn1frPgFcRXrjWOfhMLl,Be My Lover,La Bouche,2003-03-28,240866,4096754,Be My Lover,La Bouche,240000,2009-08-31,0.971,true,1994-09-19
+7982sGZuvo5OXsY6REzgIn,Boom Clap,Charli xcx,2014-12-15,169866,79590714,Boom Clap,Charli xcx,169000,2014-06-16,0.971,true,2014
+3YVPpVJvJG2EauXurPA90F,Tell It to My Heart,Taylor Dayne,1988-01-19,220880,2477190871,Tell It To My Heart,Taylor Dayne,220000,2018-07-17,0.971,true,1987
+1058fW9H3fZA6QjYCdOBad,Don't Go Yet,Camila Cabello,2021-07-23,164842,1438790502,Don't Go Yet,Camila Cabello,164000,2021-07-23,0.972,true,
+0n2nEtLP3OzDdi12ziIekx,SOS,Avicii,2019-04-10,157202,660953132,SOS,Avicii,157000,2019-04-10,0.993,true,2019-03-10
+4n8iSiSWRdaSeSpJMbdk9O,Jessie,Joshua Kadison,1993-01-01,319026,3126311,Jessie,Joshua Kadison,318000,1993-05-18,0.966,true,1993
+0YN4BbP8czMk6QiL62qnWT,Jesus He Knows Me - 2007 Remaster,Genesis,1991-11-11,256519,14639815,Jesus He Knows Me (2007 Remaster),Genesis,256000,1991-11-11,0.983,true,1991-11-07
+1kgdslQYmeTR4thk9whoRw,Tears in Heaven,Eric Clapton,1992-01-10,271760,4654895,Tears in Heaven,Eric Clapton,271000,1992-01-10,0.975,true,1992
+4B0JvthVoAAuygILe3n4Bs,What Do You Mean?,Justin Bieber,2015-11-13,205680,112662364,What Do You Mean?,Justin Bieber,205000,2015-11-13,0.977,true,2015-08-28
+6kTakcO9wwXh8tEqmJSV8h,"How Come, How Long (feat. Stevie Wonder)",Babyface,1996-10-29,315093,70857327,"How Come, How Long (feat. Stevie Wonder)",Babyface,315000,1996-10-22,0.997,true,1996-10-29
+6RX5iL93VZ5fKmyvNXvF1r,Irreplaceable,Beyoncé,2007-05-29,227853,13131048,Irreplaceable,Beyoncé,227000,2007-05-29,0.972,true,2006-09-04
+1d2eMMrAuIsw85u3YklKoc,Toosie Slide,Drake,2020-04-02,247058,919708552,Toosie Slide,Drake,247000,2020-04-03,0.998,true,2020-04-03
+37mk7t1x4VmKmmqgRU8E2w,Sunrise,Simply Red,2012-10-01,199040,75814706,Sunrise,Simply Red,199000,2012-10-01,0.999,true,2002
+45Ia1U4KtIjAPPU7Wv1Sea,Are You Gonna Go My Way,Lenny Kravitz,1993-03-09,211933,3107395,Are You Gonna Go My Way,Lenny Kravitz,210000,2007-05-22,0.936,true,1993
+1gVgkQFOKa8Wc1HYsJtPdH,More Than Words,Extreme,1990-01-01,334106,906621,More Than Words,Extreme,333000,2007-09-10,0.963,true,1989
+1KZyVnyptQcPzkx7ELCnZC,Hold Back The River,James Bay,2015-03-20,238746,89824821,Hold Back The River,James Bay,239000,2014-11-17,0.992,true,2014-11-17
+4F2t297QK40XFcIHqkmLHs,I Wish It Would Rain Down - 2016 Remaster,Phil Collins,1989-11-20,327746,134036250,I Wish It Would Rain Down (2016 Remaster),Phil Collins,328000,2016-10-14,0.992,true,1989-11-07
+3l3xTXsUXeWlkPqzMs7mPD,End Of The Road,Boyz II Men,1991-04-30,351466,2426056,End Of The Road,Boyz II Men,349000,2002-01-27,0.918,true,1992
+5CdJveJgiGXoGwDFqF6afp,Freak Me,Silk,1992,274533,3822013,Freak Me,Silk,274000,2009-07-14,0.982,true,1992-11-17
+4f4RRYN3R7glPElFjeoUnC,The Night Chicago Died,Paper Lace,2008-06-01,203333,1226497,The Night Chicago Died,Paper Lace,203000,2008-06-01,0.989,true,1974
+3nqQXoyQOWXiESFLlDF1hG,Unholy (feat. Kim Petras),Sam Smith,2022-09-22,156943,1905751117,Unholy,Sam Smith,157000,2022-09-22,0.998,true,2022-09-22
+4bO6DljpuAeQh6HS20i0I5,Money For Nothing,Dire Straits,1985-05-13,504333,2514681,Money For Nothing,Dire Straits,505000,2005-11-07,0.978,true,1985
+315aBOUD3xtj7sUMXtRgMV,In The Stars,Benson Boone,2024-04-05,216410,1732735297,In The Stars,Benson Boone,216000,2022-04-29,0.986,true,2022-04-29
+5eZcaAVCwEAmqP4b9cZAZf,If I Let You Go - Radio Edit,Westlife,2011-11-21,221855,1170251852,If I Let You Go (Radio Edit),Westlife,218000,2011-11-21,0.872,false,1999-08-21
+2QsoVMTKj5m5kgztTOep98,Hey Baby,No Doubt,2001-12-11,207040,623730022,Hey Baby,No Doubt,207000,2019-02-01,0.999,true,2001
+72M1VRh6Qyq6nOIABIPtVw,Fading Like A Flower (Every Time You Leave),Roxette,1991-03-29,230680,3098303,Fading Like A Flower (Every Time You Leave),Roxette,230000,2002-11-04,0.977,true,1991
+3PfIrDoz19wz7qK7tYeu62,Don't Start Now,Dua Lipa,2020-03-27,183290,1124841652,Don't Start Now,Dua Lipa,183000,2020-03-27,0.99,true,
+76E0QcBrJSXr9wzAA8Xzgi,Yesterday,The Beatles Greatest Hits Performed By The Frank Berman Band,2010-11-29,133375,,,,,,0,false,
+0VjIjW4GlUZAMYd2vXMi3b,Blinding Lights,The Weeknd,2020-03-20,200040,908604612,Blinding Lights,The Weeknd,200000,2020-03-20,0.999,true,2019-11-29
+1rfofaqEpACxVEHIZBJe6W,Havana (feat. Young Thug),Camila Cabello,2018-01-12,217308,447098092,Havana (feat. Young Thug),Camila Cabello,216000,2018-01-12,0.956,true,2017-03-11
+5N3hjp1WNayUPZrA8kJmJP,Please Please Please,Sabrina Carpenter,2024-06-06,186365,2831602002,Please Please Please,Sabrina Carpenter,186000,2024-06-07,0.988,true,2024-06-06
+4I7DV3MIgxJGlObiy9s6nx,That Don't Impress Me Much,Shania Twain,1999-11-09,238706,731732422,That Don't Impress Me Much,Shania Twain,239000,2019-08-20,0.99,true,
+4S1VYqwfkLit9mKVY3MXoo,Forever Young,Alphaville,1984,226706,698274,Forever Young,Alphaville,226000,2005-02-22,0.976,true,1984-09-27
+6y0Etr2KJr0sdcEp7ajoUK,Cosmic Girl - Remastered 2013,Jamiroquai,1996-09-09,244146,747399482,Cosmic Girl,Jamiroquai,244000,1996-09-09,0.995,true,1996
+5UIq2zbapMbSU7Z2SEq8j0,Crazy,Patsy Cline,2019-09-06,162426,910546232,Crazy,Patsy Cline,163000,2019-07-22,0.981,true,1961
+5AoBNJQDXXEnIJGjJjZu3y,Just Another Day,Jon Secada,1992-01-01,327426,3359659,Just Another Day,Jon Secada,325000,2005-12-14,0.919,true,1992
+6diFcq4UcYDlBeRVqOCWY1,Shut Up,Black Eyed Peas,2003,296186,1697351887,Shut Up,Black Eyed Peas,295000,2022-04-01,0.96,true,2003
+6bFsQ6yOp3z5mGNkhWP0P1,You Give Me Something,James Morrison,2006-01-01,213173,1575966,You Give Me Something,James Morrison,216000,2006-09-11,0.906,true,2006
+5uQ7de4EWjb3rkcFxyEOpu,Belong Together,Mark Ambor,2024-02-16,148317,2676462772,Belong Together,Mark Ambor,148000,2024-02-26,0.989,true,2024-02-16
+1eqGYJJr2z2GXK1i0hD3BC,Love Letters In The Sand,Pat Boone,1993-01-01,134560,6089527,Love Letters in the Sand,Pat Boone,134000,2009-02-11,0.981,true,1974
+0EUhmjEAQApjjbss7S8h1F,Unpretty,TLC,1999-05-17,279256,1076856,Unpretty,TLC,278000,1999-02-23,0.958,true,1999
+1789Nv2WZXHDuhwdZ0jqHZ,Overcome,Live,2001-01-01,256066,1102546,Overcome,Live,255000,2004-11-15,0.964,true,2001
+4LJcNiq2pBb8OeqrGdBJQw,I'm Sorry,Brenda Lee,1960-08-01,161546,11973520,I'm sorry,Brenda Lee,162000,2011-05-02,0.985,true,1993
+1I6q6nwNjNgik1Qe8Oi0Y7,Do You Really Want To Hurt Me,Culture Club,1982-09-01,262173,3152785,Do You Really Want To Hurt Me,Culture Club,262000,2003-03-01,0.994,true,1982-09-06
+5E4jBLx4P0UBji68bBThSw,Another Love,Tom Odell,2013-06-24,244360,65723649,Another Love,Tom Odell,243000,2013-06-24,0.955,true,2012-10-15
+4qu63nuBpdn0qHUHuObEj1,Leave Before You Love Me (with Jonas Brothers),Marshmello,2021-05-21,154983,1379257332,Leave Before You Love Me,Marshmello,155000,2021-05-21,0.999,true,2021-05-21
+5K52YrogiliMuDnh8uYNOc,You Won't Find Another Fool Like Me,The New Seekers,1974-01-01,192760,486567392,You Won't Find Another Fool Like Me,The New Seekers,192000,1974-01-01,0.975,true,
+6vcNJUWtUPB0hKC6VbZriY,San Francisco (Be Sure to Wear Flowers in Your Hair) - Single Version,Scott McKenzie,1967-07-16,178506,869731,San Francisco (Be Sure to Wear Flowers in Your Hair) (Single Version),Scott McKenzie,179000,1967-07-16,0.984,true,1967-07-16
+1BkY0N8ChFk2mdLbAUu8ZK,Pass The Dutchie,Musical Youth,1994-02-28,205426,2234298,Pass The Dutchie,Musical Youth,203000,2003-10-13,0.919,true,1982
+1A6Kwtsg3JWKU2KWM2udpM,I'm Not In Love,10cc,2002-01-01,368226,1581601,I'm Not In Love,10cc,366000,1997-07-14,0.926,true,
+7DH5dXVuQaqcKf9oTy9oUN,He'll Have to Go,Jim Reeves,1997-02-14,138640,995204,He'll Have to Go,Jim Reeves,137000,1999-10-25,0.945,true,2005
+6bLopGnirdrilrpdVB6Um1,The Greatest,Sia,2016-10-21,210906,134533250,The Greatest,Sia,210000,2016-10-21,0.97,true,2016
+7kUyEpjTz8Q1loiC1xlF07,Rhinestone Cowboy,Glen Campbell,1987-01-01,197826,3476217,Rhinestone Cowboy,Glen Campbell,195000,2007-07-31,0.906,true,1975-05
+41L3O37CECZt3N7ziG2z7l,Yummy,Justin Bieber,2020-01-03,210426,845095592,Yummy,Justin Bieber,208000,2020-01-03,0.919,true,2020-01-03
+0ntQJM78wzOLVeCUAW7Y45,Sex on Fire,Kings of Leon,2008-09-23,203346,15531170,Sex on Fire,Kings of Leon,203000,2008-09-19,0.988,true,2008-08-26
+1bWrJnsvHCo8vsXWaatWIs,The Promise You Made,Cock Robin,1985-05-01,235373,895054,The Promise You Made,Cock Robin,232000,2000-11-26,0.888,false,1985
+18AXbzPzBS8Y3AkgSxzJPb,In the Air Tonight - 2015 Remaster,Phil Collins,1981-01-01,336453,134036212,In the Air Tonight (2015 Remaster),Phil Collins,335000,2016-10-14,0.952,true,1981
+2dpO3NteNWUDL2S9e0t0Mi,Make Me Smile (Come up and See Me) - 2014 Remaster,Steve Harley,1975-03-22,239213,1798616887,Make Me Smile (Come up and See Me) (2014 Remaster),Steve Harley,239000,1975-03-22,0.993,true,1991
+0UaMYEvWZi0ZqiDOoHU3YI,Lose Control (feat. Ciara & Fat Man Scoop),Missy Elliott,2005-07-04,226863,662589,Lose Control (feat. Ciara & Fat Man Scoop),Missy Elliott,226000,2005-07-04,0.971,true,2005
+5o0osRx8kYJTOqlOSggr9Z,Carry You Home,Alex Warren,2024-09-27,166880,2930803951,Carry You Home (feat. Ella Henderson),Alex Warren,166000,2024-08-09,0.971,true,2024-05-31
+4vl2zwXsTmAxgu9iY0g6UK,I Don't Want to Be,Gavin DeGraw,2003-07-21,217760,570585,I Don't Want to Be,Gavin DeGraw,218000,2003-05-26,0.992,true,
+2AP52g6U0MijxNHjlaB3Qa,Itsy Bitsy Teeny Weeny Yellow Polka Dot Bikini,Brian Hyland,2021-08-18,144274,1502169122,Itsy Bitsy Teeny Weeny Yellow Polka Dot Bikini,Brian Hyland,144000,2021-08-18,0.991,true,1975
+2RChe0r2cMoyOvuKobZy44,Always,Bon Jovi,1994-10-18,353026,538586982,Always,Bon Jovi,352000,2018-08-10,0.966,true,1994
+6nek1Nin9q48AVZcWs9e9D,Paradise,Coldplay,2011-10-24,278719,14299589,Paradise,Coldplay,278000,2011-10-19,0.976,true,2011
+44BmNSqH9uZV5OfIjGcER3,River Deep - Mountain High,Ike & Tina Turner,1966-01-01,214880,115704642,River Deep - Mountain High,Ike & Tina Turner,216000,2015-12-18,0.963,true,1966-05
+5xl5582IihbEZAnfj0xyso,Straight Up,Paula Abdul,1988-01-01,251466,3109328,Straight Up,Paula Abdul,251000,2007-05-08,0.984,true,1988
+4OSBTYWVwsQhGLF9NHvIbR,Rolling in the Deep,Adele,2011-01-24,228093,8086126,Rolling in the Deep,Adele,228000,2011-01-24,0.997,true,2010-10-21
+1ctdfJSzp6qF2iDAVdDrfl,About You Now,Sugababes,2007-01-01,212400,911356,About You Now,Sugababes,212000,2007-10-01,0.987,true,2007-10-01
+3Gf5nttwcX9aaSQXRWidEZ,Ride Wit Me,Nelly,2000-06-27,291781,7292333,Ride Wit Me,Nelly,291000,2009-02-04,0.974,true,2000
+5tmkX2fJ7KUAnMz3W1ibEr,Manchild,Neneh Cherry,1989-01-01,232333,3324537,Manchild,Neneh Cherry,231000,1992-07-11,0.956,true,1989
+2QfiRTz5Yc8DdShCxG1tB2,Johnny B. Goode,Chuck Berry,1959-07-01,161560,2689636,Johnny B. Goode,Chuck Berry,162000,2008-11-15,0.985,true,1966
+5ubvP9oKmxLUVq506fgLhk,Stayin Alive,Bee Gees,2020-12-11,285373,139138743,Stayin Alive,Bee Gees,284000,2016-12-31,0.954,true,1977
+2yBVeksU2EtrPJbTu4ZslK,What a Fool Believes,The Doobie Brothers,1978,223866,4688887,What a Fool Believes,The Doobie Brothers,219000,1995-06-27,0.838,false,1978
+1exLL81vN8mD55M9HMOt1t,Nothing's Gonna Change My Love For You,Glenn Medeiros,1986-01-01,231586,1586991322,Nothing's Gonna Change My Love For You,Glenn Medeiros,231000,1986-01-01,0.98,true,
+1qPbGZqppFwLwcBC1JQ6Vr,Wonderwall,Oasis,1995-10-02,258906,985745702,Wonderwall,Oasis,258000,1995-10-02,0.97,true,1995-10-14
+5Ihd9HrPvOADyVoonH9ZjB,Un-Break My Heart,Toni Braxton,1996-06-18,270333,67163992,Un-Break My Heart,Toni Braxton,270000,1996-06-18,0.989,true,1996-06-18
+4BFMQ15vXr626UOoZL8bUI,"(I've Had) The Time of My Life - From ""Dirty Dancing"" Soundtrack",Bill Medley,2004-07-13,289066,2847445,"(I've Had) The Time of My Life (From ""Dirty Dancing"" Soundtrack)",Bill Medley,287000,2009-01-29,0.931,true,1987
+6iXQrhhgBisdfvS34EMTZ3,Mandy,Barry Manilow,1974,213333,548250,Mandy,Barry Manilow,213000,2006-05-08,0.989,true,1974-10-01
+3xl7PsO7Hzuig6To9FgDm6,Left Outside Alone,Anastacia,2004,257426,575228,Left Outside Alone,Anastacia,257000,2005-10-25,0.986,true,2001-01-01
+0GONea6G2XdnHWjNZd6zt3,Summer Of '69,Bryan Adams,1984-11-05,216053,88902741,Summer Of '69,Bryan Adams,215000,2014-11-24,0.965,true,1984-10-29
+18QuuMKFKOBZPRtt2G2qBU,Que sera mi vida,Gibson Brothers,2005-09-05,222426,61527377,Que Sera Mi Vida,Gibson Brothers,222000,2014-05-17,0.986,true,1979
+4Dq749x2QP6OXTURJ9GGY8,The Tears Of A Clown,Smokey Robinson & The Miracles,1967-08-29,181800,613088742,The Tears Of A Clown,Smokey Robinson & The Miracles,181000,2019-01-11,0.973,true,1967-08-29
+60L8m3PCDp0cTytHjUe0qW,Pump up the Volume,M/A/R/R/S,2011-06-24,246213,1095177162,"Pump Up The Volume (7"")",M/A/R/R/S,250000,1992-01-01,0.874,false,1987
+49sFew6AZ9ItgmIHCcabm0,Big Log,Robert Plant,2019-08-16,303706,773073,Big Log (2006 Remaster),Robert Plant,304000,2007-05-21,0.99,true,1983-06
+4hQ6UGyWQIGJmHSo0J88JW,Back To You - From 13 Reasons Why – Season 2 Soundtrack,Selena Gomez,2018-05-10,207904,499988792,Back To You,Selena Gomez,207000,2018-05-18,0.97,true,2018-05-10
+22VdIZQfgXJea34mQxlt81,Can't Feel My Face,The Weeknd,2015-08-28,213520,106506516,Can't Feel My Face,The Weeknd,215000,2015-08-28,0.951,true,
+2RlgNHKcydI9sayD2Df2xp,Mr. Blue Sky,Electric Light Orchestra,1977,303820,112662184,Mr. Blue Sky,Electric Light Orchestra,305000,2015-11-13,0.961,true,1977-10-28
+6wpGqhRvJGNNXwWlPmkMyO,I Still Haven't Found What I'm Looking For,U2,1987-03-03,277476,912481,I Still Haven't Found What I'm Looking For (Remastered 2007),U2,277000,2007-11-20,0.984,true,
+0iGckQFyv6svOfAbAY9aWJ,Hot N Cold,Katy Perry,2008-06-17,220226,3160142,Hot N Cold,Katy Perry,220000,2008-11-24,0.992,true,2008-06-17
+6ZNw9Cnc85OeHZrjMAZJfY,Goodbye,Spice Girls,2000-01-01,275426,3135706,Goodbye,Spice Girls,275000,2000-11-06,0.986,true,1998-11
+3ldG6XCLDXxWg1N6XhrSKo,Shy Guy,Diana King,1995-04-14,258560,13165731,Shy Guy,Diana King,259000,2002-09-30,0.985,true,1995
+6Up545NUflOiXo8cEraH49,You Say,Lauren Daigle,2018-09-07,274693,576250922,You Say (Tu Dices),Lauren Daigle,275000,2018-10-25,0.99,true,2018-07-13
+5YZuePCawcrg0DJrWovPu7,Witch Doctor,Cartoons,2005,187453,3104924,Witch Doctor (Radio Mix),Cartoons,187000,1998-09-24,0.985,true,1999
+1RmgLVx1f90AuMnqRHZS5j,Come Back and Stay,Paul Young,2003-07-01,263373,582418,Come Back and Stay,Paul Young,262000,2003-07-01,0.954,true,1983
+5IVuqXILoxVWvWEPm82Jxr,Crazy In Love (feat. JAŸ-Z),Beyoncé,2003-06-24,236133,609244,Crazy In Love (feat. JAŸ-Z),Beyoncé,235000,2003-06-24,0.962,true,1999
+6tCe4Te0w9dtIDO68FpFUA,Boogie Nights - Single Version,Heatwave,1977-06-27,220573,96540014,Boogie Nights,Heatwave,220000,2015-03-10,0.981,true,1977
+17OqI90oTFZ3J8PVu6j07V,Voulez-Vous,ABBA,1979,309173,884040,Voulez-Vous,ABBA,305000,2008-06-02,0.861,false,1979-04-23
+0e9yNhxYfJul6sQ8Cizr1B,The Climb,Miley Cyrus,2009-01-01,237066,85205798,The Climb (Hybrid Pop Mix),Miley Cyrus,238000,2009-04-10,0.969,true,2009
+0G21yYKMZoHa30cYVi1iA8,Welcome To The Jungle,Guns N' Roses,1987-07-21,273480,518458092,Welcome To The Jungle,Guns N' Roses,271000,2018-06-29,0.917,true,1985-08
+4OjJAGDDZTLlTNeOMBl7UM,Volare (Nel Blu di Pinto di Blu),Gipsy Kings,1989-05-01,218520,958716372,Volare (Nel Blu di Pinto di Blu),Gipsy Kings,218000,2012-08-27,0.983,true,1998
+6HxweNytuEQdmGeVtZPZz3,The Seed (2.0),The Roots,2002,267933,1140883672,The Seed (2.0),The Roots,268000,2020-11-20,0.998,true,2002-11-26
+4DEAiNBvq5yBy7NzpVc02h,Georgia on My Mind,Ray Charles,2011-09-20,215120,136308028,Georgia on My Mind,Ray Charles,213000,2016-12-16,0.929,true,1987
+4dT3qLUU6fFUmomLzk2cUA,Freedom! '90 - Remastered,George Michael,1998-11-09,388680,10392088,Freedom! '90 (Remastered),George Michael,390000,2011-04-04,0.956,true,1990-08-21
+18GiV1BaXzPVYpp9rmOg0E,Blowin' in the Wind,Bob Dylan,1963-05-27,168756,75768709,Blowin' in the Wind,Bob Dylan,167000,2014-03-25,0.941,true,1963-05-27
+40bm28QcJT5My540ymSQ2y,Untouched,The Veronicas,2007-10-30,255360,904320,Untouched,The Veronicas,255000,2007-10-30,0.988,true,2007-11-03
+4w3tQBXhn5345eUXDGBWZG,9 to 5,Dolly Parton,1980,166749,992937,9 to 5,Dolly Parton,165000,1980-11-17,0.942,true,1980-11-10
+1DFdbWXLe4D2MHvBfIPQKQ,Rikki Don't Lose That Number,Steely Dan,1985-01-01,272133,75785436,Rikki Don't Lose That Number,Steely Dan,271000,2009-06-29,0.962,true,
+62eAoNfrrS84177LOzJMQx,Papa Loves Mambo,Perry Como,1975-09-30,162106,632307,Papa Loves Mambo,Perry Como,159000,2003-09-29,0.896,false,1954
+5WfyQanwCqp5Qc6TkTfyoO,Nightshift,Commodores,1995-01-01,262105,4585243,Nightshift (Single Version),Commodores,265000,2009-10-12,0.904,true,1984
+3N4DI1vuTSX1tz7fa2NQZw,Rehab,Amy Winehouse,2006,214946,2176852,Rehab,Amy Winehouse,212000,2006-10-30,0.902,true,2006
+4PLRzGDnoCp7zQP2w6nwIY,Tous les garçons et les filles,Françoise Hardy,2013-10-04,185269,487451822,Tous les garçons et les filles (Remastered),Françoise Hardy,185000,2018-04-14,0.991,true,1962-06
+5t2gSYVvBV9kH4t7Czertq,There You'll Be,Faith Hill,2001-10-01,222120,3598718,There You'll Be,Faith Hill,222000,2005-12-06,0.996,true,
+4E6cwWJWZw2zWf7VFbH7wf,Love Song,Sara Bareilles,2007-07-03,258483,13132590,Love Song,Sara Bareilles,258000,2007-07-03,0.984,true,2007
+0p9kp28VdoiuIxgzkzhZLU,Ain't Got No / I Got Life,Nina Simone,2022-02-11,140631,632018,"Ain't Got No - I Got Life (From the Musical Production ""Hair"") (Live)",Nina Simone,128000,2003-05-19,0.417,false,
+69XUpOpjzDKcfdxqZebGiI,"Independent Women, Pt. 1",Destiny's Child,2001-05-01,221133,5817088,"Independent Women, Pt. 1",Destiny's Child,223000,2001-01-01,0.938,true,
+0v9kGNjkKdQUdDoBIuiph4,My Prerogative,Bobby Brown,1988-01-01,291560,921945582,My Prerogative,Bobby Brown,291000,2020-04-10,0.981,true,1988
+5vVZaiK2mIL9WE1GWikOE6,Down Down,Status Quo,1975-02-01,324960,1158804,Down Down,Status Quo,324000,2005-01-31,0.968,true,1974
+3nvuPQTw2zuFAVuLsC9IYQ,Nothing Compares 2 U,Sinéad O'Connor,1990-07-01,280040,1787569267,Nothing Compares 2 U,Sinéad O'Connor,280000,1997-11-10,0.999,true,
+0ire4j2mcGovF5JA1D2cTp,Don't Leave Me This Way (with Sarah Jane Morris),The Communards,1986-01-01,271066,428735742,Don't Leave Me This Way (with Sarah Jane Morris),The Communards,271000,2002-01-01,0.998,true,2004
+7vS3Y0IKjde7Xg85LWIEdP,Problem,Ariana Grande,2014-08-22,193920,83844534,Problem,Ariana Grande,193000,2014-08-25,0.969,true,2014
+2AtBXRPCZhtIqSGF5ap33B,Anything,3T,1995-10-01,321000,1012851,Anything,3T,321000,1995-10-01,1,true,1995
+0hiUOCWNdPefjaEAjcJ8Cq,It's Alright - The Guvnor Mix,East 17,1992-01-01,280961,428735372,It's Alright (The Guvnor Mix),East 17,280000,1992-01-01,0.968,true,
+4P0osvTXoSYZZC2n8IFH3c,Payphone,Maroon 5,2012-01-01,231386,38934641,Payphone,Maroon 5,231000,2012-06-25,0.987,true,2012
+7fbBhfx6KPy2pymlqIgqsa,I Can't Help Myself (I Love You I Want You),The Kelly Family,1996-10-25,187560,144939668,I Can't Help Myself,The Kelly Family,189000,2017-03-24,0.952,true,
+4UzVcXufOhGUwF56HT7b8M,My Immortal,Evanescence,2003-03-04,262533,80274516,My Immortal,Evanescence,264000,2026-08-28,0.951,true,1998-12
+4zoZQvmST8gliv9S9L8lUw,Please Don't Go,KC & The Sunshine Band,1979,230440,3232938,Please Don't Go,Kc & The Sunshine Band,230000,2003-02-28,0.985,true,
+7aQjPecQdIuNd1sz3KCDhD,Lovefool,The Cardigans,1996-01-01,193953,1088392,Lovefool (Puck Version),The Cardigans,194000,2008-03-17,0.998,true,1996
+4W5RTgMacKQ42dloD2nAul,Just A Little,Liberty X,2019-07-30,237359,4193526,Just A Little,Liberty X,236000,2008-06-02,0.955,true,2002
+5CQ30WqJwcep0pYcV4AMNc,Stairway to Heaven - Remaster,Led Zeppelin,1971-11-08,482830,88003875,Stairway to Heaven (Sunset Sound Mix),Led Zeppelin,483000,1971-11-08,0.994,true,1971-07
+39shmbIHICJ2Wxnk1fPSdz,Should I Stay or Should I Go - Remastered,The Clash,1982,188987,69962764,Should I Stay or Should I Go (Remastered),The Clash,186000,1982-05-17,0.9,true,1981

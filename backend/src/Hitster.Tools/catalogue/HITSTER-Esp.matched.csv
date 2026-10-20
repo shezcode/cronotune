@@ -1,309 +1,309 @@
-spotify_id,title,artist,release_date,duration_ms,deezer_id,deezer_title,deezer_artist,deezer_duration_ms,deezer_release_date,match_confidence,accepted
-1or7R43FPk2oyNed5oTeOJ,Saca el guisky cheli,Desmadre 75,1998,223400,3908627,Saca el guisky cheli,Desmadre 75,223000,2003-04-04,0.987,true
-7o2CTH4ctstm8TNelqjb51,Sweet Child O' Mine,Guns N' Roses,1987-07-21,354520,518458172,Sweet Child O' Mine,Guns N' Roses,355000,2018-06-29,0.984,true
-2fuCquhmrzHpu5xcA1ci9x,Under Pressure - Remastered 2011,Queen,1982-05-03,248440,4092336411,Under Pressure (feat. David Bowie) (Rah Mix),Queen,248000,2011-01-01,0.985,true
-7inx0uAxXtUiyVuvoZRsc7,Quisiera ser,Duo Dinamico,1987,174720,3445119,Quisiera ser,Duo Dinamico,174000,2004-04-02,0.976,true
-7M6CFruBrM5x7u0lTMtm6r,Cómo Te Atreves,Morat,2016-06-17,240560,126846613,Cómo Te Atreves,Morat,241000,2016-06-17,0.985,true
-5MhsZlmKJG6X5kTHkdwC4B,I'm an Albatraoz,AronChupa,2014-08-08,166848,82564724,I'm an Albatraoz,AronChupa,166000,2014-08-08,0.972,true
-14MgTooapmJdLlEMAr2zAM,Dilemma (feat. Kelly Rowland),Nelly,2002-10-22,289666,2447443,Dilemma,Nelly,289000,2002-05-28,0.978,true
-3nvuPQTw2zuFAVuLsC9IYQ,Nothing Compares 2 U,Sinéad O'Connor,1990-07-01,280040,1787569267,Nothing Compares 2 U,Sinéad O'Connor,280000,1997-11-10,0.999,true
-11d9oUiwHuYt216EFA2tiz,Ice Ice Baby,Vanilla Ice,1990-01-01,271466,3366332,Ice Ice Baby,Vanilla Ice,271000,2009-04-21,0.984,true
-6lGrDctccq26IsZ2MDTxZU,"Amor, Amor",Lolita,2013-10-25,230186,72254222,"Amor, Amor",Lolita,230000,2015-02-23,0.994,true
-0YZ3J8xzGwLOg4yEgST1YK,With A Little Help From My Friends,Joe Cocker,1969-05-01,312173,548862472,With A Little Help From My Friends,Joe Cocker,310000,2018-08-31,0.928,true
-32gpJnMZkRafZdQvU7ZzR7,Lambada - Version 1989,Kaoma,1989,207466,309174,Lambada (Original Version 1989),Kaoma,207000,1989-01-01,0.984,true
-6JNJERZGJwDVgkmbohBw7u,Self Control,Laura Branigan,1984,246440,4288159,Self Control,Laura Branigan,246000,2009-10-06,0.985,true
-7FwBtcecmlpc1sLySPXeGE,Dancing In the Dark,Bruce Springsteen,1984-06-04,245296,15586246,Dancing In the Dark,Bruce Springsteen,241000,1984-06-04,0.857,false
-4QkQmdvFjEVvjc1ONi6t6N,Bailar Pegados,Sergio Dalma,1991-01-01,276640,917958,Bailar Pegados,Sergio Dalma,274000,2013-08-13,0.912,true
-3v1dCP3hk2djfWryqfp7sx,Caminando por la vida,Melendi,2005,211680,3339713,Caminando por la vida,Melendi,211000,2007-06-01,0.977,true
-2374M0fQpWi3dLnB54qaLX,Africa,TOTO,1982-04-08,295282,1079668,Africa,Toto,296000,1982-04-08,0.976,true
-4d6eqRtpDX7tydHJGDZUBQ,She Drives Me Crazy,Fine Young Cannibals,1988-01-01,215773,1178372072,She Drives Me Crazy (Remastered),Fine Young Cannibals,217000,1989-02-01,0.959,true
-0Gw9QC3RqHmTdGqHIWLHb6,La Isla del Amor (feat. Maki),Demarco Flamenco,2017-03-03,219413,143171450,La Isla del Amor (feat. Maki),Demarco Flamenco,219000,2017-03-03,0.986,true
-2G0GextMwZJLkNxcSZ7ZJ3,(What A) Wonderful World - Mono,Sam Cooke,1960-02,128786,514399462,What A Wonderful World,Sam Cooke,125000,2000-01-01,0.874,false
-0Gx4VrHzS7pZOEAGrmXXBH,La Bicicleta,Carlos Vives,2017-11-10,229509,420364332,La Bicicleta,Carlos Vives,229000,2017-11-10,0.983,true
-42ydLwx4i5V49RXHOozJZq,Scars To Your Beautiful,Alessia Cara,2016-03-11,230226,120739016,Scars To Your Beautiful,Alessia Cara,230000,2016-03-11,0.992,true
-7lnlxvKtaHz3JqGxZDl6Wy,Dile - Remastered,Luis Aguile,2008-01-01,149893,62324075,Dile (Remastered),Luis Aguile,150000,2014-11-21,0.996,true
-20I6sIOMTCkB6w7ryavxtO,Call Me Maybe,Carly Rae Jepsen,2012-01-01,193400,17826508,Call Me Maybe,Carly Rae Jepsen,193000,2012-05-14,0.987,true
-5oQadhkuEdEhtdVn0QceyZ,Se fué,Laura Pausini,1994,280666,733078,Se fué,Laura Pausini,280000,2005-03-02,0.978,true
-1qPbGZqppFwLwcBC1JQ6Vr,Wonderwall,Oasis,1995-10-02,258906,985745702,Wonderwall,Oasis,258000,1995-10-02,0.97,true
-27SdWb2rFzO6GWiYDBTD9j,Cheap Thrills,Sia,2016-01-29,211666,118195184,Cheap Thrills,Sia,210000,2016-01-29,0.944,true
-5vFFwU909VMZIBA7sZPtW0,Super Freak,Rick James,1981-04-07,204546,543150512,Super Freak,Rick James,205000,2018-08-24,0.985,true
-2PpruBYCo4H7WOBJ7Q2EwM,Hey Ya!,Outkast,2003,235213,628266,Hey Ya!,Outkast,235000,2003-09-23,0.993,true
-4oW1lGOw5Q5OLvoJv92qoE,I Can Help,Billy Swan,1998-01-18,238333,15273580,I Can Help,Billy Swan,240000,1998-01-18,0.944,true
-3UI9I3e1g1y5T3SMfdgfGO,Colgando en tus manos (con Marta Sánchez),Carlos Baute,2009,232533,4114809,Colgando en tus manos (con Marta Sánchez),Carlos Baute,232000,2008-11-18,0.982,true
-4uaffKRsN1NEQWVmkwMDAZ,Black is Black,Los Bravos,1966,176973,2858724152,Black is Black (Remastered 2024),Los Bravos,177000,2024-06-23,0.999,true
-5IKLwqBQG6KU6MP2zP80Nu,We Are Family - 1995 Remaster,Sister Sledge,1979,216733,846327,We Are Family (1995 Remaster),Sister Sledge,216000,1992-08-11,0.976,true
-3lpF8AbTteK4bXXZMhm31n,Un Ramito de Violetas,Cecilia,2013-07-23,255720,2467495,Un Ramito de Violetas,Cecilia,250000,1992-03-05,0.809,false
-1oaPnvUccVzyjsKFkuE7oA,Soy rebelde,Jeanette,2011-03-11,193133,10114385,Soy rebelde,Jeanette,193000,2011-03-11,0.996,true
-35tzxthMBglBMjmZ7Fn1hj,Gloria,Umberto Tozzi,1979-01-01,264674,84718345,Gloria,Umberto Tozzi,266000,2000-05-07,0.956,true
-4BFMQ15vXr626UOoZL8bUI,"(I've Had) The Time of My Life - From ""Dirty Dancing"" Soundtrack",Bill Medley,2004-07-13,289066,2847445,"(I've Had) The Time of My Life (From ""Dirty Dancing"" Soundtrack)",Bill Medley,287000,2009-01-29,0.931,true
-3K7Q9PHUWPTaknlbFPThn2,Celebration,Kool & The Gang,1980-09-29,298866,95873824,Celebration,Kool & The Gang,298000,1986-06-03,0.971,true
-2gQaQUhDCNGfBVXTvxAmXQ,Shout,Tears For Fears,1985-02-25,393666,88845907,Shout,Tears for Fears,391000,2014-11-10,0.911,true
-2Fxmhks0bxGSBdJ92vM42m,bad guy,Billie Eilish,2019-03-29,194087,655095912,bad guy,Billie Eilish,194000,2019-03-29,0.997,true
-6PypGyiu0Y2lCDBN1XZEnP,Everybody Hurts,R.E.M.,1992-10-05,320266,121921372,Everybody Hurts,R.E.M.,320000,2016-04-01,0.991,true
-2oI6d7XcMz1AMTQhDopV5J,Resistiré,Duo Dinamico,1988-03-09,241626,2450760,Resistiré,Duo Dinamico,244000,2000-10-23,0.921,true
-2IofpcCv3PjgZ5AjX446fi,Dime Que Me Quieres,Tequila,1980-01-04,180800,1022027,Dime Que Me Quieres,Tequila,180000,1980-01-04,0.973,true
-4B6ko7lt1sUtyFzBDF4yfK,Pajaros de Barro,Manolo Garcia,1998-11-14,246007,988453,Pajaros de Barro,Manolo Garcia,246000,1998-11-14,1,true
-2mTiKaGdMPA4wfOGGUroE5,When a Man Loves a Woman - Mono,Percy Sledge,1966,173662,727540,When a Man Loves a Woman,Percy Sledge,173000,2005-02-08,0.978,true
-30ddpolNHwXlrS5XO8MiiO,"Marta, Sebas, Guille y los demás",Amaral,2005-03-11,223186,3138145,"Marta, Sebas, Guille y los demás",Amaral,223000,2005-03-11,0.994,true
-1uAjXdRxH2PBCKGSWPagGJ,Libre,Nino Bravo,1976-01-01,249333,2270596,Libre,Nino Bravo,249000,2013-08-13,0.989,true
-57iDDD9N9tTWe75x6qhStw,Bitter Sweet Symphony - Remastered 2016,The Verve,1997-09-29,357266,398570642,Bitter Sweet Symphony (Remastered 2016),The Verve,357000,2017-09-01,0.991,true
-2tUBqZG2AbRi7Q0BIrVrEj,I Wanna Dance with Somebody (Who Loves Me),Whitney Houston,1987-06-02,292875,75981528,I Wanna Dance with Somebody (Who Loves Me),Whitney Houston,292000,1987-06-02,0.971,true
-42VgiRyg0YjtRVLiPFNxPJ,Zapatillas,El Canto Del Loco,2005,172640,2451638,Zapatillas,El Canto del Loco,175000,2002-01-03,0.921,true
-0KMGf0ebdR8aazf1PoHEdb,Guajira Guantanamera,Joseito Fernández,2012-10-10,176800,62529685,Guajira Guantanamera,Joseìto Fernàndez,177000,2015-02-05,0.993,true
-7COfe3P7KgfwDwIRB8LIDw,Mi Gente,J Balvin,2018-05-25,185040,667004452,Mi Gente Homecoming Live,Beyoncé,177000,2019-04-17,0.26,false
-2Cd9iWfcOpGDHLz6tVA3G4,Waka Waka (This Time for Africa) [The Official 2010 FIFA World Cup (TM) Song] (feat. Freshlyground),Shakira,2010-05-07,202626,6121149,Waka Waka (This Time for Africa) [The Official 2010 FIFA World Cup (TM) Song] (feat. Freshlyground) (Single),Shakira,203000,2010-05-31,0.988,true
-2pag2vElkdroT8hIO4Gozi,It's a Heartache,Bonnie Tyler,2006-07-07,209760,3806167112,It's a Heartache,Bonnie Tyler,211000,2026-01-28,0.959,true
-2Hdf9j4LFuisyOpf9ZjNbC,La Felicidad,Palito Ortega,2001-01-11,111040,3312761581,La Felicidad,Palito Ortega,111000,2009-08-18,0.999,true
-3JFFnk9XQ9PKNd6ueBc2RK,Malo,Bebe,2003-05-06,213079,3122563,Malo,Bebe,213000,2003-05-06,0.997,true
-06hsdMbBxWGqBO0TV0Zrkf,Cotton Eye Joe,Rednex,1994-08-12,194000,419139102,Cotton Eye Joe,Rednex,194000,1994-08-12,1,true
-2vwlzO0Qp8kfEtzTsCXfyE,Wrecking Ball,Miley Cyrus,2013-10-04,221366,71137166,Wrecking Ball,Miley Cyrus,221000,2013-10-04,0.988,true
-5ZrDlcxIDZyjOzHdYW1ydr,Barbie Girl,Aqua,1997-01-01,197960,1115044,Barbie Girl,Aqua,196000,1997-10-20,0.935,true
-5jE48hhRu8E6zBDPRSkEq7,All About That Bass,Meghan Trainor,2015-01-12,191488,113420702,All About That Bass,Meghan Trainor,189000,2015-01-09,0.917,true
-6mUQ6NW9WRcCuSsi4kzdlf,Un Rayo de Sol,Los Diablos,2002-01-03,213413,3544357241,Un rayo de sol,Los Diablos,212000,1999-12-01,0.953,true
-4SGBuq37Ol4HJr7pQqFMKa,I Got You Babe,Sonny & Cher,1965,190080,103166534,I Got You Babe,Sonny & Cher,189000,2015-05-11,0.964,true
-3yzHIAzk3zVE1WgspS8W21,Vivir Así Es Morir de Amor,Camilo Sesto,1978-01-02,210133,580595972,Vivir Asi es Morir de Amor,Camilo Sesto,203000,2018-11-23,0.762,false
-2LScqpywMqGcnum6nNaxXX,"Yes Sir, I Can Boogie",Baccara,1998,273866,16235816,"Yes Sir, I Can Boogie",Baccara,274000,1994-02-21,0.996,true
-0bEA0mMgXheXnahvIbIQfg,Bailando - Spanish Version,Enrique Iglesias,2015-02-01,243413,82260918,Bailando (Dubbel Dutch Remix),Enrique Iglesias,260000,2014-08-11,0.358,false
-3DamFFqW32WihKkTVlwTYQ,Fireflies,Owl City,2009-01-01,228346,4188437,Fireflies,Owl City,228000,2009-07-28,0.988,true
-11mwFrKvLXCbcVGNxffGyP,Genie In a Bottle,Christina Aguilera,1999,217573,15627386,Genie In a Bottle,Christina Aguilera,216000,2000-09-22,0.948,true
-6pPWRBubXOBAHnjl5ZIujB,The Best,Tina Turner,1989-09-13,329800,3142379,The Best,Tina Turner,333000,2008-09-30,0.893,false
-33LC84JgLvK2KuW43MfaNq,"My Heart Will Go On - Love Theme from ""Titanic""",Céline Dion,1997-11-14,280000,14552280,"My Heart Will Go On (Love Theme from ""Titanic"")",Céline Dion,280000,2008-10-24,1,true
-1Hud0EePGdcqcHIIDksq3R,Volando Voy,Kiko Veneno,1992,263000,996479,Volando Voy,Kiko Veneno,263000,1998-09-28,1,true
-4sCSUQnWQ6HJsOMjfPicdn,Danza Kuduro,Don Omar,2011-01-01,198386,7600267,Danza Kuduro,Don Omar,199000,2010-11-16,0.98,true
-1mXuMM6zjPgjL4asbBsgnt,Firework,Katy Perry,2010-08-24,227893,10016023,Firework,Katie Perry,229000,2011-01-01,0.862,true
-6120uJUyg6QDzaAJUosTx5,Knock On Wood,Amii Stewart,2012-10-17,250520,10370275,Knock On Wood,Amii Stewart,251000,2011-01-17,0.984,true
-1FjyT8FTmnvelt4dNwp2Jx,Chacachá del tren (remastered),Hermanas Fleta,2005-01-01,139333,1957232547,Chacachá del tren (Remastered),Hermanas Fleta,137000,2022-09-29,0.922,true
-5JOVSWohrjXW0BFTboh8XO,Don't Go,Yazoo,1982-07-01,188466,12650195,Don't Go (2008 Remaster),Yazoo,176000,2011-06-27,0.584,false
-7idTMG6EKZy0531lIx8RJ5,"Rigoletto: ""La Donna E' Mobile""",Enrico Caruso,2011-10-24,149333,14339552,"Rigoletto: ""La Donna E' Mobile""",Enrico Caruso,149000,2014-10-18,0.989,true
-6habFhsOp2NvshLv26DqMb,Despacito,Luis Fonsi,2019-02-01,229360,623698142,Despacito,Luis Fonsi,228000,2019-02-01,0.955,true
-4CeeEOM32jQcH3eN9Q2dGj,Smells Like Teen Spirit,Nirvana,1991-09-26,301920,13791930,Smells Like Teen Spirit,Nirvana,301000,2011-09-26,0.969,true
-2i7SlECYIAsT72FpLUU1Uj,Me Gustas Mucho,Rocío Dúrcal,1992-10-14,188826,13231554,Me Gustas Mucho,Rocio Durcal,182000,1983-03-05,0.772,false
-1kXTqAV4IshAbOQpWl9PkE,Hay que venir al sur,Raffaela Carrá,2013-10-08,233360,2331121445,Hay Quel Venir al Sur,Raffaella Carrà,231000,2024-06-20,0.859,true
-0UAJH0k4k3slcE83a9UGCe,Lola,The Kinks,1970-11-27,241040,3788403772,Lola (Remastered 2020),The Kinks,242000,2022-09-09,0.968,true
-6z5Xrx58p5Bs18RIe6KXbI,"Lo Que Pasó, Pasó",Daddy Yankee,2004-07-13,210933,3165861471,"Lo Que Pasó, Pasó",Daddy Yankee,210000,2025-01-08,0.969,true
-0wAyDBh0ujohCsYeXBtDLF,In the Mood - 2006 Remastered Version,Glenn Miller,1939-09-01,214093,73795042,In the Mood,Glenn Miller,214000,2014-02-10,0.997,true
-1hj6nYHeGclSY0VNTHMi27,Amante Bandido,Miguel Bosé,1984-02-22,261360,9942929,Amante Bandido,Miguel Bosé,260000,1984-02-22,0.955,true
-7BKLCZ1jbUBVqRi2FVlTVw,Closer,The Chainsmokers,2016-07-29,244960,129310248,Closer,The Chainsmokers,249000,2016-07-29,0.865,false
-1c0zagykmGPDYuxJeDqZhJ,World Hold on (Children of the Sky) [Radio Edit],Bob Sinclar,2006-06-06,204230,2633773772,World Hold On (Children of the Sky) (Radio Edit),Bob Sinclar,199000,2006-06-06,0.826,false
-6dHTkQYY3zdR9i9Nj0IGVW,"I Like To Move It (feat. The Mad Stuntman) - Erick ""More"" Album Mix",Reel 2 Real,1994-10-10,230760,3756677142,"I Like to Move It (Erick ""More"" Album Mix)",Reel 2 Real,230000,2026-01-28,0.975,true
-5tsDJt6Riyi26vowpb6FLs,Tu Enemigo,Pablo López,2015-09-04,208926,105718678,Tu Enemigo,Pablo López,208000,2015-09-04,0.969,true
-4QlzkaRHtU8gAdwqjWmO8n,Friday I'm In Love,The Cure,1992-04-20,215160,1123014,Friday I'm In Love,The Cure,215000,1992-04-20,0.995,true
-7egg6pLQbewWGalcr241Rz,Tengo una Debilidad,Antonio Machín,2012-10-10,154933,16230153,Tengo una Debilidad,Antonio Machín,154000,2012-01-18,0.969,true
-0M2tanh26PWePnaGVV3h3y,Salta!!!,Tequila,1981-01-04,189133,1022006,Salta!!!,Tequila,189000,1981-01-04,0.996,true
-77eDrs7w2utSdbBdpbefol,No me importa nada,Luz Casal,1989-03-01,247680,13443364,No me importa nada,Luz Casal,247000,1999-05-10,0.977,true
-1F43XlPBiwAUUIhrUGzylO,Never Ending Story,Limahl,2009-09-25,212173,6075143,Never Ending Story,Limahl,212000,2005-07-01,0.994,true
-0Uzf6J45f8K4qaVppjVb6N,Mi Carro,Manolo Escobar,1991-10-14,168600,3380576541,Mi Carro,Manolo Escobar,167000,1971-05-02,0.947,true
-4PRJD9T23GQKQYKhJQcGGY,Aquí No Hay Playa,The Refrescos,1989-01-01,217626,879769722,Aquí No Hay Playa,The Refrescos,217000,2020-02-21,0.979,true
-1OxcIUqVmVYxT6427tbhDW,Fly Away,Lenny Kravitz,1998-05-12,221332,14602539,Fly Away (In The Style Of Lenny Kravitz),Ameritz Audio Karaoke,220000,2011-10-27,0.477,false
-6kWJvPfC4DgUpRsXKNa9z9,All That She Wants,Ace of Base,1993-12-24,211213,94676692,All That She Wants,Ace of Base,211000,2015-01-19,0.993,true
-2YWjW3wwQIBLNhxWKBQd16,Lean On,Major Lazer,2015-11-27,176561,113876568,Lean On,Major Lazer,177000,2015-11-27,0.985,true
-7aQjPecQdIuNd1sz3KCDhD,Lovefool,The Cardigans,1996-01-01,193953,1088392,Lovefool (Puck Version),The Cardigans,194000,2008-03-17,0.998,true
-6Tnnk7MAnZiDx67DJN2hnx,Mi gran noche,Raphael,1967-12-30,180866,3090782,Mi gran noche,Raphael,180000,2009-03-13,0.971,true
-5zHvsFZoCzLmhbRbYDkg42,La Revolución Sexual,La Casa Azul,2007-11-03,274160,3239841961,La Revolución Sexual,La Casa Azul,274000,2007-11-03,0.995,true
-3cbV252akVZInSvJk7jAYX,Flashdance...What a Feeling - Radio Edit,Irene Cara,1983-11-02,237053,62419007,Flashdance...What a Feeling (Radio Edit),Irene Cara,237000,1983-11-02,0.998,true
-4w1lzcaoZ1IC2K5TwjalRP,A Thousand Miles,Vanessa Carlton,2002-04-30,237493,983832,A Thousand Miles,Vanessa Carlton,237000,2002-04-11,0.984,true
-4oCGALJSQZxLnsnPPgShln,Veneno en la Piel,Radio Futura,1990-03-20,225813,989108,Veneno En La Piel,Radio Futura,228000,2004-03-18,0.927,true
-2uQPeyP4Y15jrlJbc5SRwm,Soy minero,Antonio Molina,1996,209933,94307656,Soy minero,Antonio Molina,211000,2015-02-01,0.964,true
-4kYdaN5ECfrCPPuUUiCiTr,Que Hace una Chica Como Tu en un Sitio Como Este,Burning,1999-09-27,247401,3540558541,Qué Hace una Chica Como Tú en un Sitio Como Este,Burning,247000,1989-01-01,0.987,true
-4Y6cDd4EPHcEbiUKdyvNwM,Macarena,Los Del Rio,1993-12-13,251293,994491,Macarena,Los Del Río,252000,2002-05-20,0.976,true
-1QEEqeFIZktqIpPI4jSVSF,More Than a Feeling,Boston,1976,285133,1037414,More Than a Feeling,Boston,285000,1996-07-23,0.996,true
-1w2Nnj1HEUgoOglVRWfZj8,Me cuesta tanto olvidarte,Mecano,1986-06-16,174946,3786028772,Me Cuesta Tanto Olvidarte,Mecano,174000,2026-01-28,0.968,true
-27u17peWruKyUe7RfBglZC,El Reloj,Los Tres Caballeros,1994-09-28,182206,2253935467,El Reloj (Original Version),Los Tres Caballeros,180000,2023-05-12,0.926,true
-5P1JgHeCLAgZJx9oiDccza,Chica YeYe,Conchita Velasco,2009-11-09,145466,3544291091,Chica Ye ye,Conchita Velasco,144000,2018-04-17,0.934,true
-127QTOFJsJQp5LbJbu3A1y,Toosie Slide,Drake,2020-04-03,247058,919708552,Toosie Slide,Drake,247000,2020-04-03,0.998,true
-2JzZzZUQj3Qff7wapcbKjc,See You Again (feat. Charlie Puth),Wiz Khalifa,2015,229525,95813354,See You Again (feat. Charlie Puth),Wiz Khalifa,229000,2015-03-10,0.982,true
-4gphxUgq0JSFv2BCLhNDiE,Jailhouse Rock,Elvis Presley,1958-03-21,149232,14255254,Jailhouse Rock,Elvis Presley,146000,2011-10-18,0.892,false
-1B0BQaSRHxhI0AUlItY3LK,MALAMENTE - Cap.1: Augurio,ROSALÍA,2018-11-02,150027,501851822,MALAMENTE Cap.1: Augurio,ROSALÍA,149000,2018-05-30,0.848,false
-6DSvUZQdqtNfkJI4cAiUsM,The Twist,Chubby Checker,1962-01-01,158866,64638140,The Twist,Chubby Checker,158000,1962-01-01,0.971,true
-2EM9zpAc7PVeoAydmbfVIL,La Camisa Negra,Juanes,2004-01-01,216706,1155001,La Camisa Negra,Juanes,216000,2006-02-20,0.976,true
-1Qo29QfhrhhhoniBr1WCDq,Que Nadie,Manuel Carrasco,2009-01-01,236973,4255224,Que Nadie,Manuel Carrasco,234000,2009-09-22,0.901,true
-6buqYaAyimysMjE8yuiaXy,Cuéntame,Formula V,1985-01-01,170000,1216198052,Cuéntame,Formula V,168000,2021-01-28,0.933,true
-5haXbSJqjjM0TCJ5XkfEaC,I Got You (I Feel Good),James Brown & The Famous Flames,1966-02-01,165800,820316732,I Don't Mind,James Brown,196000,2019-07-24,0,false
-2xUl8Bp6eLddk5mdv8I2Wo,Cuando me siento bien,Efecto Pasillo,2015-12-20,223680,439713942,Cuando me siento bien,Efecto Pasillo,223000,2015-12-20,0.977,true
-1zusIxNqJu8i4g6P6hJ2Qa,Mercy,Duffy,2008,219920,2606173,Mercy,Duffy,220000,2008-11-23,0.997,true
-1nUsGqyLqbOAnAtduWGNOU,El baúl de los recuerdos,Karina,1970,155706,3519290,El baúl de los recuerdos,Karina,155000,2007-11-02,0.976,true
-1ExfPZEiahqhLyajhybFeS,The Lazy Song,Bruno Mars,2010-05-11,189109,8011853,The Lazy Song,Bruno Mars,189000,2010-05-11,0.996,true
-5DIovqjO8pCMkA6L1FXrXl,Estando Contigo,Conchita Bautista,1992-09-10,203665,3544415161,Estando contigo,Conchita Bautista,203000,1992-09-10,0.978,true
-29opVIw8I1BOZntEn3Un2I,La Puerta de Alcalá,Ana Belén,1979,288706,981777,La Puerta de Alcalá,Ana Belén,288000,1986-09-01,0.976,true
-6naxalmIoLFWR0siv8dnQQ,Oops!...I Did It Again,Britney Spears,2000-05-16,211160,13142617,Oops!...I Did It Again,Britney Spears,210000,2000-05-16,0.961,true
-3ySFQwBgaHN2mlLxY6A0ic,You Can Get It If You Really Want,Jimmy Cliff,1995-08-10,154866,574542372,You Can Get It If You Really Want,Jimmy Cliff,155000,2016-12-23,0.996,true
-6iNBM60VQtPUUhkKfwa5KV,It's My Life,Bon Jovi,2010-11-09,224600,577487252,It's My Life,Bon Jovi,224000,2018-11-02,0.98,true
-16k0xwujtU1eoSLEfofWQ8,Eloise,Tino Casal,1987-01-25,328959,3180882,Eloise,Tino Casal,328000,2007-11-20,0.968,true
-7aSxNjoVoAwNL7HDAKwGtC,¿Y Cómo Es Él?,José Luis Perales,1982-02-28,248000,65039782,¿Y Cómo Es Él?,Jose Luis Perales,248000,2013-03-15,1,true
-1xNcBAoUw8Hz6LqK2jt4Ff,Call on Me - Radio Mix,Eric Prydz,2004-09-10,171360,144203048,Call on Me (Radio Mix),Eric Prydz,171000,2004-09-10,0.988,true
-4waqcUQWdj0yH26STWl2Rq,Rosas,La Oreja de Van Gogh,2003,236506,597823,Rosas,La Oreja de Van Gogh,236000,2004-05-10,0.983,true
-1z3ugFmUKoCzGsI6jdY4Ci,Like a Prayer,Madonna,2009-09-18,342680,3824997381,Like a Prayer,Madonna,342000,2009-09-29,0.977,true
-3G9RQLOSjsXVUDyQSv2PQR,Vivir Sin Aire,Maná,1992,291493,7505027,Vivir Sin Aire,Maná,291000,1994-04-12,0.984,true
-0Q0IVlqMV64kNLlwjPj0Hl,Killing Me Softly With His Song,Fugees,1996-02-13,298666,869548,Killing Me Softly With His Song,Fugees,290000,2000-12-29,0.711,false
-0OteyYh6inrfcil1XGwC3r,Bailando,Alaska Y Los Pegamoides,1982-10-13,308346,3370761,Bailando,Alaska Y Los Pegamoides,308000,1982-10-13,0.988,true
-2HpbDdD3JLpAPMJFYCeC6o,High (Remix),Maria Becerra,2020-09-03,244200,1070250442,High (Remix),Maria Becerra,244000,2020-09-03,0.993,true
-4LFwNJWoj74Yd71fIr1W8x,Right Here Waiting,Richard Marx,1989-01-01,264333,3168937,Right Here Waiting,Richard Marx,263000,1989-04-27,0.956,true
-1suKCYjsR9rZKnFYM5uK1k,No Controles,Ole Ole,2010-03-30,241199,88640321,No Controles,Ole Ole,240000,2000-10-31,0.96,true
-5yqiverYlKEA0ly96HPq01,Flying Free - Original Mix,Pont Aeri,1999-05-06,406400,3533478361,Flying Free (Original Mix),Pont Aeri,406000,1999-05-06,0.987,true
-2Uy6EhQXAYkXA6MohPgjpV,One More Time - Radio Edit,Daft Punk,2000-11-13,235466,3157685,One More Time (Short Radio Edit),Daft Punk,235000,2000-12-08,0.984,true
-6x4tKaOzfNJpEJHySoiJcs,Mambo No. 5 (a Little Bit of...),Lou Bega,1999-07-19,220293,434625962,Mambo No. 5 (a Little Bit of...),Lou Bega,220000,1999-07-19,0.99,true
-1PpOqYZsUCecuOfLELmgOI,Bésame Mucho,Emilio Tuero,2014-10-27,181373,4200258142,Bésame Mucho,Emilio Tuero,177000,2020-05-27,0.854,false
-19CmuECYssqkPWANF4nLWM,Para No Verte Más,La Mosca,2000,191560,3025750731,Para No Verte Más,La Mosca,193000,2024-10-18,0.952,true
-2dbaIpJoAk2hhrrX2ljKJo,Surfin' U.S.A. (Mono),The Beach Boys,1963-03-25,150533,3091966,Surfin' U.S.A. (Remastered 2001),The Beach Boys,150000,2003-05-29,0.982,true
-5zyrEv4F3FaLECI8TOKpFM,Nel Blu Dipinto Di Blu,Domenico Modugno,2008-04-28,219120,1659543,Nel Blu Dipinto Di Blu,Domenico Modugno,219000,2008-04-28,0.996,true
-4MzXwWMhyBbmu6hOcLVD49,DÁKITI,Bad Bunny,2020-11-27,205090,1122450992,DÁKITI,Bad Bunny,204000,2020-10-30,0.964,true
-5ddFjrPG8NgQQ6xlOQIVd2,Tú Me Dejaste De Querer,C. Tangana,2021-02-26,198493,1112702042,Tú Me Dejaste De Querer,C. Tangana,198000,2020-11-05,0.984,true
-3QHMxEOAGD51PDlbFPHLyJ,Vivir Mi Vida,Marc Anthony,2013-07-23,252359,68771815,Vivir Mi Vida,Marc Anthony,255000,2013-07-23,0.912,true
-72TFWvU3wUYdUuxejTTIzt,Work,Rihanna,2016-01-28,219320,118190298,Work,Rihanna,219000,2016-01-29,0.989,true
-5WovBMPS14QCqKgBEM1PaO,Sobreviviré,Monica Naranjo,2019-11-15,296506,981622,Sobreviviré,Monica Naranjo,297000,2000-07-04,0.984,true
-0yUsNnKCxe7r68qzEjbOaB,Carolina,M-Clan,2018-03-16,263679,3860383,Carolina (En directo 2000),M-Clan,263000,2006-06-19,0.977,true
-51qi5dgc9CsotM87GmRkAX,Don't Leave Me This Way,Thelma Houston,1976-01-01,342360,571872042,Don't Leave Me This Way,Thelma Houston,342000,2018-10-26,0.988,true
-5jUA1njy3h6ynHLvPdEVHt,Disco Inferno,The Trammps,1976,659000,721611,Disco Inferno,The Trammps,659000,2005-02-08,1,true
-79HTe42PihWUUq4BDjcuCq,Usted,Juan Magán,2018-03-30,233748,477391932,Usted,Juan Magan,234000,2018-03-30,0.992,true
-1Jaah2tmN9Hv81A87KZ1MU,Torn,Natalie Imbruglia,1997-11-10,244666,992131,Torn,Natalie Imbruglia,246000,1997-11-10,0.956,true
-09lZ2Mx2NSpzy6KBpX2kDq,Gimme Hope Jo'Anna,Eddy Grant,2010-03-22,243695,3878886741,Gimme Hope Jo'anna,Eddy Grant,243000,2026-03-20,0.977,true
-78WVLOP9pN0G3gRLFy1rAa,Piano Man,Billy Joel,1973-11-09,339290,14333215,Piano Man,Billy Joel,336000,2011-11-04,0.89,false
-4MLBqAEzNN89o2M9h92Z26,Get Back - Remastered 2009,The Beatles,1970-05-08,189386,116348668,Get Back (Remastered 2009),The Beatles,189000,2015-12-24,0.987,true
-08HeIb9BidFjKROf9ptln0,Eres Tú,Mocedades,1994-06-22,214573,513121952,Eres Tú,Mocedades,213000,1994-06-22,0.948,true
-3XIEWK1V9n25PS9Vb6axj5,Born to Be Alive - The Original,Patrick Hernandez,1978,188133,4077573,Born to Be Alive (The Original),Patrick Hernandez,188000,1979-01-01,0.996,true
-1Wrzhfa5bNlqvsnCztz190,Devuélveme a mi chica,Hombres G,1985,194080,14932729,Devuélveme a mi chica,Hombres G,194000,2011-12-06,0.997,true
-3XDeeP9wBZzGhIPZmLfEEx,Karma Chameleon,Culture Club,1983-10-01,252760,3427216,Karma Chameleon (Nail Out Of Coffin 'Rewind Mix' With Mr Spee 2002),Culture Club,252000,2003-01-28,0.975,true
-1Jwc3ODLQxtbnS8M9TflSP,Walk Like an Egyptian,The Bangles,2004,204706,1056919,Walk Like An Egyptian,The Bangles,201000,1990-05-08,0.876,false
-4H1iMlEWKZmpKTHCZzDhju,You Can't Hurry Love,The Supremes,1966-08-25,165426,79621446,You Can't Hurry Love,The Supremes,165000,2013-02-12,0.986,true
-3Th2of8xIYyImVLXUbzaTp,Tenía Tanto Que Darte,Nena Daconte,2008-01-01,204560,2160157,Tenía Tanto Que Darte,Nena Daconte,205000,2009-03-20,0.985,true
-0UY0JLj9kxOlgF6FHogCmX,Mala Vida,Mano Negra,1988-05-01,174973,370304431,Mala Vida,Mano Negra,174000,1988-05-01,0.968,true
-7lQWRAjyhTpCWFC0jmclT4,Gangsta's Paradise,Coolio,1995-11-07,240693,1584416372,Gangsta's Paradise,Coolio,240000,1995-10-02,0.977,true
-2knr7ikPt4l7bk92qS4ZXW,Euphoria,Loreen,2012-10-19,214133,67466760,Euphoria,Loreen,212000,2013-05-31,0.929,true
-2wvmkXG4foIJ2xUiwLhBjA,Moving,Macaco,2009-03-03,199960,3355027,Moving,Macaco,199000,2009-03-03,0.968,true
-3BdId1EhcMX7yAzwzQJLAD,Barcelona,Freddie Mercury,2016-09-02,266586,4092336421,Barcelona (Single Version),Freddie Mercury,265000,2011-01-01,0.947,true
-3WMbD1OyfKuwWDWMNbPQ4g,Daddy Cool,Boney M.,1976,208600,96061308,Daddy Cool (Nick Raider Radio Mix),Boney M.,208000,2015-03-27,0.98,true
-1r299qCKBLgUS9XJ9m1kEx,Moves Like Jagger,Maroon 5,2015-09-25,202640,13113526,Moves Like Jagger (Soul Seekerz Radio Edit),Maroon 5,204000,2011-08-08,0.955,true
-3PQLYVskjUeRmRIfECsL0X,No Woman No Cry,Bob Marley & The Wailers,1974,226240,1583148,No Woman No Cry,Bob Marley & The Wailers,226000,2001-06-18,0.992,true
-5QfmCmdL4qnzqMz5Z0gvzV,Te Estoy Amando Locamente,Las Grecas,1974-10-23,191026,110953136,Te Estoy Amando Locamente,Las Grecas,190000,2015-10-30,0.966,true
-0TK2YIli7K1leLovkQiNik,Señorita,Shawn Mendes,2019-06-21,190960,698905582,Señorita,Shawn Mendes,191000,2019-06-21,0.999,true
-2goLsvvODILDzeeiT4dAoR,Believe,Cher,1998,239026,786717,Believe,Cher,239000,1998-10-26,0.999,true
-5IVuqXILoxVWvWEPm82Jxr,Crazy In Love (feat. JAŸ-Z),Beyoncé,2003-06-24,236133,609244,Crazy In Love (feat. JAŸ-Z),Beyoncé,235000,2003-06-24,0.962,true
-1kgBwPl0UUHz97Krp65zF4,Me encanta - I Love It,Nancys Rubias,2013-06-25,158349,68350527,Me encanta (I Love It),Nancys Rubias,158000,2013-06-25,0.988,true
-7mitXLIMCflkhZiD34uEQI,Party Rock Anthem,LMFAO,2011-01-01,262146,12565420,Party Rock Anthem,LMFAO,263000,2011-06-20,0.972,true
-0DjSa6czo5ywsf6iCtZW5A,Cannabis,Ska-P,1996-03-01,265426,1049319,Cannabis,Ska-P,264000,1997-01-27,0.952,true
-1sMgCr1RH0HfAazVZt9xmZ,El Secreto de las Tortugas,Maldita Nerea,2009-05-07,247840,3066393,El Secreto de las Tortugas,Maldita Nerea,247000,2009-05-07,0.972,true
-2tpWsVSb9UEmDRxAl1zhX1,Counting Stars,OneRepublic,2013-01-01,257265,78527795,Counting Stars,OneRepublic,257000,2014-06-02,0.991,true
-7BYqVvoXpQFhs4jJ0qqNZt,Entre dos tierras,Heroes Del Silencio,1990,368320,3113250,Entre dos tierras,Héroes del Silencio,368000,2006-11-20,0.989,true
-1EjQRTG53jsinzk2xlVVJP,Enjoy the Silence - 2006 Remaster,Depeche Mode,1990-03-19,372813,136331382,Enjoy the Silence,Depeche Mode,372000,1990-03-19,0.973,true
-4wzt5Rrk3W98pHXAqutuJw,Talk,Coldplay,2005-06-07,311291,3106506,Talk,Coldplay,311000,2005-06-07,0.99,true
-3unsLiH5FXmaDWtT5Imolu,Fallin',Alicia Keys,2001-06-26,210200,959183,Fallin',Alicia Keys,208000,2001-06-05,0.927,true
-1ApXNkjfjxkSDoezO8Kh8g,"La, La, La",Massiel,1966,152600,93889042,"La, La, La",Massiel,157000,2015-01-30,0.853,false
-7gEpTMp9MQc1uJwivtL37R,Do Wah Diddy Diddy,Manfred Mann,1964,143400,1930318867,Do Wah Diddy Diddy (2007 Remaster),Manfred Mann,144000,2020-06-05,0.98,true
-3JOXwHPhtdRU3kYKcf64Gj,Pero a tu lado,Los Secretos,1995-01-01,195226,3891595,Pero a tu lado,Los Secretos,195000,1995-01-01,0.992,true
-3d9DChrdc6BOeFsbrZ3Is0,Under the Bridge,Red Hot Chili Peppers,1991-09-24,264306,785176,Under the Bridge,Red Hot Chili Peppers,264000,2003-11-17,0.99,true
-3U4isOIWM3VvDubwSI3y7a,All of Me,John Legend,2013-08-30,269556,70079770,All of Me,John Legend,269000,2013-08-30,0.981,true
-0OMRAvrtLWE2TvcXorRiB9,La Gozadera (feat. Marc Anthony),Gente De Zona,2016-04-22,203049,123345682,La Gozadera (feat. Marc Anthony),Gente De Zona,203000,2016-04-22,0.998,true
-1PZrHbJjt5t7dP9OGRxcD0,Dale Don Dale,Don Omar,2003-01-01,212413,15515256,Dale Don Dale,Don Omar,216000,2003-06-17,0.88,false
-59bqZ237MW9CvFRLqu6Dgg,Te he echado de menos - Radio Edit,Pablo Alborán,2011-02-01,232573,80872422,Te he echado de menos (Radio Edit),Pablo Alboran,232000,2011-02-01,0.981,true
-5U4pDBaeq2Jl2dKuWWUSsh,Ave María,David Bisbal,2002-10-15,209946,2176729,Ave María,David Bisbal,211000,2006-07-10,0.965,true
-5vj59ONIVbyhcrI8ZSwoRo,Sofia,Alvaro Soler,2016-07-15,210466,1096588622,Sofia,Alvaro Soler,210000,2020-10-02,0.984,true
-4JOsL8WntMIwDeNQlKAwdA,Me Colé en una Fiesta,Mecano,1998-03-24,256066,3786028052,Me Colé en una Fiesta,Mecano,256000,2026-01-28,0.998,true
-17qIyxyDWmNP7Rn11eprMt,Tequila,The Champs,1958-01-01,135026,10677778,Tequila,Champs,135000,2006-01-01,0.999,true
-0PCGfA36HrVPmsBZJ57zOU,"Love Is All Around - From ""Four Weddings And A Funeral""",Wet Wet Wet,1995-04-10,246240,2963317,"Love Is All Around (From ""Four Weddings And A Funeral"")",Wet Wet Wet,246000,1995-04-10,0.992,true
-1JSTJqkT5qHq8MDJnJbRE1,Every Breath You Take,The Police,1983-06-17,253920,2525864,Every Breath You Take,The Police,252000,2002-02-10,0.936,true
-4unOsvr9C2NqI9aJXrxpCy,Sirenas,Taburete,2016-11-18,184250,1800339617,Sirenas,Taburete,184000,2016-11-18,0.992,true
-6zdXA5yUvKnoTJwyZCnYOM,Sabor de amor - Versión 1988,Danza Invisible,1988-01-01,221306,731086,Sabor de amor (Versión 1988),Danza Invisible,220000,1988-01-01,0.956,true
-3Ud6fFep5ZlXzRWw6Sm8no,Walk Of Life,Dire Straits,1985-05-13,249960,2514683,Walk Of Life,Dire Straits,247000,2005-11-07,0.901,true
-5adqS3stLaSPAEOszOnpXG,DUELE EL CORAZON,Enrique Iglesias,2021-09-17,199693,123103236,DUELE EL CORAZON (feat. Wisin),Enrique Iglesias,200000,2025-01-27,0.99,true
-5xzdDMhFYiuUONB0Mha9VS,The Locomotion,Little Eva,1962-01-01,139120,869259902,The Locomotion,Little Eva,137000,2013-01-08,0.929,true
-2LsbizbOeNa4x6qsi2jAMb,La flaca,Jarabe De Palo,1996-02-28,261200,3092625,La flaca,Jarabe de Palo,261000,2003-03-07,0.993,true
-0wQCKR9OFjYu5Kzrk7WivJ,Corazón partío,Alejandro Sanz,1997,343413,14496771,Corazón partío,Alejandro Sanz,343000,2011-11-11,0.986,true
-1s4hyUFWmLWiAamsclb4xA,"See You Later, Alligator",Bill Haley & His Comets,1991-01-01,165360,908742,"See You Later, Alligator",Bill Haley & His Comets,164000,2008-02-18,0.955,true
-7EZC6E7UjZe63f1jRmkWxt,Zombie,The Cranberries,1994-10-03,306440,952788,Zombie,The Cranberries,307000,2007-09-17,0.981,true
-1eCie6lwjb4crxeAvkRaSi,Y Nos Dieron las Diez,Joaquín Sabina,1992-04-10,303973,78909935,Y Nos Dieron las Diez,Joaquín Sabina,300000,2014-06-16,0.868,false
-1VB4sadHjFcFklHcZuoROi,Como Camarón,Estopa,1999-10-18,202026,9943121,Como Camarón,Estopa,202000,1999-10-18,0.999,true
-3uU6dqBjVKRTPis0RrTaT4,Las de la Intuición,Shakira,2005-06-03,220666,3389121851,Las de la Intuición,Shakira,220000,2005-06-03,0.978,true
-5QhOF5HXgZ0OFUZSE5kEv1,Nada Fue Un Error,Coti,2003-01-01,208200,2237991,Nada Fue Un Error,Coti,208000,2003-03-03,0.993,true
-1eRgClFGphd2MgpyIBsbfS,¡Chas! Y aparezco a tu lado,Alex Y Christina,1988,189613,661438,¡Chas! Y aparezco a tu lado,Alex Y Christina,191000,2004-12-21,0.954,true
-3OeUlriM0EZHdWleJtjoVr,Got My Mind Set on You,George Harrison,1987-11-02,234653,3164587,Got My Mind Set on You,George Harrison,232000,2026-01-28,0.912,true
-0QQHPRbgLJJ5XNzJV1l9BW,María,Ricky Martin,1995-09-12,262573,72205519,María,Ricky Martin,263000,1995-09-12,0.986,true
-5dg7OfEwTVvUZfqt24ObwI,Sólo Se Vive una Vez,Azucar Moreno,1997-11-13,210866,2455218,Sólo Se Vive una Vez,Azúcar Moreno,211000,1997-11-13,0.996,true
-7e89621JPkKaeDSTQ3avtg,Sweet Home Alabama,Lynyrd Skynyrd,1974-04-15,283800,24949681,Sweet Home Alabama,Lynyrd Skynyrd,284000,2007-12-20,0.993,true
-7LpS82vPDLgZAHWRtWBBRj,Ni tú ni nadie,Alaska Y Dinarama,1984-05-29,217000,3370437,Ni tú ni nadie,Alaska Y Dinarama,217000,1984-05-29,1,true
-5R8dQOPq8haW94K7mgERlO,Poker Face,Lady Gaga,2008-01-01,237200,2603558,Poker Face,Lady Gaga,237000,2008-11-24,0.993,true
-0Ouv1zi0SXDnFtREEsps4K,Flamenco,Los Brincos,1964-01-09,123760,1081447272,Flamenco,Los Brincos,123000,2020-09-22,0.975,true
-2LjiPAQOVazT8sRyXL3XRs,Informer,Snow,1993,268910,3884974,Informer,SNoW,268000,2008-02-27,0.97,true
-6gMyJAtpnAOU92I9hjpSNe,Sueño Su Boca,Raul,2001,178520,1938537327,Sueño su Boca,Raul,179000,2022-10-02,0.984,true
-5zWZ9iNevP0397xB3jWV2z,Brother Louie,Modern Talking,1986,222666,548510,Brother Louie,Modern Talking,221000,2005-09-23,0.944,true
-48i055G1OT5KxGGftwFxWy,"Oh, Pretty Woman",Roy Orbison,1962,178929,66253697,"Oh, Pretty Woman",Roy Orbison,180000,2013-04-05,0.964,true
-1k4kMMTPN5Yc0KdMxtMTuj,Los Chicos Con las Chicas,Los Bravos,1967,132933,999205,Los Chicos Con las Chicas,Los Bravos,132000,2002-11-02,0.969,true
-4Tv8mqQc83OsQVXO4I0FTA,Lloverá y yo veré,La Pegatina,2013-07-10,177453,761973202,Lloverá y yo veré,La Pegatina,177000,2019-09-27,0.985,true
-4awJGQ6TIS542X4XS7PWu7,A Tu Vera,Lola Flores,1991-06-26,208666,561782502,A Tu Vera (Remastered),Lola Flores,209000,2018-10-05,0.989,true
-20WaSPMyeIO7NntPpn1FM5,Desesperada,Marta Sánchez,1993-01-01,227733,1571804002,Desesperada,Marta Sánchez,226000,2021-12-08,0.942,true
-0KM2y796j63t5RHhvRUxld,"Relax, Take It Easy",MIKA,2006-01-01,270000,953606,"Relax, Take It Easy",MIKA,270000,2007-02-27,1,true
-74anwTmdyvA3f8RUtCQqKD,Déjame,Los Secretos,1981-01-15,160000,879785962,Déjame,Los Secretos,160000,2020-02-21,1,true
-0Fyj9w0HVfjoxm9S8nGClt,Orinoco Flow,Enya,2001,266226,65728152,Orinoco Flow,Enya,266000,1997-11-03,0.992,true
-57Y3UccJEJqT8w8RWkUAz0,Upside Down,Diana Ross,1980-05-22,244826,4677572,Upside Down,Diana Ross,244000,2003-08-05,0.972,true
-4OSBTYWVwsQhGLF9NHvIbR,Rolling in the Deep,Adele,2011-01-24,228093,8086126,Rolling in the Deep,Adele,228000,2011-01-24,0.997,true
-4chpfrjIqrOPshlDU4ZrKe,Chica de ayer,Nacha Pop,1980-03-17,208026,3232164,Chica de ayer,Nacha Pop,208000,1980-03-17,0.999,true
-2DnJjbjNTV9Nd5NOa1KGba,You're So Vain,Carly Simon,1972,258411,766109,You're So Vain,Carly Simon,258000,2008-01-21,0.986,true
-7H8zey5My6uNdD2TxeCb9F,Don't Speak,No Doubt,1995-10-10,263000,24246391,Don't Speak,No Doubt,263000,2003-10-28,1,true
-35hfuechuOqaW31ogdauO7,It's In The Kiss (The Shoop Shoop Song),Betty Everett,2010-12-07,129758,7852118,It's In The Kiss (The Shoop Shoop Song),Betty Everett,130000,2010-12-07,0.992,true
-1ILbD4eWKWvg8ub5qJyBTP,Joyride,Roxette,1991-04-02,263093,1523248472,Joyride,Roxette,263000,1991-03-29,0.997,true
-5xXYuYk2CzHfk3kLKYmRRb,Ni Una Sola Palabra,Paulina Rubio,2006-01-01,224786,2159265,Ni Una Sola Palabra,Paulina Rubio,224000,2006-09-21,0.974,true
-7j74lucZ59vqN67Ipe2ZcY,Maneater,Daryl Hall & John Oates,1982-10-04,273173,569561,Maneater,Daryl Hall & John Oates,272000,2005-04-25,0.961,true
-0aGKNekx2JAxGzza802fnC,The Ketchup Song (Aserejé) - Spanish Version,Las Ketchup,2002,210640,476739482,The Ketchup Song (Aserejé) (Hippy),Las Ketchup,211000,2018-04-13,0.988,true
-3Emr4aPhkNoMHPF5N5i6QD,Campanera,Ana Maria,1993-10-05,191106,62803915,Campanera,Ana Maria,191000,1993-10-05,0.996,true
-3N4DI1vuTSX1tz7fa2NQZw,Rehab,Amy Winehouse,2006,214946,2176852,Rehab,Amy Winehouse,212000,2006-10-30,0.902,true
-4qEHMJyER7OntYTtPsIT1W,11 RAZONES,Aitana,2020-12-10,213179,1164958852,11 RAZONES,Aitana,213000,2020-12-10,0.994,true
-44AyOl4qVkzS48vBsbNXaC,Can't Help Falling in Love,Elvis Presley,1961-10-20,185877,551383,Can't Help Falling In Love,Elvis Presley,181000,2007-04-01,0.837,false
-3Fzlg5r1IjhLk2qRw667od,Dancing in the Moonlight,Toploader,2000,232693,10434104,Dancing in the Moonlight,Toploader,232000,2009-04-22,0.977,true
-3iB8eciGU9vZkaDYkz7Ir9,Bamboléo,Gipsy Kings,1987-08-24,203333,958647812,Bamboléo,Gipsy Kings,204000,1987-08-24,0.978,true
-6b37xrsNCWYIUphFBazqD6,Me Gustas Tu,Manu Chao,2001-06-01,239986,71608366,Me Gustas Tu,Manu Chao,240000,2001-06-01,1,true
-4FdwRmlzP5KGM7OewGBYiu,Olvídame y Pega la Vuelta,Pimpinela,1982-07-15,185800,15220187,Olvídame y Pega la Vuelta,Pimpinela,185000,2002-09-03,0.973,true
-017PF4Q3l4DBUiWoXk4OWT,Break My Heart,Dua Lipa,2020-03-27,221820,911712382,Break My Heart,Dua Lipa,221000,2020-03-25,0.973,true
-6uW0PIRcyZLvkoonm763xD,Contando Lunares (feat. Cruzzi),Don Patricio,2019-01-27,219666,673158012,Contando Lunares (feat. Cruzzi),Don Patricio,219000,2019-01-27,0.978,true
-7s25THrKz86DM225dOYwnr,Respect,Aretha Franklin,1967-03-10,147600,2133607,Respect,Aretha Franklin,147000,2007-10-29,0.98,true
-6mOZfn6CVXsX1Tt0l3thm3,Sin documentos,Los Rodriguez,1996-05-21,285093,767923,Sin documentos,Los Rodríguez,285000,1999-01-07,0.997,true
-7qiZfU4dY1lWllzX7mPBI3,Shape of You,Ed Sheeran,2017-03-03,233712,139470659,Shape of You,Ed Sheeran,233000,2017-01-06,0.976,true
-7HKez549fwJQDzx3zLjHKC,Start Me Up - Remastered 2009,The Rolling Stones,1981-08-24,213066,4125592,Start Me Up (Remastered 2009),The Rolling Stones,211000,2009-08-17,0.931,true
-1q8NdCAQ9QUjpYiqzdd3mv,Atrévete-Te-Te,Calle 13,2005,239306,13188546,Atrévete-Te-Te,Calle 13,241000,2005-11-01,0.944,true
-74mVYAylZcHEY4WVFoFplV,Space Oddity - 1999 Remaster,David Bowie,2002-10-21,316333,107465566,Space Oddity (2015 Remaster),David Bowie,318000,2015-09-25,0.944,true
-2LpCMTQ8VM1ssTdfLjeyzQ,Pena Penita Pena,Lola Flores,1991-06-26,224000,3540552011,Pena penita pena,Lola Flores,224000,2006-08-28,1,true
-2IHaGyfxNoFPLJnaEg4GTs,"What Is Love - 7"" Mix",Haddaway,1993-09-13,270373,3786149242,What Is Love (7” Mix),Haddaway,267000,2026-01-28,0.888,false
-02dphTJYUQ9pmdNC52iyOz,Fiesta Pagana,Mägo de Oz,2000,296751,62376582,Fiesta Pagana,Mägo de Oz,297000,2010-04-01,0.992,true
-2zNDRGoRkNEkMhO5fcGTMv,Sarandonga,Lolita,2001-03-26,240133,7724870,Sarandonga,Lolita,240000,2010-07-02,0.996,true
-3VNxbWlw9oVvxSnSbeiCBb,Cadillac solitario,Loquillo,2009-11-13,214560,4738765,Cadillac solitario,Loquillo,214000,2009-11-13,0.981,true
-3hlWUNjAlbZ6nOjAbrivBv,Princesas,Pereza,2005-04-07,216999,570887,Princesas,Pereza,217000,2005-04-07,1,true
-2Ms33RTRCT6gArrpcrPxmo,Feel,Robbie Williams,2002,263866,3098217,Feel,Robbie Williams,264000,2006-08-28,0.996,true
-1he4G9w0zh5GokInpOSINW,Ni La Hora,Ana Guerra,2018-07-06,198406,521606862,Ni La Hora,Ana Guerra,198000,2018-07-06,0.986,true
-1dgi28o666VmqNP1JALauv,La Escoba,Los Sirex,1964,160306,70861890,La Escoba,Los Sirex,161000,2013-08-02,0.977,true
-6kFowCmp5RNQhsK8LzC0gp,Mis Manos en Tu Cintura,Salvatore Adamo,1995-10-02,177453,3540708271,Mis Manos en Tu Cintura,Salvatore Adamo,177000,2004-12-14,0.985,true
-5xv4ggemGPNpowZAMwEYHH,Girlfriend - Radio Edit,Avril Lavigne,2007-02-27,216560,5495885,Girlfriend,Avril Lavigne,216000,2007-02-27,0.981,true
-1gNXYvLc14OmqK6gSJKLUM,Como una Ola,Rocío Jurado,1999-01-01,256093,1005231,Como una Ola,Rocio Jurado,257000,2000-02-01,0.97,true
-61VeJ59zufLceZXb1SSVKu,"Help, áyudame",Tony Ronald,2001,193573,3915849,"Help, áyudame",Tony Ronald,193000,2003-04-04,0.981,true
-1SOAN58QwnQABl2SND1wMh,Congratulations - 1998 Remaster,Cliff Richard,2008-11-03,155146,3421034,Congratulations (1998 Remaster),Cliff Richard,155000,2005-11-14,0.995,true
-6fw12s3vAJQAt7lbICodwC,"I Will Survive - Original 7"" Version",Gloria Gaynor,1993-01-01,198373,1421635422,"I Will Survive (Original 7"" Version)",Gloria Gaynor,198000,2021-07-09,0.988,true
-3Dy4REq8O09IlgiwuHQ3sk,Waterloo,ABBA,1974,168960,76376889,Waterloo,ABBA,166000,2014-04-07,0.901,true
-2c3sKqWYVJ0NsE3elgRhKH,Dragostea Din Tei,O-Zone,2004-06-06,215431,1411240392,Dragostea din tei,O-Zone,215000,2004-02-23,0.986,true
-0GVQMLYWayDvznAkyz4esU,Tres Veces Guapa,Jorge Sepúlveda,2015-10-19,150653,1640609492,Tres Veces Guapa,Jorge Sepúlveda,150000,1950-02-04,0.978,true
-2cHbN7OosXb4pA20G9Jcyg,Live And Let Die - Main Title,Paul McCartney,1987-11-02,191493,10178813,Live And Let Die (Live),Paul McCartney,191000,2011-03-08,0.984,true
-5dXJ1SoksFkgdx3yxIoYNO,"You're The First, The Last, My Everything",Barry White,1974-02-15,276466,537995772,"You're The First, The Last, My Everything",Barry White,276000,2018-08-10,0.984,true
-7Bewui7KtaMzROeteRitRz,Mediterraneo,Joan Manuel Serrat,1971,205196,970057,Mediterraneo,Joan Manuel Serrat,205000,2000-07-20,0.993,true
-0VjIjW4GlUZAMYd2vXMi3b,Blinding Lights,The Weeknd,2020-03-20,200040,908604612,Blinding Lights,The Weeknd,200000,2020-03-20,0.999,true
-6Pgkp4qUoTmJIPn7ReaGxL,Without You (feat. Sandro Cavazza),Avicii,2017-08-10,181672,393460732,Without You,Avicii,181000,2017-08-10,0.978,true
-7jhKkbM3KZvnuqzMX5fADH,In the Summertime,Mungo Jerry,1971-09-01,215800,92700248,In the Summertime (Remastered),Mungo Jerry,213000,2014-12-18,0.907,true
-03UrZgTINDqvnUMbbIMhql,Gangnam Style (강남스타일),PSY,2012-01-01,219493,60726278,Gangnam Style (강남스타일),Psy,219000,2012-09-04,0.984,true
-07nrFSbS6ht0jMNpTpMfsg,"Soy un Truhán, Soy un Señor",Julio Iglesias,1998-09-05,180600,75820479,"Soy un Truhán, Soy un Señor",Julio Iglesias,184000,2014-03-21,0.887,false
-2T3jgoAMbBXiMMD8pSc6QL,This Is The Life,Amy Macdonald,2007-01-01,184413,882691,This Is The Life,Amy Macdonald,185000,2008-06-16,0.98,true
-4eJikwHYHJ3yMg1tvS1Mom,Chiquilla,Seguridad Social,1991-06-12,187999,693380,Chiquilla,Seguridad Social,188000,1991-06-12,1,true
-71yCMlsD6qbD7NmNUEoVNR,Ca plane pour moi,Plastic Bertrand,1998-02-06,182133,12216125,Ca Plane Pour Moi,Plastic Bertrand,182000,2011-05-02,0.996,true
-5ZULALImTm80tzUbYQYM9d,Dance Monkey,Tones And I,2019-08-29,209438,739870792,Dance Monkey,Tones and I,209000,2019-08-29,0.985,true
-5N5k9nd479b1xpDZ4usjrg,Promises (with Sam Smith),Calvin Harris,2018-08-17,213309,542335432,Promises,Calvin Harris,213000,2018-08-17,0.99,true
-1rfofaqEpACxVEHIZBJe6W,Havana (feat. Young Thug),Camila Cabello,2018-01-12,217308,447098092,Havana (feat. Young Thug),Camila Cabello,216000,2018-01-12,0.956,true
-1tmwswvJnwOIrskyCKVsgv,Todos los días sale el sol,Bongo Botrako,2010-10-31,146337,4172565402,Todos los días sale el sol,Bongo Botrako,146000,2010-10-31,0.989,true
-0mGvaKpwLYoybnIoboC3uS,Yo Te Esperaré,Cali Y El Dandee,2012-01-01,232253,41149901,Yo Te Esperaré,Cali Y El Dandee,232000,2012-07-10,0.992,true
-6xunIjRX7KeF4OxFkpPeZO,Tombola,Marisol,2013-06-10,152053,574460142,Tómbola (Remastered),Marisol,148000,2018-10-26,0.865,false
-2aI21FnmY7TJVKeMaoQZ0t,Say It Right,Nelly Furtado,2006-01-01,223080,3266859711,Say It Right (Rinzen Remix),Nelly Furtado,221000,2025-03-14,0.745,false
-059G9tpE3kl6wz3kiddaN0,Vivo Cantando,Salomé,2003-05-30,130493,3544433471,Vivo cantando,Salomé,130000,2003-05-30,0.984,true
-4bE1OpWxbtFOdNDF7rJMta,En el Amor Todo Es Empezar (A far l'amore comincia tu) - Spanish Version,Raffaella Carrà,2020-10-09,163013,1678614397,En el Amor Todo Es Empezar (A far l'amore comincia tu),Raffaella Carrà,163000,2022-03-11,1,true
-0gmbgwZ8iqyMPmXefof8Yf,How You Remind Me,Nickelback,2001-09-11,223840,71828723,How You Remind Me,Nickelback,224000,2013-11-01,0.995,true
-3ROd8cCRdRJpeh6P2zTAJk,Me Quedo Contigo,Los Chunguitos,1991,227333,78631732,Me quedo contigo,Los Chunguitos,224000,2014-05-27,0.889,false
-1RouRzlg8OKFeqc6LvdxmB,Felices los 4,Maluma,2018-05-18,229848,493108632,Felices los 4,Maluma,230000,2018-05-18,0.995,true
-2nwCO1PqpvyoFIvq3Vrj8N,These Boots Are Made For Walkin',Nancy Sinatra,1966-03,166008,71323824,These Boots Are Made for Walkin',Nancy Sinatra,163000,2008-03-17,0.9,false
-2aEeghgUcnu75tzcolFMfs,La Bamba - Single Version,Ritchie Valens,1959,126960,1447097112,La Bamba (Remastered),Ritchie Valens,127000,2021-07-30,0.999,true
-4xuQ7KieQmHXiYdh965WQR,Canta y Sé Feliz,Peret,2001-03-19,170600,456595742,Canta y Sé Feliz,Sabor de Gracia,199000,2018-02-23,0.018,false
-63OFKbMaZSDZ4wtesuuq6f,Born To Be Wild,Steppenwolf,1968,210373,540202122,Born To Be Wild,Steppenwolf,208000,2018-08-10,0.921,true
-5fc3XWSpJo6jTlbjnhGOJQ,Eva Maria,Formula V,1985-01-01,175506,1216198062,Eva Maria,Formula V,170000,2021-01-28,0.816,false
-2GbePPrWWSRxcmW6QRSPae,Piece of My Heart,Erma Franklin,2009-02-18,157266,9809444,Piece of My Heart,Erma Franklin,157000,2009-02-18,0.991,true
-1qDrWA6lyx8cLECdZE7TV7,Somebody That I Used To Know,Gotye,2011-01-01,244884,14993990,Somebody That I Used To Know,Gotye,241000,2011-12-12,0.871,false
+spotify_id,title,artist,release_date,duration_ms,deezer_id,deezer_title,deezer_artist,deezer_duration_ms,deezer_release_date,match_confidence,accepted,musicbrainz_release_date
+1or7R43FPk2oyNed5oTeOJ,Saca el guisky cheli,Desmadre 75,1998,223400,3908627,Saca el guisky cheli,Desmadre 75,223000,2003-04-04,0.987,true,1975
+7o2CTH4ctstm8TNelqjb51,Sweet Child O' Mine,Guns N' Roses,1987-07-21,354520,518458172,Sweet Child O' Mine,Guns N' Roses,355000,2018-06-29,0.984,true,1987-07-21
+2fuCquhmrzHpu5xcA1ci9x,Under Pressure - Remastered 2011,Queen,1982-05-03,248440,4092336411,Under Pressure (feat. David Bowie) (Rah Mix),Queen,248000,2011-01-01,0.985,true,1981-10
+7inx0uAxXtUiyVuvoZRsc7,Quisiera ser,Duo Dinamico,1987,174720,3445119,Quisiera ser,Duo Dinamico,174000,2004-04-02,0.976,true,1961
+7M6CFruBrM5x7u0lTMtm6r,Cómo Te Atreves,Morat,2016-06-17,240560,126846613,Cómo Te Atreves,Morat,241000,2016-06-17,0.985,true,2016-06-17
+5MhsZlmKJG6X5kTHkdwC4B,I'm an Albatraoz,AronChupa,2014-08-08,166848,82564724,I'm an Albatraoz,AronChupa,166000,2014-08-08,0.972,true,2014-10-01
+14MgTooapmJdLlEMAr2zAM,Dilemma (feat. Kelly Rowland),Nelly,2002-10-22,289666,2447443,Dilemma,Nelly,289000,2002-05-28,0.978,true,2002-06-24
+3nvuPQTw2zuFAVuLsC9IYQ,Nothing Compares 2 U,Sinéad O'Connor,1990-07-01,280040,1787569267,Nothing Compares 2 U,Sinéad O'Connor,280000,1997-11-10,0.999,true,
+11d9oUiwHuYt216EFA2tiz,Ice Ice Baby,Vanilla Ice,1990-01-01,271466,3366332,Ice Ice Baby,Vanilla Ice,271000,2009-04-21,0.984,true,1990
+6lGrDctccq26IsZ2MDTxZU,"Amor, Amor",Lolita,2013-10-25,230186,72254222,"Amor, Amor",Lolita,230000,2015-02-23,0.994,true,1979
+0YZ3J8xzGwLOg4yEgST1YK,With A Little Help From My Friends,Joe Cocker,1969-05-01,312173,548862472,With A Little Help From My Friends,Joe Cocker,310000,2018-08-31,0.928,true,1968
+32gpJnMZkRafZdQvU7ZzR7,Lambada - Version 1989,Kaoma,1989,207466,309174,Lambada (Original Version 1989),Kaoma,207000,1989-01-01,0.984,true,1989
+6JNJERZGJwDVgkmbohBw7u,Self Control,Laura Branigan,1984,246440,4288159,Self Control,Laura Branigan,246000,2009-10-06,0.985,true,1984
+7FwBtcecmlpc1sLySPXeGE,Dancing In the Dark,Bruce Springsteen,1984-06-04,245296,15586246,Dancing In the Dark,Bruce Springsteen,241000,1984-06-04,0.857,false,1984
+4QkQmdvFjEVvjc1ONi6t6N,Bailar Pegados,Sergio Dalma,1991-01-01,276640,917958,Bailar Pegados,Sergio Dalma,274000,2013-08-13,0.912,true,1991
+3v1dCP3hk2djfWryqfp7sx,Caminando por la vida,Melendi,2005,211680,3339713,Caminando por la vida,Melendi,211000,2007-06-01,0.977,true,2005
+2374M0fQpWi3dLnB54qaLX,Africa,TOTO,1982-04-08,295282,1079668,Africa,Toto,296000,1982-04-08,0.976,true,1982
+4d6eqRtpDX7tydHJGDZUBQ,She Drives Me Crazy,Fine Young Cannibals,1988-01-01,215773,1178372072,She Drives Me Crazy (Remastered),Fine Young Cannibals,217000,1989-02-01,0.959,true,1988
+0Gw9QC3RqHmTdGqHIWLHb6,La Isla del Amor (feat. Maki),Demarco Flamenco,2017-03-03,219413,143171450,La Isla del Amor (feat. Maki),Demarco Flamenco,219000,2017-03-03,0.986,true,2017-03-03
+2G0GextMwZJLkNxcSZ7ZJ3,(What A) Wonderful World - Mono,Sam Cooke,1960-02,128786,514399462,What A Wonderful World,Sam Cooke,125000,2000-01-01,0.874,false,1995
+0Gx4VrHzS7pZOEAGrmXXBH,La Bicicleta,Carlos Vives,2017-11-10,229509,420364332,La Bicicleta,Carlos Vives,229000,2017-11-10,0.983,true,2016-05-27
+42ydLwx4i5V49RXHOozJZq,Scars To Your Beautiful,Alessia Cara,2016-03-11,230226,120739016,Scars To Your Beautiful,Alessia Cara,230000,2016-03-11,0.992,true,2015-03-11
+7lnlxvKtaHz3JqGxZDl6Wy,Dile - Remastered,Luis Aguile,2008-01-01,149893,62324075,Dile (Remastered),Luis Aguile,150000,2014-11-21,0.996,true,1996
+20I6sIOMTCkB6w7ryavxtO,Call Me Maybe,Carly Rae Jepsen,2012-01-01,193400,17826508,Call Me Maybe,Carly Rae Jepsen,193000,2012-05-14,0.987,true,2011-09-20
+5oQadhkuEdEhtdVn0QceyZ,Se fué,Laura Pausini,1994,280666,733078,Se fué,Laura Pausini,280000,2005-03-02,0.978,true,1994
+1qPbGZqppFwLwcBC1JQ6Vr,Wonderwall,Oasis,1995-10-02,258906,985745702,Wonderwall,Oasis,258000,1995-10-02,0.97,true,1995-10-14
+27SdWb2rFzO6GWiYDBTD9j,Cheap Thrills,Sia,2016-01-29,211666,118195184,Cheap Thrills,Sia,210000,2016-01-29,0.944,true,2015-12-17
+5vFFwU909VMZIBA7sZPtW0,Super Freak,Rick James,1981-04-07,204546,543150512,Super Freak,Rick James,205000,2018-08-24,0.985,true,1981-04-07
+2PpruBYCo4H7WOBJ7Q2EwM,Hey Ya!,Outkast,2003,235213,628266,Hey Ya!,Outkast,235000,2003-09-23,0.993,true,2003
+4oW1lGOw5Q5OLvoJv92qoE,I Can Help,Billy Swan,1998-01-18,238333,15273580,I Can Help,Billy Swan,240000,1998-01-18,0.944,true,1974
+3UI9I3e1g1y5T3SMfdgfGO,Colgando en tus manos (con Marta Sánchez),Carlos Baute,2009,232533,4114809,Colgando en tus manos (con Marta Sánchez),Carlos Baute,232000,2008-11-18,0.982,true,2008
+4uaffKRsN1NEQWVmkwMDAZ,Black is Black,Los Bravos,1966,176973,2858724152,Black is Black (Remastered 2024),Los Bravos,177000,2024-06-23,0.999,true,1966
+5IKLwqBQG6KU6MP2zP80Nu,We Are Family - 1995 Remaster,Sister Sledge,1979,216733,846327,We Are Family (1995 Remaster),Sister Sledge,216000,1992-08-11,0.976,true,1979
+3lpF8AbTteK4bXXZMhm31n,Un Ramito de Violetas,Cecilia,2013-07-23,255720,2467495,Un Ramito de Violetas,Cecilia,250000,1992-03-05,0.809,false,1974
+1oaPnvUccVzyjsKFkuE7oA,Soy rebelde,Jeanette,2011-03-11,193133,10114385,Soy rebelde,Jeanette,193000,2011-03-11,0.996,true,1971
+35tzxthMBglBMjmZ7Fn1hj,Gloria,Umberto Tozzi,1979-01-01,264674,84718345,Gloria,Umberto Tozzi,266000,2000-05-07,0.956,true,1979
+4BFMQ15vXr626UOoZL8bUI,"(I've Had) The Time of My Life - From ""Dirty Dancing"" Soundtrack",Bill Medley,2004-07-13,289066,2847445,"(I've Had) The Time of My Life (From ""Dirty Dancing"" Soundtrack)",Bill Medley,287000,2009-01-29,0.931,true,1987
+3K7Q9PHUWPTaknlbFPThn2,Celebration,Kool & The Gang,1980-09-29,298866,95873824,Celebration,Kool & The Gang,298000,1986-06-03,0.971,true,1980
+2gQaQUhDCNGfBVXTvxAmXQ,Shout,Tears For Fears,1985-02-25,393666,88845907,Shout,Tears for Fears,391000,2014-11-10,0.911,true,1984
+2Fxmhks0bxGSBdJ92vM42m,bad guy,Billie Eilish,2019-03-29,194087,655095912,bad guy,Billie Eilish,194000,2019-03-29,0.997,true,2019-03-29
+6PypGyiu0Y2lCDBN1XZEnP,Everybody Hurts,R.E.M.,1992-10-05,320266,121921372,Everybody Hurts,R.E.M.,320000,2016-04-01,0.991,true,
+2oI6d7XcMz1AMTQhDopV5J,Resistiré,Duo Dinamico,1988-03-09,241626,2450760,Resistiré,Duo Dinamico,244000,2000-10-23,0.921,true,1997
+2IofpcCv3PjgZ5AjX446fi,Dime Que Me Quieres,Tequila,1980-01-04,180800,1022027,Dime Que Me Quieres,Tequila,180000,1980-01-04,0.973,true,1980
+4B6ko7lt1sUtyFzBDF4yfK,Pajaros de Barro,Manolo Garcia,1998-11-14,246007,988453,Pajaros de Barro,Manolo Garcia,246000,1998-11-14,1,true,1998
+2mTiKaGdMPA4wfOGGUroE5,When a Man Loves a Woman - Mono,Percy Sledge,1966,173662,727540,When a Man Loves a Woman,Percy Sledge,173000,2005-02-08,0.978,true,1971
+30ddpolNHwXlrS5XO8MiiO,"Marta, Sebas, Guille y los demás",Amaral,2005-03-11,223186,3138145,"Marta, Sebas, Guille y los demás",Amaral,223000,2005-03-11,0.994,true,2005
+1uAjXdRxH2PBCKGSWPagGJ,Libre,Nino Bravo,1976-01-01,249333,2270596,Libre,Nino Bravo,249000,2013-08-13,0.989,true,1972
+57iDDD9N9tTWe75x6qhStw,Bitter Sweet Symphony - Remastered 2016,The Verve,1997-09-29,357266,398570642,Bitter Sweet Symphony (Remastered 2016),The Verve,357000,2017-09-01,0.991,true,1997
+2tUBqZG2AbRi7Q0BIrVrEj,I Wanna Dance with Somebody (Who Loves Me),Whitney Houston,1987-06-02,292875,75981528,I Wanna Dance with Somebody (Who Loves Me),Whitney Houston,292000,1987-06-02,0.971,true,1987
+42VgiRyg0YjtRVLiPFNxPJ,Zapatillas,El Canto Del Loco,2005,172640,2451638,Zapatillas,El Canto del Loco,175000,2002-01-03,0.921,true,2005
+0KMGf0ebdR8aazf1PoHEdb,Guajira Guantanamera,Joseito Fernández,2012-10-10,176800,62529685,Guajira Guantanamera,Joseìto Fernàndez,177000,2015-02-05,0.993,true,1940
+7COfe3P7KgfwDwIRB8LIDw,Mi Gente,J Balvin,2018-05-25,185040,667004452,Mi Gente Homecoming Live,Beyoncé,177000,2019-04-17,0.26,false,2017-06-30
+2Cd9iWfcOpGDHLz6tVA3G4,Waka Waka (This Time for Africa) [The Official 2010 FIFA World Cup (TM) Song] (feat. Freshlyground),Shakira,2010-05-07,202626,6121149,Waka Waka (This Time for Africa) [The Official 2010 FIFA World Cup (TM) Song] (feat. Freshlyground) (Single),Shakira,203000,2010-05-31,0.988,true,
+2pag2vElkdroT8hIO4Gozi,It's a Heartache,Bonnie Tyler,2006-07-07,209760,3806167112,It's a Heartache,Bonnie Tyler,211000,2026-01-28,0.959,true,
+2Hdf9j4LFuisyOpf9ZjNbC,La Felicidad,Palito Ortega,2001-01-11,111040,3312761581,La Felicidad,Palito Ortega,111000,2009-08-18,0.999,true,1967
+3JFFnk9XQ9PKNd6ueBc2RK,Malo,Bebe,2003-05-06,213079,3122563,Malo,Bebe,213000,2003-05-06,0.997,true,2004-05-10
+06hsdMbBxWGqBO0TV0Zrkf,Cotton Eye Joe,Rednex,1994-08-12,194000,419139102,Cotton Eye Joe,Rednex,194000,1994-08-12,1,true,1994
+2vwlzO0Qp8kfEtzTsCXfyE,Wrecking Ball,Miley Cyrus,2013-10-04,221366,71137166,Wrecking Ball,Miley Cyrus,221000,2013-10-04,0.988,true,2013
+5ZrDlcxIDZyjOzHdYW1ydr,Barbie Girl,Aqua,1997-01-01,197960,1115044,Barbie Girl,Aqua,196000,1997-10-20,0.935,true,1997
+5jE48hhRu8E6zBDPRSkEq7,All About That Bass,Meghan Trainor,2015-01-12,191488,113420702,All About That Bass,Meghan Trainor,189000,2015-01-09,0.917,true,2014
+6mUQ6NW9WRcCuSsi4kzdlf,Un Rayo de Sol,Los Diablos,2002-01-03,213413,3544357241,Un rayo de sol,Los Diablos,212000,1999-12-01,0.953,true,2008
+4SGBuq37Ol4HJr7pQqFMKa,I Got You Babe,Sonny & Cher,1965,190080,103166534,I Got You Babe,Sonny & Cher,189000,2015-05-11,0.964,true,1965
+3yzHIAzk3zVE1WgspS8W21,Vivir Así Es Morir de Amor,Camilo Sesto,1978-01-02,210133,580595972,Vivir Asi es Morir de Amor,Camilo Sesto,203000,2018-11-23,0.762,false,1978
+2LScqpywMqGcnum6nNaxXX,"Yes Sir, I Can Boogie",Baccara,1998,273866,16235816,"Yes Sir, I Can Boogie",Baccara,274000,1994-02-21,0.996,true,1977
+0bEA0mMgXheXnahvIbIQfg,Bailando - Spanish Version,Enrique Iglesias,2015-02-01,243413,82260918,Bailando (Dubbel Dutch Remix),Enrique Iglesias,260000,2014-08-11,0.358,false,2014
+3DamFFqW32WihKkTVlwTYQ,Fireflies,Owl City,2009-01-01,228346,4188437,Fireflies,Owl City,228000,2009-07-28,0.988,true,2009-01-01
+11mwFrKvLXCbcVGNxffGyP,Genie In a Bottle,Christina Aguilera,1999,217573,15627386,Genie In a Bottle,Christina Aguilera,216000,2000-09-22,0.948,true,1999
+6pPWRBubXOBAHnjl5ZIujB,The Best,Tina Turner,1989-09-13,329800,3142379,The Best,Tina Turner,333000,2008-09-30,0.893,false,1989-08-21
+33LC84JgLvK2KuW43MfaNq,"My Heart Will Go On - Love Theme from ""Titanic""",Céline Dion,1997-11-14,280000,14552280,"My Heart Will Go On (Love Theme from ""Titanic"")",Céline Dion,280000,2008-10-24,1,true,1996
+1Hud0EePGdcqcHIIDksq3R,Volando Voy,Kiko Veneno,1992,263000,996479,Volando Voy,Kiko Veneno,263000,1998-09-28,1,true,1998-10-09
+4sCSUQnWQ6HJsOMjfPicdn,Danza Kuduro,Don Omar,2011-01-01,198386,7600267,Danza Kuduro,Don Omar,199000,2010-11-16,0.98,true,2010-01-01
+1mXuMM6zjPgjL4asbBsgnt,Firework,Katy Perry,2010-08-24,227893,10016023,Firework,Katie Perry,229000,2011-01-01,0.862,true,2010
+6120uJUyg6QDzaAJUosTx5,Knock On Wood,Amii Stewart,2012-10-17,250520,10370275,Knock On Wood,Amii Stewart,251000,2011-01-17,0.984,true,1978-12-21
+1FjyT8FTmnvelt4dNwp2Jx,Chacachá del tren (remastered),Hermanas Fleta,2005-01-01,139333,1957232547,Chacachá del tren (Remastered),Hermanas Fleta,137000,2022-09-29,0.922,true,
+5JOVSWohrjXW0BFTboh8XO,Don't Go,Yazoo,1982-07-01,188466,12650195,Don't Go (2008 Remaster),Yazoo,176000,2011-06-27,0.584,false,
+7idTMG6EKZy0531lIx8RJ5,"Rigoletto: ""La Donna E' Mobile""",Enrico Caruso,2011-10-24,149333,14339552,"Rigoletto: ""La Donna E' Mobile""",Enrico Caruso,149000,2014-10-18,0.989,true,1903
+6habFhsOp2NvshLv26DqMb,Despacito,Luis Fonsi,2019-02-01,229360,623698142,Despacito,Luis Fonsi,228000,2019-02-01,0.955,true,2017
+4CeeEOM32jQcH3eN9Q2dGj,Smells Like Teen Spirit,Nirvana,1991-09-26,301920,13791930,Smells Like Teen Spirit,Nirvana,301000,2011-09-26,0.969,true,1991-12-31
+2i7SlECYIAsT72FpLUU1Uj,Me Gustas Mucho,Rocío Dúrcal,1992-10-14,188826,13231554,Me Gustas Mucho,Rocio Durcal,182000,1983-03-05,0.772,false,1978
+1kXTqAV4IshAbOQpWl9PkE,Hay que venir al sur,Raffaela Carrá,2013-10-08,233360,2331121445,Hay Quel Venir al Sur,Raffaella Carrà,231000,2024-06-20,0.859,true,
+0UAJH0k4k3slcE83a9UGCe,Lola,The Kinks,1970-11-27,241040,3788403772,Lola (Remastered 2020),The Kinks,242000,2022-09-09,0.968,true,1970-06-12
+6z5Xrx58p5Bs18RIe6KXbI,"Lo Que Pasó, Pasó",Daddy Yankee,2004-07-13,210933,3165861471,"Lo Que Pasó, Pasó",Daddy Yankee,210000,2025-01-08,0.969,true,2004-06-13
+0wAyDBh0ujohCsYeXBtDLF,In the Mood - 2006 Remastered Version,Glenn Miller,1939-09-01,214093,73795042,In the Mood,Glenn Miller,214000,2014-02-10,0.997,true,1960
+1hj6nYHeGclSY0VNTHMi27,Amante Bandido,Miguel Bosé,1984-02-22,261360,9942929,Amante Bandido,Miguel Bosé,260000,1984-02-22,0.955,true,1984
+7BKLCZ1jbUBVqRi2FVlTVw,Closer,The Chainsmokers,2016-07-29,244960,129310248,Closer,The Chainsmokers,249000,2016-07-29,0.865,false,2016-07-29
+1c0zagykmGPDYuxJeDqZhJ,World Hold on (Children of the Sky) [Radio Edit],Bob Sinclar,2006-06-06,204230,2633773772,World Hold On (Children of the Sky) (Radio Edit),Bob Sinclar,199000,2006-06-06,0.826,false,2006
+6dHTkQYY3zdR9i9Nj0IGVW,"I Like To Move It (feat. The Mad Stuntman) - Erick ""More"" Album Mix",Reel 2 Real,1994-10-10,230760,3756677142,"I Like to Move It (Erick ""More"" Album Mix)",Reel 2 Real,230000,2026-01-28,0.975,true,1993-01-31
+5tsDJt6Riyi26vowpb6FLs,Tu Enemigo,Pablo López,2015-09-04,208926,105718678,Tu Enemigo,Pablo López,208000,2015-09-04,0.969,true,2015-08-31
+4QlzkaRHtU8gAdwqjWmO8n,Friday I'm In Love,The Cure,1992-04-20,215160,1123014,Friday I'm In Love,The Cure,215000,1992-04-20,0.995,true,
+7egg6pLQbewWGalcr241Rz,Tengo una Debilidad,Antonio Machín,2012-10-10,154933,16230153,Tengo una Debilidad,Antonio Machín,154000,2012-01-18,0.969,true,1961
+0M2tanh26PWePnaGVV3h3y,Salta!!!,Tequila,1981-01-04,189133,1022006,Salta!!!,Tequila,189000,1981-01-04,0.996,true,1981
+77eDrs7w2utSdbBdpbefol,No me importa nada,Luz Casal,1989-03-01,247680,13443364,No me importa nada,Luz Casal,247000,1999-05-10,0.977,true,1990
+1F43XlPBiwAUUIhrUGzylO,Never Ending Story,Limahl,2009-09-25,212173,6075143,Never Ending Story,Limahl,212000,2005-07-01,0.994,true,1984-10-01
+0Uzf6J45f8K4qaVppjVb6N,Mi Carro,Manolo Escobar,1991-10-14,168600,3380576541,Mi Carro,Manolo Escobar,167000,1971-05-02,0.947,true,1969
+4PRJD9T23GQKQYKhJQcGGY,Aquí No Hay Playa,The Refrescos,1989-01-01,217626,879769722,Aquí No Hay Playa,The Refrescos,217000,2020-02-21,0.979,true,1989
+1OxcIUqVmVYxT6427tbhDW,Fly Away,Lenny Kravitz,1998-05-12,221332,14602539,Fly Away (In The Style Of Lenny Kravitz),Ameritz Audio Karaoke,220000,2011-10-27,0.477,false,1998
+6kWJvPfC4DgUpRsXKNa9z9,All That She Wants,Ace of Base,1993-12-24,211213,94676692,All That She Wants,Ace of Base,211000,2015-01-19,0.993,true,1992-10
+2YWjW3wwQIBLNhxWKBQd16,Lean On,Major Lazer,2015-11-27,176561,113876568,Lean On,Major Lazer,177000,2015-11-27,0.985,true,2015
+7aQjPecQdIuNd1sz3KCDhD,Lovefool,The Cardigans,1996-01-01,193953,1088392,Lovefool (Puck Version),The Cardigans,194000,2008-03-17,0.998,true,1996
+6Tnnk7MAnZiDx67DJN2hnx,Mi gran noche,Raphael,1967-12-30,180866,3090782,Mi gran noche,Raphael,180000,2009-03-13,0.971,true,1967
+5zHvsFZoCzLmhbRbYDkg42,La Revolución Sexual,La Casa Azul,2007-11-03,274160,3239841961,La Revolución Sexual,La Casa Azul,274000,2007-11-03,0.995,true,2007-11-03
+3cbV252akVZInSvJk7jAYX,Flashdance...What a Feeling - Radio Edit,Irene Cara,1983-11-02,237053,62419007,Flashdance...What a Feeling (Radio Edit),Irene Cara,237000,1983-11-02,0.998,true,1983-04-15
+4w1lzcaoZ1IC2K5TwjalRP,A Thousand Miles,Vanessa Carlton,2002-04-30,237493,983832,A Thousand Miles,Vanessa Carlton,237000,2002-04-11,0.984,true,2000-04-05
+4oCGALJSQZxLnsnPPgShln,Veneno en la Piel,Radio Futura,1990-03-20,225813,989108,Veneno En La Piel,Radio Futura,228000,2004-03-18,0.927,true,1990
+2uQPeyP4Y15jrlJbc5SRwm,Soy minero,Antonio Molina,1996,209933,94307656,Soy minero,Antonio Molina,211000,2015-02-01,0.964,true,1996
+4kYdaN5ECfrCPPuUUiCiTr,Que Hace una Chica Como Tu en un Sitio Como Este,Burning,1999-09-27,247401,3540558541,Qué Hace una Chica Como Tú en un Sitio Como Este,Burning,247000,1989-01-01,0.987,true,1979
+4Y6cDd4EPHcEbiUKdyvNwM,Macarena,Los Del Rio,1993-12-13,251293,994491,Macarena,Los Del Río,252000,2002-05-20,0.976,true,1993
+1QEEqeFIZktqIpPI4jSVSF,More Than a Feeling,Boston,1976,285133,1037414,More Than a Feeling,Boston,285000,1996-07-23,0.996,true,1976-08
+1w2Nnj1HEUgoOglVRWfZj8,Me cuesta tanto olvidarte,Mecano,1986-06-16,174946,3786028772,Me Cuesta Tanto Olvidarte,Mecano,174000,2026-01-28,0.968,true,1986-06-16
+27u17peWruKyUe7RfBglZC,El Reloj,Los Tres Caballeros,1994-09-28,182206,2253935467,El Reloj (Original Version),Los Tres Caballeros,180000,2023-05-12,0.926,true,1994-11-28
+5P1JgHeCLAgZJx9oiDccza,Chica YeYe,Conchita Velasco,2009-11-09,145466,3544291091,Chica Ye ye,Conchita Velasco,144000,2018-04-17,0.934,true,
+127QTOFJsJQp5LbJbu3A1y,Toosie Slide,Drake,2020-04-03,247058,919708552,Toosie Slide,Drake,247000,2020-04-03,0.998,true,2020-04-03
+2JzZzZUQj3Qff7wapcbKjc,See You Again (feat. Charlie Puth),Wiz Khalifa,2015,229525,95813354,See You Again (feat. Charlie Puth),Wiz Khalifa,229000,2015-03-10,0.982,true,2015-01-26
+4gphxUgq0JSFv2BCLhNDiE,Jailhouse Rock,Elvis Presley,1958-03-21,149232,14255254,Jailhouse Rock,Elvis Presley,146000,2011-10-18,0.892,false,1957-09-24
+1B0BQaSRHxhI0AUlItY3LK,MALAMENTE - Cap.1: Augurio,ROSALÍA,2018-11-02,150027,501851822,MALAMENTE Cap.1: Augurio,ROSALÍA,149000,2018-05-30,0.848,false,2018-05-30
+6DSvUZQdqtNfkJI4cAiUsM,The Twist,Chubby Checker,1962-01-01,158866,64638140,The Twist,Chubby Checker,158000,1962-01-01,0.971,true,1961
+2EM9zpAc7PVeoAydmbfVIL,La Camisa Negra,Juanes,2004-01-01,216706,1155001,La Camisa Negra,Juanes,216000,2006-02-20,0.976,true,2004-09-28
+1Qo29QfhrhhhoniBr1WCDq,Que Nadie,Manuel Carrasco,2009-01-01,236973,4255224,Que Nadie,Manuel Carrasco,234000,2009-09-22,0.901,true,2009
+6buqYaAyimysMjE8yuiaXy,Cuéntame,Formula V,1985-01-01,170000,1216198052,Cuéntame,Formula V,168000,2021-01-28,0.933,true,1969
+5haXbSJqjjM0TCJ5XkfEaC,I Got You (I Feel Good),James Brown & The Famous Flames,1966-02-01,165800,820316732,I Don't Mind,James Brown,196000,2019-07-24,0,false,1965-10
+2xUl8Bp6eLddk5mdv8I2Wo,Cuando me siento bien,Efecto Pasillo,2015-12-20,223680,439713942,Cuando me siento bien,Efecto Pasillo,223000,2015-12-20,0.977,true,2015-06-23
+1zusIxNqJu8i4g6P6hJ2Qa,Mercy,Duffy,2008,219920,2606173,Mercy,Duffy,220000,2008-11-23,0.997,true,2007-12-03
+1nUsGqyLqbOAnAtduWGNOU,El baúl de los recuerdos,Karina,1970,155706,3519290,El baúl de los recuerdos,Karina,155000,2007-11-02,0.976,true,1970
+1ExfPZEiahqhLyajhybFeS,The Lazy Song,Bruno Mars,2010-05-11,189109,8011853,The Lazy Song,Bruno Mars,189000,2010-05-11,0.996,true,2010-10-04
+5DIovqjO8pCMkA6L1FXrXl,Estando Contigo,Conchita Bautista,1992-09-10,203665,3544415161,Estando contigo,Conchita Bautista,203000,1992-09-10,0.978,true,1961
+29opVIw8I1BOZntEn3Un2I,La Puerta de Alcalá,Ana Belén,1979,288706,981777,La Puerta de Alcalá,Ana Belén,288000,1986-09-01,0.976,true,1986
+6naxalmIoLFWR0siv8dnQQ,Oops!...I Did It Again,Britney Spears,2000-05-16,211160,13142617,Oops!...I Did It Again,Britney Spears,210000,2000-05-16,0.961,true,2000
+3ySFQwBgaHN2mlLxY6A0ic,You Can Get It If You Really Want,Jimmy Cliff,1995-08-10,154866,574542372,You Can Get It If You Really Want,Jimmy Cliff,155000,2016-12-23,0.996,true,1971
+6iNBM60VQtPUUhkKfwa5KV,It's My Life,Bon Jovi,2010-11-09,224600,577487252,It's My Life,Bon Jovi,224000,2018-11-02,0.98,true,
+16k0xwujtU1eoSLEfofWQ8,Eloise,Tino Casal,1987-01-25,328959,3180882,Eloise,Tino Casal,328000,2007-11-20,0.968,true,1987
+7aSxNjoVoAwNL7HDAKwGtC,¿Y Cómo Es Él?,José Luis Perales,1982-02-28,248000,65039782,¿Y Cómo Es Él?,Jose Luis Perales,248000,2013-03-15,1,true,1982
+1xNcBAoUw8Hz6LqK2jt4Ff,Call on Me - Radio Mix,Eric Prydz,2004-09-10,171360,144203048,Call on Me (Radio Mix),Eric Prydz,171000,2004-09-10,0.988,true,2004
+4waqcUQWdj0yH26STWl2Rq,Rosas,La Oreja de Van Gogh,2003,236506,597823,Rosas,La Oreja de Van Gogh,236000,2004-05-10,0.983,true,2000-01-01
+1z3ugFmUKoCzGsI6jdY4Ci,Like a Prayer,Madonna,2009-09-18,342680,3824997381,Like a Prayer,Madonna,342000,2009-09-29,0.977,true,1989
+3G9RQLOSjsXVUDyQSv2PQR,Vivir Sin Aire,Maná,1992,291493,7505027,Vivir Sin Aire,Maná,291000,1994-04-12,0.984,true,1992-10-27
+0Q0IVlqMV64kNLlwjPj0Hl,Killing Me Softly With His Song,Fugees,1996-02-13,298666,869548,Killing Me Softly With His Song,Fugees,290000,2000-12-29,0.711,false,2010
+0OteyYh6inrfcil1XGwC3r,Bailando,Alaska Y Los Pegamoides,1982-10-13,308346,3370761,Bailando,Alaska Y Los Pegamoides,308000,1982-10-13,0.988,true,1982-04
+2HpbDdD3JLpAPMJFYCeC6o,High (Remix),Maria Becerra,2020-09-03,244200,1070250442,High (Remix),Maria Becerra,244000,2020-09-03,0.993,true,2019-11-27
+4LFwNJWoj74Yd71fIr1W8x,Right Here Waiting,Richard Marx,1989-01-01,264333,3168937,Right Here Waiting,Richard Marx,263000,1989-04-27,0.956,true,1989
+1suKCYjsR9rZKnFYM5uK1k,No Controles,Ole Ole,2010-03-30,241199,88640321,No Controles,Ole Ole,240000,2000-10-31,0.96,true,1983
+5yqiverYlKEA0ly96HPq01,Flying Free - Original Mix,Pont Aeri,1999-05-06,406400,3533478361,Flying Free (Original Mix),Pont Aeri,406000,1999-05-06,0.987,true,1999
+2Uy6EhQXAYkXA6MohPgjpV,One More Time - Radio Edit,Daft Punk,2000-11-13,235466,3157685,One More Time (Short Radio Edit),Daft Punk,235000,2000-12-08,0.984,true,2000
+6x4tKaOzfNJpEJHySoiJcs,Mambo No. 5 (a Little Bit of...),Lou Bega,1999-07-19,220293,434625962,Mambo No. 5 (a Little Bit of...),Lou Bega,220000,1999-07-19,0.99,true,1999-12-11
+1PpOqYZsUCecuOfLELmgOI,Bésame Mucho,Emilio Tuero,2014-10-27,181373,4200258142,Bésame Mucho,Emilio Tuero,177000,2020-05-27,0.854,false,2010-05-25
+19CmuECYssqkPWANF4nLWM,Para No Verte Más,La Mosca,2000,191560,3025750731,Para No Verte Más,La Mosca,193000,2024-10-18,0.952,true,2007-01-01
+2dbaIpJoAk2hhrrX2ljKJo,Surfin' U.S.A. (Mono),The Beach Boys,1963-03-25,150533,3091966,Surfin' U.S.A. (Remastered 2001),The Beach Boys,150000,2003-05-29,0.982,true,
+5zyrEv4F3FaLECI8TOKpFM,Nel Blu Dipinto Di Blu,Domenico Modugno,2008-04-28,219120,1659543,Nel Blu Dipinto Di Blu,Domenico Modugno,219000,2008-04-28,0.996,true,1958-07-07
+4MzXwWMhyBbmu6hOcLVD49,DÁKITI,Bad Bunny,2020-11-27,205090,1122450992,DÁKITI,Bad Bunny,204000,2020-10-30,0.964,true,2020-10-30
+5ddFjrPG8NgQQ6xlOQIVd2,Tú Me Dejaste De Querer,C. Tangana,2021-02-26,198493,1112702042,Tú Me Dejaste De Querer,C. Tangana,198000,2020-11-05,0.984,true,2020-11-05
+3QHMxEOAGD51PDlbFPHLyJ,Vivir Mi Vida,Marc Anthony,2013-07-23,252359,68771815,Vivir Mi Vida,Marc Anthony,255000,2013-07-23,0.912,true,2013-04-27
+72TFWvU3wUYdUuxejTTIzt,Work,Rihanna,2016-01-28,219320,118190298,Work,Rihanna,219000,2016-01-29,0.989,true,2016-01-27
+5WovBMPS14QCqKgBEM1PaO,Sobreviviré,Monica Naranjo,2019-11-15,296506,981622,Sobreviviré,Monica Naranjo,297000,2000-07-04,0.984,true,2000
+0yUsNnKCxe7r68qzEjbOaB,Carolina,M-Clan,2018-03-16,263679,3860383,Carolina (En directo 2000),M-Clan,263000,2006-06-19,0.977,true,2001
+51qi5dgc9CsotM87GmRkAX,Don't Leave Me This Way,Thelma Houston,1976-01-01,342360,571872042,Don't Leave Me This Way,Thelma Houston,342000,2018-10-26,0.988,true,1995
+5jUA1njy3h6ynHLvPdEVHt,Disco Inferno,The Trammps,1976,659000,721611,Disco Inferno,The Trammps,659000,2005-02-08,1,true,1976-12-29
+79HTe42PihWUUq4BDjcuCq,Usted,Juan Magán,2018-03-30,233748,477391932,Usted,Juan Magan,234000,2018-03-30,0.992,true,2018-03-30
+1Jaah2tmN9Hv81A87KZ1MU,Torn,Natalie Imbruglia,1997-11-10,244666,992131,Torn,Natalie Imbruglia,246000,1997-11-10,0.956,true,1997-10-24
+09lZ2Mx2NSpzy6KBpX2kDq,Gimme Hope Jo'Anna,Eddy Grant,2010-03-22,243695,3878886741,Gimme Hope Jo'anna,Eddy Grant,243000,2026-03-20,0.977,true,1995
+78WVLOP9pN0G3gRLFy1rAa,Piano Man,Billy Joel,1973-11-09,339290,14333215,Piano Man,Billy Joel,336000,2011-11-04,0.89,false,1973
+4MLBqAEzNN89o2M9h92Z26,Get Back - Remastered 2009,The Beatles,1970-05-08,189386,116348668,Get Back (Remastered 2009),The Beatles,189000,2015-12-24,0.987,true,1969
+08HeIb9BidFjKROf9ptln0,Eres Tú,Mocedades,1994-06-22,214573,513121952,Eres Tú,Mocedades,213000,1994-06-22,0.948,true,1973
+3XIEWK1V9n25PS9Vb6axj5,Born to Be Alive - The Original,Patrick Hernandez,1978,188133,4077573,Born to Be Alive (The Original),Patrick Hernandez,188000,1979-01-01,0.996,true,1979
+1Wrzhfa5bNlqvsnCztz190,Devuélveme a mi chica,Hombres G,1985,194080,14932729,Devuélveme a mi chica,Hombres G,194000,2011-12-06,0.997,true,1985-03-11
+3XDeeP9wBZzGhIPZmLfEEx,Karma Chameleon,Culture Club,1983-10-01,252760,3427216,Karma Chameleon (Nail Out Of Coffin 'Rewind Mix' With Mr Spee 2002),Culture Club,252000,2003-01-28,0.975,true,1983
+1Jwc3ODLQxtbnS8M9TflSP,Walk Like an Egyptian,The Bangles,2004,204706,1056919,Walk Like An Egyptian,The Bangles,201000,1990-05-08,0.876,false,1985
+4H1iMlEWKZmpKTHCZzDhju,You Can't Hurry Love,The Supremes,1966-08-25,165426,79621446,You Can't Hurry Love,The Supremes,165000,2013-02-12,0.986,true,1998
+3Th2of8xIYyImVLXUbzaTp,Tenía Tanto Que Darte,Nena Daconte,2008-01-01,204560,2160157,Tenía Tanto Que Darte,Nena Daconte,205000,2009-03-20,0.985,true,2008-09-30
+0UY0JLj9kxOlgF6FHogCmX,Mala Vida,Mano Negra,1988-05-01,174973,370304431,Mala Vida,Mano Negra,174000,1988-05-01,0.968,true,1988-10-24
+7lQWRAjyhTpCWFC0jmclT4,Gangsta's Paradise,Coolio,1995-11-07,240693,1584416372,Gangsta's Paradise,Coolio,240000,1995-10-02,0.977,true,2016
+2knr7ikPt4l7bk92qS4ZXW,Euphoria,Loreen,2012-10-19,214133,67466760,Euphoria,Loreen,212000,2013-05-31,0.929,true,2012-02-26
+2wvmkXG4foIJ2xUiwLhBjA,Moving,Macaco,2009-03-03,199960,3355027,Moving,Macaco,199000,2009-03-03,0.968,true,2008-08-14
+3BdId1EhcMX7yAzwzQJLAD,Barcelona,Freddie Mercury,2016-09-02,266586,4092336421,Barcelona (Single Version),Freddie Mercury,265000,2011-01-01,0.947,true,1987-11-23
+3WMbD1OyfKuwWDWMNbPQ4g,Daddy Cool,Boney M.,1976,208600,96061308,Daddy Cool (Nick Raider Radio Mix),Boney M.,208000,2015-03-27,0.98,true,1976
+1r299qCKBLgUS9XJ9m1kEx,Moves Like Jagger,Maroon 5,2015-09-25,202640,13113526,Moves Like Jagger (Soul Seekerz Radio Edit),Maroon 5,204000,2011-08-08,0.955,true,2010-09-15
+3PQLYVskjUeRmRIfECsL0X,No Woman No Cry,Bob Marley & The Wailers,1974,226240,1583148,No Woman No Cry,Bob Marley & The Wailers,226000,2001-06-18,0.992,true,1973-10
+5QfmCmdL4qnzqMz5Z0gvzV,Te Estoy Amando Locamente,Las Grecas,1974-10-23,191026,110953136,Te Estoy Amando Locamente,Las Grecas,190000,2015-10-30,0.966,true,1973
+0TK2YIli7K1leLovkQiNik,Señorita,Shawn Mendes,2019-06-21,190960,698905582,Señorita,Shawn Mendes,191000,2019-06-21,0.999,true,2019-06-19
+2goLsvvODILDzeeiT4dAoR,Believe,Cher,1998,239026,786717,Believe,Cher,239000,1998-10-26,0.999,true,1998
+5IVuqXILoxVWvWEPm82Jxr,Crazy In Love (feat. JAŸ-Z),Beyoncé,2003-06-24,236133,609244,Crazy In Love (feat. JAŸ-Z),Beyoncé,235000,2003-06-24,0.962,true,1999
+1kgBwPl0UUHz97Krp65zF4,Me encanta - I Love It,Nancys Rubias,2013-06-25,158349,68350527,Me encanta (I Love It),Nancys Rubias,158000,2013-06-25,0.988,true,2013
+7mitXLIMCflkhZiD34uEQI,Party Rock Anthem,LMFAO,2011-01-01,262146,12565420,Party Rock Anthem,LMFAO,263000,2011-06-20,0.972,true,2011
+0DjSa6czo5ywsf6iCtZW5A,Cannabis,Ska-P,1996-03-01,265426,1049319,Cannabis,Ska-P,264000,1997-01-27,0.952,true,1996
+1sMgCr1RH0HfAazVZt9xmZ,El Secreto de las Tortugas,Maldita Nerea,2009-05-07,247840,3066393,El Secreto de las Tortugas,Maldita Nerea,247000,2009-05-07,0.972,true,2007
+2tpWsVSb9UEmDRxAl1zhX1,Counting Stars,OneRepublic,2013-01-01,257265,78527795,Counting Stars,OneRepublic,257000,2014-06-02,0.991,true,2013
+7BYqVvoXpQFhs4jJ0qqNZt,Entre dos tierras,Heroes Del Silencio,1990,368320,3113250,Entre dos tierras,Héroes del Silencio,368000,2006-11-20,0.989,true,1990-05-04
+1EjQRTG53jsinzk2xlVVJP,Enjoy the Silence - 2006 Remaster,Depeche Mode,1990-03-19,372813,136331382,Enjoy the Silence,Depeche Mode,372000,1990-03-19,0.973,true,1985
+4wzt5Rrk3W98pHXAqutuJw,Talk,Coldplay,2005-06-07,311291,3106506,Talk,Coldplay,311000,2005-06-07,0.99,true,2005
+3unsLiH5FXmaDWtT5Imolu,Fallin',Alicia Keys,2001-06-26,210200,959183,Fallin',Alicia Keys,208000,2001-06-05,0.927,true,2001
+1ApXNkjfjxkSDoezO8Kh8g,"La, La, La",Massiel,1966,152600,93889042,"La, La, La",Massiel,157000,2015-01-30,0.853,false,1968
+7gEpTMp9MQc1uJwivtL37R,Do Wah Diddy Diddy,Manfred Mann,1964,143400,1930318867,Do Wah Diddy Diddy (2007 Remaster),Manfred Mann,144000,2020-06-05,0.98,true,1964
+3JOXwHPhtdRU3kYKcf64Gj,Pero a tu lado,Los Secretos,1995-01-01,195226,3891595,Pero a tu lado,Los Secretos,195000,1995-01-01,0.992,true,1995
+3d9DChrdc6BOeFsbrZ3Is0,Under the Bridge,Red Hot Chili Peppers,1991-09-24,264306,785176,Under the Bridge,Red Hot Chili Peppers,264000,2003-11-17,0.99,true,1991-09-24
+3U4isOIWM3VvDubwSI3y7a,All of Me,John Legend,2013-08-30,269556,70079770,All of Me,John Legend,269000,2013-08-30,0.981,true,2013-08-08
+0OMRAvrtLWE2TvcXorRiB9,La Gozadera (feat. Marc Anthony),Gente De Zona,2016-04-22,203049,123345682,La Gozadera (feat. Marc Anthony),Gente De Zona,203000,2016-04-22,0.998,true,2015
+1PZrHbJjt5t7dP9OGRxcD0,Dale Don Dale,Don Omar,2003-01-01,212413,15515256,Dale Don Dale,Don Omar,216000,2003-06-17,0.88,false,2003-04-25
+59bqZ237MW9CvFRLqu6Dgg,Te he echado de menos - Radio Edit,Pablo Alborán,2011-02-01,232573,80872422,Te he echado de menos (Radio Edit),Pablo Alboran,232000,2011-02-01,0.981,true,2011-02-01
+5U4pDBaeq2Jl2dKuWWUSsh,Ave María,David Bisbal,2002-10-15,209946,2176729,Ave María,David Bisbal,211000,2006-07-10,0.965,true,2002-06-05
+5vj59ONIVbyhcrI8ZSwoRo,Sofia,Alvaro Soler,2016-07-15,210466,1096588622,Sofia,Alvaro Soler,210000,2020-10-02,0.984,true,2016
+4JOsL8WntMIwDeNQlKAwdA,Me Colé en una Fiesta,Mecano,1998-03-24,256066,3786028052,Me Colé en una Fiesta,Mecano,256000,2026-01-28,0.998,true,1982-03-22
+17qIyxyDWmNP7Rn11eprMt,Tequila,The Champs,1958-01-01,135026,10677778,Tequila,Champs,135000,2006-01-01,0.999,true,1975
+0PCGfA36HrVPmsBZJ57zOU,"Love Is All Around - From ""Four Weddings And A Funeral""",Wet Wet Wet,1995-04-10,246240,2963317,"Love Is All Around (From ""Four Weddings And A Funeral"")",Wet Wet Wet,246000,1995-04-10,0.992,true,1994-01-01
+1JSTJqkT5qHq8MDJnJbRE1,Every Breath You Take,The Police,1983-06-17,253920,2525864,Every Breath You Take,The Police,252000,2002-02-10,0.936,true,1983
+4unOsvr9C2NqI9aJXrxpCy,Sirenas,Taburete,2016-11-18,184250,1800339617,Sirenas,Taburete,184000,2016-11-18,0.992,true,2016-11-18
+6zdXA5yUvKnoTJwyZCnYOM,Sabor de amor - Versión 1988,Danza Invisible,1988-01-01,221306,731086,Sabor de amor (Versión 1988),Danza Invisible,220000,1988-01-01,0.956,true,1988
+3Ud6fFep5ZlXzRWw6Sm8no,Walk Of Life,Dire Straits,1985-05-13,249960,2514683,Walk Of Life,Dire Straits,247000,2005-11-07,0.901,true,1985
+5adqS3stLaSPAEOszOnpXG,DUELE EL CORAZON,Enrique Iglesias,2021-09-17,199693,123103236,DUELE EL CORAZON (feat. Wisin),Enrique Iglesias,200000,2025-01-27,0.99,true,2016-04-19
+5xzdDMhFYiuUONB0Mha9VS,The Locomotion,Little Eva,1962-01-01,139120,869259902,The Locomotion,Little Eva,137000,2013-01-08,0.929,true,1965
+2LsbizbOeNa4x6qsi2jAMb,La flaca,Jarabe De Palo,1996-02-28,261200,3092625,La flaca,Jarabe de Palo,261000,2003-03-07,0.993,true,1996
+0wQCKR9OFjYu5Kzrk7WivJ,Corazón partío,Alejandro Sanz,1997,343413,14496771,Corazón partío,Alejandro Sanz,343000,2011-11-11,0.986,true,1997-09-09
+1s4hyUFWmLWiAamsclb4xA,"See You Later, Alligator",Bill Haley & His Comets,1991-01-01,165360,908742,"See You Later, Alligator",Bill Haley & His Comets,164000,2008-02-18,0.955,true,1955
+7EZC6E7UjZe63f1jRmkWxt,Zombie,The Cranberries,1994-10-03,306440,952788,Zombie,The Cranberries,307000,2007-09-17,0.981,true,1994
+1eCie6lwjb4crxeAvkRaSi,Y Nos Dieron las Diez,Joaquín Sabina,1992-04-10,303973,78909935,Y Nos Dieron las Diez,Joaquín Sabina,300000,2014-06-16,0.868,false,1992
+1VB4sadHjFcFklHcZuoROi,Como Camarón,Estopa,1999-10-18,202026,9943121,Como Camarón,Estopa,202000,1999-10-18,0.999,true,1999
+3uU6dqBjVKRTPis0RrTaT4,Las de la Intuición,Shakira,2005-06-03,220666,3389121851,Las de la Intuición,Shakira,220000,2005-06-03,0.978,true,2005-06-03
+5QhOF5HXgZ0OFUZSE5kEv1,Nada Fue Un Error,Coti,2003-01-01,208200,2237991,Nada Fue Un Error,Coti,208000,2003-03-03,0.993,true,2002
+1eRgClFGphd2MgpyIBsbfS,¡Chas! Y aparezco a tu lado,Alex Y Christina,1988,189613,661438,¡Chas! Y aparezco a tu lado,Alex Y Christina,191000,2004-12-21,0.954,true,2017-08-10
+3OeUlriM0EZHdWleJtjoVr,Got My Mind Set on You,George Harrison,1987-11-02,234653,3164587,Got My Mind Set on You,George Harrison,232000,2026-01-28,0.912,true,1987-10
+0QQHPRbgLJJ5XNzJV1l9BW,María,Ricky Martin,1995-09-12,262573,72205519,María,Ricky Martin,263000,1995-09-12,0.986,true,1995-07-13
+5dg7OfEwTVvUZfqt24ObwI,Sólo Se Vive una Vez,Azucar Moreno,1997-11-13,210866,2455218,Sólo Se Vive una Vez,Azúcar Moreno,211000,1997-11-13,0.996,true,1995
+7e89621JPkKaeDSTQ3avtg,Sweet Home Alabama,Lynyrd Skynyrd,1974-04-15,283800,24949681,Sweet Home Alabama,Lynyrd Skynyrd,284000,2007-12-20,0.993,true,1974-04-15
+7LpS82vPDLgZAHWRtWBBRj,Ni tú ni nadie,Alaska Y Dinarama,1984-05-29,217000,3370437,Ni tú ni nadie,Alaska Y Dinarama,217000,1984-05-29,1,true,1984
+5R8dQOPq8haW94K7mgERlO,Poker Face,Lady Gaga,2008-01-01,237200,2603558,Poker Face,Lady Gaga,237000,2008-11-24,0.993,true,2008-08-19
+0Ouv1zi0SXDnFtREEsps4K,Flamenco,Los Brincos,1964-01-09,123760,1081447272,Flamenco,Los Brincos,123000,2020-09-22,0.975,true,1964-12
+2LjiPAQOVazT8sRyXL3XRs,Informer,Snow,1993,268910,3884974,Informer,SNoW,268000,2008-02-27,0.97,true,1992
+6gMyJAtpnAOU92I9hjpSNe,Sueño Su Boca,Raul,2001,178520,1938537327,Sueño su Boca,Raul,179000,2022-10-02,0.984,true,2000
+5zWZ9iNevP0397xB3jWV2z,Brother Louie,Modern Talking,1986,222666,548510,Brother Louie,Modern Talking,221000,2005-09-23,0.944,true,1986-02
+48i055G1OT5KxGGftwFxWy,"Oh, Pretty Woman",Roy Orbison,1962,178929,66253697,"Oh, Pretty Woman",Roy Orbison,180000,2013-04-05,0.964,true,1964-11
+1k4kMMTPN5Yc0KdMxtMTuj,Los Chicos Con las Chicas,Los Bravos,1967,132933,999205,Los Chicos Con las Chicas,Los Bravos,132000,2002-11-02,0.969,true,1967
+4Tv8mqQc83OsQVXO4I0FTA,Lloverá y yo veré,La Pegatina,2013-07-10,177453,761973202,Lloverá y yo veré,La Pegatina,177000,2019-09-27,0.985,true,2013-02-25
+4awJGQ6TIS542X4XS7PWu7,A Tu Vera,Lola Flores,1991-06-26,208666,561782502,A Tu Vera (Remastered),Lola Flores,209000,2018-10-05,0.989,true,1990
+20WaSPMyeIO7NntPpn1FM5,Desesperada,Marta Sánchez,1993-01-01,227733,1571804002,Desesperada,Marta Sánchez,226000,2021-12-08,0.942,true,1993
+0KM2y796j63t5RHhvRUxld,"Relax, Take It Easy",MIKA,2006-01-01,270000,953606,"Relax, Take It Easy",MIKA,270000,2007-02-27,1,true,2006-01-01
+74anwTmdyvA3f8RUtCQqKD,Déjame,Los Secretos,1981-01-15,160000,879785962,Déjame,Los Secretos,160000,2020-02-21,1,true,1980
+0Fyj9w0HVfjoxm9S8nGClt,Orinoco Flow,Enya,2001,266226,65728152,Orinoco Flow,Enya,266000,1997-11-03,0.992,true,1988
+57Y3UccJEJqT8w8RWkUAz0,Upside Down,Diana Ross,1980-05-22,244826,4677572,Upside Down,Diana Ross,244000,2003-08-05,0.972,true,1980-05-22
+4OSBTYWVwsQhGLF9NHvIbR,Rolling in the Deep,Adele,2011-01-24,228093,8086126,Rolling in the Deep,Adele,228000,2011-01-24,0.997,true,2010-10-21
+4chpfrjIqrOPshlDU4ZrKe,Chica de ayer,Nacha Pop,1980-03-17,208026,3232164,Chica de ayer,Nacha Pop,208000,1980-03-17,0.999,true,1980
+2DnJjbjNTV9Nd5NOa1KGba,You're So Vain,Carly Simon,1972,258411,766109,You're So Vain,Carly Simon,258000,2008-01-21,0.986,true,
+7H8zey5My6uNdD2TxeCb9F,Don't Speak,No Doubt,1995-10-10,263000,24246391,Don't Speak,No Doubt,263000,2003-10-28,1,true,
+35hfuechuOqaW31ogdauO7,It's In The Kiss (The Shoop Shoop Song),Betty Everett,2010-12-07,129758,7852118,It's In The Kiss (The Shoop Shoop Song),Betty Everett,130000,2010-12-07,0.992,true,
+1ILbD4eWKWvg8ub5qJyBTP,Joyride,Roxette,1991-04-02,263093,1523248472,Joyride,Roxette,263000,1991-03-29,0.997,true,1991
+5xXYuYk2CzHfk3kLKYmRRb,Ni Una Sola Palabra,Paulina Rubio,2006-01-01,224786,2159265,Ni Una Sola Palabra,Paulina Rubio,224000,2006-09-21,0.974,true,2006-07-23
+7j74lucZ59vqN67Ipe2ZcY,Maneater,Daryl Hall & John Oates,1982-10-04,273173,569561,Maneater,Daryl Hall & John Oates,272000,2005-04-25,0.961,true,1982
+0aGKNekx2JAxGzza802fnC,The Ketchup Song (Aserejé) - Spanish Version,Las Ketchup,2002,210640,476739482,The Ketchup Song (Aserejé) (Hippy),Las Ketchup,211000,2018-04-13,0.988,true,2002
+3Emr4aPhkNoMHPF5N5i6QD,Campanera,Ana Maria,1993-10-05,191106,62803915,Campanera,Ana Maria,191000,1993-10-05,0.996,true,2001
+3N4DI1vuTSX1tz7fa2NQZw,Rehab,Amy Winehouse,2006,214946,2176852,Rehab,Amy Winehouse,212000,2006-10-30,0.902,true,2006
+4qEHMJyER7OntYTtPsIT1W,11 RAZONES,Aitana,2020-12-10,213179,1164958852,11 RAZONES,Aitana,213000,2020-12-10,0.994,true,2020-11-11
+44AyOl4qVkzS48vBsbNXaC,Can't Help Falling in Love,Elvis Presley,1961-10-20,185877,551383,Can't Help Falling In Love,Elvis Presley,181000,2007-04-01,0.837,false,2023-09-29
+3Fzlg5r1IjhLk2qRw667od,Dancing in the Moonlight,Toploader,2000,232693,10434104,Dancing in the Moonlight,Toploader,232000,2009-04-22,0.977,true,2000
+3iB8eciGU9vZkaDYkz7Ir9,Bamboléo,Gipsy Kings,1987-08-24,203333,958647812,Bamboléo,Gipsy Kings,204000,1987-08-24,0.978,true,1987
+6b37xrsNCWYIUphFBazqD6,Me Gustas Tu,Manu Chao,2001-06-01,239986,71608366,Me Gustas Tu,Manu Chao,240000,2001-06-01,1,true,2001
+4FdwRmlzP5KGM7OewGBYiu,Olvídame y Pega la Vuelta,Pimpinela,1982-07-15,185800,15220187,Olvídame y Pega la Vuelta,Pimpinela,185000,2002-09-03,0.973,true,1982-07-15
+017PF4Q3l4DBUiWoXk4OWT,Break My Heart,Dua Lipa,2020-03-27,221820,911712382,Break My Heart,Dua Lipa,221000,2020-03-25,0.973,true,2020
+6uW0PIRcyZLvkoonm763xD,Contando Lunares (feat. Cruzzi),Don Patricio,2019-01-27,219666,673158012,Contando Lunares (feat. Cruzzi),Don Patricio,219000,2019-01-27,0.978,true,2019-01-27
+7s25THrKz86DM225dOYwnr,Respect,Aretha Franklin,1967-03-10,147600,2133607,Respect,Aretha Franklin,147000,2007-10-29,0.98,true,1967
+6mOZfn6CVXsX1Tt0l3thm3,Sin documentos,Los Rodriguez,1996-05-21,285093,767923,Sin documentos,Los Rodríguez,285000,1999-01-07,0.997,true,1993
+7qiZfU4dY1lWllzX7mPBI3,Shape of You,Ed Sheeran,2017-03-03,233712,139470659,Shape of You,Ed Sheeran,233000,2017-01-06,0.976,true,2017-01-06
+7HKez549fwJQDzx3zLjHKC,Start Me Up - Remastered 2009,The Rolling Stones,1981-08-24,213066,4125592,Start Me Up (Remastered 2009),The Rolling Stones,211000,2009-08-17,0.931,true,1981
+1q8NdCAQ9QUjpYiqzdd3mv,Atrévete-Te-Te,Calle 13,2005,239306,13188546,Atrévete-Te-Te,Calle 13,241000,2005-11-01,0.944,true,2005-11-29
+74mVYAylZcHEY4WVFoFplV,Space Oddity - 1999 Remaster,David Bowie,2002-10-21,316333,107465566,Space Oddity (2015 Remaster),David Bowie,318000,2015-09-25,0.944,true,1969
+2LpCMTQ8VM1ssTdfLjeyzQ,Pena Penita Pena,Lola Flores,1991-06-26,224000,3540552011,Pena penita pena,Lola Flores,224000,2006-08-28,1,true,1964
+2IHaGyfxNoFPLJnaEg4GTs,"What Is Love - 7"" Mix",Haddaway,1993-09-13,270373,3786149242,What Is Love (7” Mix),Haddaway,267000,2026-01-28,0.888,false,1992
+02dphTJYUQ9pmdNC52iyOz,Fiesta Pagana,Mägo de Oz,2000,296751,62376582,Fiesta Pagana,Mägo de Oz,297000,2010-04-01,0.992,true,2000-05-14
+2zNDRGoRkNEkMhO5fcGTMv,Sarandonga,Lolita,2001-03-26,240133,7724870,Sarandonga,Lolita,240000,2010-07-02,0.996,true,2001
+3VNxbWlw9oVvxSnSbeiCBb,Cadillac solitario,Loquillo,2009-11-13,214560,4738765,Cadillac solitario,Loquillo,214000,2009-11-13,0.981,true,1983
+3hlWUNjAlbZ6nOjAbrivBv,Princesas,Pereza,2005-04-07,216999,570887,Princesas,Pereza,217000,2005-04-07,1,true,2005
+2Ms33RTRCT6gArrpcrPxmo,Feel,Robbie Williams,2002,263866,3098217,Feel,Robbie Williams,264000,2006-08-28,0.996,true,2002-11-18
+1he4G9w0zh5GokInpOSINW,Ni La Hora,Ana Guerra,2018-07-06,198406,521606862,Ni La Hora,Ana Guerra,198000,2018-07-06,0.986,true,2018-07-06
+1dgi28o666VmqNP1JALauv,La Escoba,Los Sirex,1964,160306,70861890,La Escoba,Los Sirex,161000,2013-08-02,0.977,true,1965
+6kFowCmp5RNQhsK8LzC0gp,Mis Manos en Tu Cintura,Salvatore Adamo,1995-10-02,177453,3540708271,Mis Manos en Tu Cintura,Salvatore Adamo,177000,2004-12-14,0.985,true,1994-02-08
+5xv4ggemGPNpowZAMwEYHH,Girlfriend - Radio Edit,Avril Lavigne,2007-02-27,216560,5495885,Girlfriend,Avril Lavigne,216000,2007-02-27,0.981,true,2007
+1gNXYvLc14OmqK6gSJKLUM,Como una Ola,Rocío Jurado,1999-01-01,256093,1005231,Como una Ola,Rocio Jurado,257000,2000-02-01,0.97,true,1981-10-01
+61VeJ59zufLceZXb1SSVKu,"Help, áyudame",Tony Ronald,2001,193573,3915849,"Help, áyudame",Tony Ronald,193000,2003-04-04,0.981,true,1996
+1SOAN58QwnQABl2SND1wMh,Congratulations - 1998 Remaster,Cliff Richard,2008-11-03,155146,3421034,Congratulations (1998 Remaster),Cliff Richard,155000,2005-11-14,0.995,true,1968-03
+6fw12s3vAJQAt7lbICodwC,"I Will Survive - Original 7"" Version",Gloria Gaynor,1993-01-01,198373,1421635422,"I Will Survive (Original 7"" Version)",Gloria Gaynor,198000,2021-07-09,0.988,true,1986
+3Dy4REq8O09IlgiwuHQ3sk,Waterloo,ABBA,1974,168960,76376889,Waterloo,ABBA,166000,2014-04-07,0.901,true,1974-03-04
+2c3sKqWYVJ0NsE3elgRhKH,Dragostea Din Tei,O-Zone,2004-06-06,215431,1411240392,Dragostea din tei,O-Zone,215000,2004-02-23,0.986,true,2004
+0GVQMLYWayDvznAkyz4esU,Tres Veces Guapa,Jorge Sepúlveda,2015-10-19,150653,1640609492,Tres Veces Guapa,Jorge Sepúlveda,150000,1950-02-04,0.978,true,1996
+2cHbN7OosXb4pA20G9Jcyg,Live And Let Die - Main Title,Paul McCartney,1987-11-02,191493,10178813,Live And Let Die (Live),Paul McCartney,191000,2011-03-08,0.984,true,1976
+5dXJ1SoksFkgdx3yxIoYNO,"You're The First, The Last, My Everything",Barry White,1974-02-15,276466,537995772,"You're The First, The Last, My Everything",Barry White,276000,2018-08-10,0.984,true,
+7Bewui7KtaMzROeteRitRz,Mediterraneo,Joan Manuel Serrat,1971,205196,970057,Mediterraneo,Joan Manuel Serrat,205000,2000-07-20,0.993,true,1971
+0VjIjW4GlUZAMYd2vXMi3b,Blinding Lights,The Weeknd,2020-03-20,200040,908604612,Blinding Lights,The Weeknd,200000,2020-03-20,0.999,true,2019-11-29
+6Pgkp4qUoTmJIPn7ReaGxL,Without You (feat. Sandro Cavazza),Avicii,2017-08-10,181672,393460732,Without You,Avicii,181000,2017-08-10,0.978,true,2017
+7jhKkbM3KZvnuqzMX5fADH,In the Summertime,Mungo Jerry,1971-09-01,215800,92700248,In the Summertime (Remastered),Mungo Jerry,213000,2014-12-18,0.907,true,1970
+03UrZgTINDqvnUMbbIMhql,Gangnam Style (강남스타일),PSY,2012-01-01,219493,60726278,Gangnam Style (강남스타일),Psy,219000,2012-09-04,0.984,true,2012
+07nrFSbS6ht0jMNpTpMfsg,"Soy un Truhán, Soy un Señor",Julio Iglesias,1998-09-05,180600,75820479,"Soy un Truhán, Soy un Señor",Julio Iglesias,184000,2014-03-21,0.887,false,1977
+2T3jgoAMbBXiMMD8pSc6QL,This Is The Life,Amy Macdonald,2007-01-01,184413,882691,This Is The Life,Amy Macdonald,185000,2008-06-16,0.98,true,2007-07-30
+4eJikwHYHJ3yMg1tvS1Mom,Chiquilla,Seguridad Social,1991-06-12,187999,693380,Chiquilla,Seguridad Social,188000,1991-06-12,1,true,1991
+71yCMlsD6qbD7NmNUEoVNR,Ca plane pour moi,Plastic Bertrand,1998-02-06,182133,12216125,Ca Plane Pour Moi,Plastic Bertrand,182000,2011-05-02,0.996,true,1977
+5ZULALImTm80tzUbYQYM9d,Dance Monkey,Tones And I,2019-08-29,209438,739870792,Dance Monkey,Tones and I,209000,2019-08-29,0.985,true,2019
+5N5k9nd479b1xpDZ4usjrg,Promises (with Sam Smith),Calvin Harris,2018-08-17,213309,542335432,Promises,Calvin Harris,213000,2018-08-17,0.99,true,2018
+1rfofaqEpACxVEHIZBJe6W,Havana (feat. Young Thug),Camila Cabello,2018-01-12,217308,447098092,Havana (feat. Young Thug),Camila Cabello,216000,2018-01-12,0.956,true,2017-03-11
+1tmwswvJnwOIrskyCKVsgv,Todos los días sale el sol,Bongo Botrako,2010-10-31,146337,4172565402,Todos los días sale el sol,Bongo Botrako,146000,2010-10-31,0.989,true,2010-10-31
+0mGvaKpwLYoybnIoboC3uS,Yo Te Esperaré,Cali Y El Dandee,2012-01-01,232253,41149901,Yo Te Esperaré,Cali Y El Dandee,232000,2012-07-10,0.992,true,2012-02-10
+6xunIjRX7KeF4OxFkpPeZO,Tombola,Marisol,2013-06-10,152053,574460142,Tómbola (Remastered),Marisol,148000,2018-10-26,0.865,false,1996
+2aI21FnmY7TJVKeMaoQZ0t,Say It Right,Nelly Furtado,2006-01-01,223080,3266859711,Say It Right (Rinzen Remix),Nelly Furtado,221000,2025-03-14,0.745,false,2006
+059G9tpE3kl6wz3kiddaN0,Vivo Cantando,Salomé,2003-05-30,130493,3544433471,Vivo cantando,Salomé,130000,2003-05-30,0.984,true,1993
+4bE1OpWxbtFOdNDF7rJMta,En el Amor Todo Es Empezar (A far l'amore comincia tu) - Spanish Version,Raffaella Carrà,2020-10-09,163013,1678614397,En el Amor Todo Es Empezar (A far l'amore comincia tu),Raffaella Carrà,163000,2022-03-11,1,true,1978
+0gmbgwZ8iqyMPmXefof8Yf,How You Remind Me,Nickelback,2001-09-11,223840,71828723,How You Remind Me,Nickelback,224000,2013-11-01,0.995,true,2000
+3ROd8cCRdRJpeh6P2zTAJk,Me Quedo Contigo,Los Chunguitos,1991,227333,78631732,Me quedo contigo,Los Chunguitos,224000,2014-05-27,0.889,false,1980
+1RouRzlg8OKFeqc6LvdxmB,Felices los 4,Maluma,2018-05-18,229848,493108632,Felices los 4,Maluma,230000,2018-05-18,0.995,true,2017
+2nwCO1PqpvyoFIvq3Vrj8N,These Boots Are Made For Walkin',Nancy Sinatra,1966-03,166008,71323824,These Boots Are Made for Walkin',Nancy Sinatra,163000,2008-03-17,0.9,false,1966
+2aEeghgUcnu75tzcolFMfs,La Bamba - Single Version,Ritchie Valens,1959,126960,1447097112,La Bamba (Remastered),Ritchie Valens,127000,2021-07-30,0.999,true,1958-11-17
+4xuQ7KieQmHXiYdh965WQR,Canta y Sé Feliz,Peret,2001-03-19,170600,456595742,Canta y Sé Feliz,Sabor de Gracia,199000,2018-02-23,0.018,false,1973
+63OFKbMaZSDZ4wtesuuq6f,Born To Be Wild,Steppenwolf,1968,210373,540202122,Born To Be Wild,Steppenwolf,208000,2018-08-10,0.921,true,1968-01-29
+5fc3XWSpJo6jTlbjnhGOJQ,Eva Maria,Formula V,1985-01-01,175506,1216198062,Eva Maria,Formula V,170000,2021-01-28,0.816,false,1973
+2GbePPrWWSRxcmW6QRSPae,Piece of My Heart,Erma Franklin,2009-02-18,157266,9809444,Piece of My Heart,Erma Franklin,157000,2009-02-18,0.991,true,1967-10
+1qDrWA6lyx8cLECdZE7TV7,Somebody That I Used To Know,Gotye,2011-01-01,244884,14993990,Somebody That I Used To Know,Gotye,241000,2011-12-12,0.871,false,2011-07-05
