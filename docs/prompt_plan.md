@@ -13,9 +13,9 @@
 
 ## Progress
 
-**52 of 60 steps done (87%).** Last updated 2026-10-15.
+**53 of 60 steps done (88%).** Last updated 2026-10-20.
 
-**Next up: Step 12.1 (CI correctness re-check).** The backend (chunks 0–9) and the frontend (chunks 10–11, with integration Gates A–D in `docs/frontend_plan.md`) are complete: the MVP is feature-complete on both ends. Human-only manual checks remain (listed under "Found at Gate D" in `docs/frontend_plan.md`).
+**Next up: Step 12.2 (Production image builds).** CI is green in GitHub Actions on both jobs as of step 12.1 (PR #8). The backend (chunks 0–9) and the frontend (chunks 10–11, with integration Gates A–D in `docs/frontend_plan.md`) are complete: the MVP is feature-complete on both ends. Human-only manual checks remain (listed under "Found at Gate D" in `docs/frontend_plan.md`).
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -45,7 +45,7 @@ self-contained work.
 | 9 | Reconnect & disconnect handling | 4/4 | DONE |
 | 10 | Frontend foundations | 5/5 | DONE |
 | 11 | Frontend game board | 5/5 | DONE |
-| 12 | Deployment & CI hardening | 0/4 | not started |
+| 12 | Deployment & CI hardening | 1/4 | in progress |
 | 13 | Stats, history, admin (post-MVP; cut per spec §13 if behind schedule) | 0/4 | not started |
 
 ### Step checklist
@@ -142,7 +142,7 @@ Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 
 
 **Chunk 12 — Deployment & CI hardening**
 
-- [ ] 12.1 CI correctness re-check `[sonnet]`
+- [x] 12.1 CI correctness re-check · `0f05f81`
 - [ ] 12.2 Production image builds `[sonnet]`
 - [ ] 12.3 Nginx Proxy Manager / WebSocket configuration notes `[sonnet]`
 - [ ] 12.4 Environment and CORS wiring `[sonnet]`
@@ -160,8 +160,8 @@ Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
 | Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
-| Seeder tests (`Hitster.Tools.Tests`) | 22 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 320 passing, 212 against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport) and 108 in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
+| Seeder tests (`Hitster.Tools.Tests`) | 25 passing, HTTP and browser stubbed |
+| Database integration tests (`Hitster.Api.Tests`) | 323 passing, in GitHub Actions too (step 12.1): most against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport), the rest in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | 220 Vitest tests passing and `npm run build` green at Gate D; the fake backend (F2) and the smoke scripts replace the manual two-tab game (see `docs/frontend_plan.md`) |
@@ -1868,9 +1868,9 @@ This closes chunk 11. The MVP — everything in spec §13's "never cut" and "pro
 is now feature-complete on both ends.
 ```
 
-### Chunk 12 — Deployment & CI hardening · not started (0/4)
+### Chunk 12 — Deployment & CI hardening · in progress (1/4)
 
-**Step 12.1 · NEXT UP** `[sonnet]`
+**Step 12.1 · DONE** `[sonnet]` · commit `0f05f81`
 
 ```text
 Step 12.1 — CI correctness re-check.
@@ -1885,7 +1885,7 @@ the frontend job's ChromeHeadless flag, which may not apply to Vitest's default 
 frontend/client/package.json if the flags are stale from an older Karma-based scaffold).
 ```
 
-**Step 12.2 · to do** `[sonnet]`
+**Step 12.2 · NEXT UP** `[sonnet]`
 
 ```text
 Step 12.2 — Production image builds.

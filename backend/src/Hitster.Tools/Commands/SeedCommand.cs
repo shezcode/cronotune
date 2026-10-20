@@ -8,8 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Hitster.Tools.Commands;
 
-// seed matched.csv --playlist <link> --deck <name> --region <EN|ES>: upserts the tracks and refreshes the deck
-// (spec.md §8.1). Idempotent on spotify_id for tracks and on the playlist for the deck.
+// seed matched.csv --playlist <link> --deck <name> --region <EN|ES> [--corrections year-corrections.csv]: upserts the
+// tracks and refreshes the deck (spec.md §8.1). Idempotent on spotify_id for tracks and on the playlist for the deck.
 public static class SeedCommand
 {
     // catalogue builds the database services only when seed runs, so scrape and match need no connection string.
@@ -19,12 +19,14 @@ public static class SeedCommand
         var playlist = new Option<string>("--playlist") { Description = "The Spotify playlist the deck mirrors (link or id)", Required = true };
         var deckName = new Option<string>("--deck") { Description = "The deck's display name", Required = true };
         var region = new Option<Region>("--region") { Description = "EN or ES", Required = true };
+        var correctionsFile = new Option<FileInfo>("--corrections") { Description = "A year-corrections.csv of reviewed years" };
         var command = new Command("seed", "Store the matched tracks and create or refresh their deck")
         {
             matchedFile,
             playlist,
             deckName,
             region,
+            correctionsFile,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
@@ -35,6 +37,9 @@ public static class SeedCommand
                 var playlistId = PlaylistLinks.TryParseId(parseResult.GetRequiredValue(playlist))
                     ?? throw new SeederException($"--playlist is not a Spotify playlist link or id: {parseResult.GetRequiredValue(playlist)}");
                 var rows = await MatchedTracksCsv.ReadAsync(parseResult.GetRequiredValue(matchedFile).FullName, cancellationToken);
+                var corrections = parseResult.GetValue(correctionsFile) is { } file
+                    ? await YearCorrectionsCsv.ReadAsync(file.FullName, cancellationToken)
+                    : [];
 
                 await using var services = Catalogue.Build(catalogue);
                 await using var scope = services.CreateAsyncScope();
@@ -43,14 +48,21 @@ public static class SeedCommand
 
                 var seeded = new List<Track>(rows.Count);
                 var skipped = new List<string>();
+                var corrected = 0;
                 foreach (var row in rows)
                 {
                     var stored = await tracks.GetBySpotifyIdAsync(row.SpotifyId, cancellationToken);
+                    // The file is the reviewed record, so it also replaces a Manual year stored by an earlier correction.
+                    var isCorrected = corrections.TryGetValue(row.SpotifyId, out var correctedYear);
+                    int? manualYear = isCorrected ? correctedYear
+                        : stored is { YearSource: YearSource.Manual } ? stored.ReleaseYear
+                        : null;
+                    corrected += isCorrected ? 1 : 0;
                     // A rejected candidate's date is some other recording's, so it gets no vote.
                     var decision = YearCorrectionPolicy.Decide(
                         deezerYear: row.Accepted ? YearOf(row.DeezerReleaseDate) : null,
                         spotifyYear: YearOf(row.ReleaseDate),
-                        manualYear: stored is { YearSource: YearSource.Manual } ? stored.ReleaseYear : null);
+                        manualYear: manualYear);
                     if (decision is null)
                     {
                         skipped.Add(row.SpotifyId);
@@ -86,6 +98,11 @@ public static class SeedCommand
                 await output.WriteLineAsync(
                     $"Deck \"{deck.Name}\" ({deck.Id}): {seeded.Count} tracks, {playable.Count} playable, {verified} of those year-verified. "
                     + (isActive ? "Active." : $"Inactive: needs {Deck.ActivationThresholdPercent}% of playable tracks year-verified."));
+                if (corrected > 0)
+                {
+                    await output.WriteLineAsync($"Took {corrected} years from the corrections file.");
+                }
+
                 if (skipped.Count > 0)
                 {
                     await output.WriteLineAsync($"Skipped {skipped.Count} with no release year from either source: {string.Join(", ", skipped)}");

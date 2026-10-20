@@ -85,6 +85,62 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
         Assert.Equal((1975, YearSource.Manual, true, 1000L), Summary(await check.Tracks.SingleAsync(t => t.SpotifyId == "manual-year")));
     }
 
+    [Fact]
+    public async Task Seed_WithACorrectionsFile_StoresItsYearsAsManual_OverridingBothSourcesAndAnEarlierCorrection()
+    {
+        await using (var context = database.CreateDbContext())
+        {
+            context.Tracks.Add(new Track
+            {
+                SpotifyId = "corrected-again", Title = "Title", Artist = "Artist", ReleaseYear = 1990,
+                YearSource = YearSource.Manual, YearVerified = true,
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var matched = await WriteMatchedAsync(
+            Row("compilation", "2004-01-01", "2004"), // both sources wrong: no rule catches it
+            Row("flagged", "1994-01-01", "2005"), // Deezer earlier: unverified until corrected
+            Row("corrected-again", "2010-01-01", "2010"),
+            Row("uncorrected", "2000-01-01", "2000"));
+        var corrections = WriteCorrections("""
+            spotify_id,year,note
+            compilation,1975,greatest-hits album year
+            flagged,1977,"Baccara, original single"
+            corrected-again,1984,
+            not-in-this-deck,1999,another deck's track
+            """);
+
+        var exitCode = await SeedAsync(matched, "plCorrections1", "Deck", "EN", "--corrections", corrections);
+
+        Assert.True(exitCode == 0, _error.ToString());
+        await using var check = database.CreateDbContext();
+        var tracks = await check.Tracks
+            .Where(t => new[] { "compilation", "flagged", "corrected-again", "uncorrected" }.Contains(t.SpotifyId))
+            .ToDictionaryAsync(t => t.SpotifyId);
+        Assert.Equal((1975, YearSource.Manual, true, 1000L), Summary(tracks["compilation"]));
+        Assert.Equal((1977, YearSource.Manual, true, 1000L), Summary(tracks["flagged"]));
+        Assert.Equal((1984, YearSource.Manual, true, 1000L), Summary(tracks["corrected-again"]));
+        Assert.Equal((2000, YearSource.Deezer, true, 1000L), Summary(tracks["uncorrected"]));
+        Assert.Contains("Took 3 years from the corrections file", _output.ToString());
+    }
+
+    [Theory]
+    [InlineData("bad,nineteen77,")]
+    [InlineData("bad,1977,an unquoted, comma")] // would silently drop the rest of the note
+    public async Task Seed_WithAMalformedCorrectionsFile_SaysWhichLine_AndStoresNothing(string badLine)
+    {
+        var matched = await WriteMatchedAsync(Row("never-stored", "2000-01-01", "2000"));
+        var corrections = WriteCorrections($"spotify_id,year,note\ngood,1977,\n{badLine}\n");
+
+        var exitCode = await SeedAsync(matched, "plCorrections2", "Deck", "EN", "--corrections", corrections);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("line 3", _error.ToString());
+        await using var context = database.CreateDbContext();
+        Assert.False(await context.Tracks.AnyAsync(t => t.SpotifyId == "never-stored"));
+    }
+
     [Theory]
     [InlineData(19, 1, 0, true)] // exactly 95% of playable tracks verified
     [InlineData(18, 2, 0, false)] // 90%
@@ -120,7 +176,14 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
         return path;
     }
 
-    private Task<int> SeedAsync(string matchedPath, string playlist, string deckName, string region)
+    private string WriteCorrections(string contents)
+    {
+        var path = Path.Combine(_directory, $"corrections-{Guid.NewGuid():N}.csv");
+        File.WriteAllText(path, contents);
+        return path;
+    }
+
+    private Task<int> SeedAsync(string matchedPath, string playlist, string deckName, string region, params string[] extra)
     {
         var http = new HttpClient();
         var root = SeederCommandLine.Create(
@@ -128,7 +191,7 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
             new SpotifyPlaylistReader(http),
             new DeezerClient(http),
             database.CreateServices);
-        return root.Parse(["seed", matchedPath, "--playlist", playlist, "--deck", deckName, "--region", region])
+        return root.Parse(["seed", matchedPath, "--playlist", playlist, "--deck", deckName, "--region", region, .. extra])
             .InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }
 

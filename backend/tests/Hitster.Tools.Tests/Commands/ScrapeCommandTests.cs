@@ -79,6 +79,18 @@ public sealed class ScrapeCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Scrape_RefusedBySpotify_ShowsSpotifysReason()
+    {
+        var playlists = WritePlaylistsFile("https://open.spotify.com/playlist/pl1");
+        _http.Respond(HttpMethod.Get, FirstPage, """{ "error": { "status": 403, "message": "Active premium subscription required" } }""", HttpStatusCode.Forbidden);
+
+        var exitCode = await RunAsync("scrape", playlists);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Active premium subscription required", _error.ToString());
+    }
+
+    [Fact]
     public async Task Scrape_OfALineThatIsNotAPlaylist_FailsBeforeSigningIn()
     {
         var playlists = WritePlaylistsFile("https://open.spotify.com/album/abc");

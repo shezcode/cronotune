@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          # VERIFY this matches the SDK your Dockerfile uses.
+          # Matches the sdk:10.0 build stage in src/Hitster.Api/Dockerfile.
           dotnet-version: '10.0.x'
 
       - run: dotnet restore HitsterOnline.slnx
@@ -63,7 +63,8 @@ jobs:
 
       - run: npm ci
       - run: npm run lint --if-present
-      - run: npm run test -- --watch=false --browsers=ChromeHeadless --if-present
+      # ng test runs Vitest under jsdom (@angular/build:unit-test); --browsers would switch it to browser mode.
+      - run: npm run test -- --watch=false
       - run: npm run build -- --configuration production
 
   images:

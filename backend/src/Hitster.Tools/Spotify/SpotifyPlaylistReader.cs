@@ -32,9 +32,12 @@ public sealed class SpotifyPlaylistReader(HttpClient http)
             using var response = await http.SendAsync(request, cancellationToken);
             if (response.StatusCode == HttpStatusCode.Forbidden)
             {
+                // 403 also covers account-level refusals (e.g. the app owner lacking Premium), so show Spotify's reason.
+                var reason = await ReadErrorMessageAsync(response, cancellationToken);
                 throw new SeederException(
-                    $"Spotify refused playlist {playlistId}: it only lists tracks of playlists the signed-in account owns or "
-                    + "collaborates on. Copy the playlist into your account and use the copy's link.");
+                    $"Spotify refused playlist {playlistId} (\"{reason}\"). It only lists tracks of playlists the signed-in "
+                    + "account owns or collaborates on, and Development Mode apps need an owner with active Premium. "
+                    + "If you own the playlist, check the Premium subscription.");
             }
 
             if (!response.IsSuccessStatusCode)
@@ -62,6 +65,23 @@ public sealed class SpotifyPlaylistReader(HttpClient http)
 
         return new PlaylistTracks(tracks, skipped);
     }
+
+    private static async Task<string> ReadErrorMessageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        try
+        {
+            return JsonSerializer.Deserialize<ErrorBody>(body, Json)?.Error?.Message ?? body;
+        }
+        catch (JsonException)
+        {
+            return body;
+        }
+    }
+
+    private sealed record ErrorBody(ErrorDetail? Error);
+
+    private sealed record ErrorDetail(string? Message);
 
     private sealed record Page(string? Next, List<Entry> Items);
 

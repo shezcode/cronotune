@@ -172,7 +172,8 @@ Index on `deezer_id`, partial index on `year_verified = false` for the admin que
 
 **`decks`** — `id`, `name`, `region` (`EN`, `ES` — `US` unused for now), `source_playlist_id`,
 `is_active`. **[DECIDED]** `is_active` is set true only when ≥95% of the deck's tracks are `year_verified`
-(the deck activation threshold). Two decks ship: an English/International deck (default) and a Spanish deck.
+(the deck activation threshold). **[DECIDED]** Three decks ship, one per source playlist: HITSTER Español (`ES`),
+HITSTER US and HITSTER Platinum (both `EN`). The home screen preselects the first `EN` deck by name.
 **`deck_tracks`** — `deck_id`, `track_id`, composite PK
 
 ### 4.2 Accounts
@@ -505,6 +506,9 @@ This is the quality problem that silently ruins the game, and it's also free TFG
   explains that. A track with only one source's year is also unverified.
 - Compilations are the worst offender: a 1975 song on a 2004 greatest-hits album reports 2004 from both
   APIs. There is no automated fix. The admin verification queue exists for exactly this.
+- **[DECIDED 2026-10]** Reviewed years live in `catalogue/year-corrections.csv` (`spotify_id,year,note`), one
+  file for every deck. `seed --corrections <file>` stores them as `Manual`, replacing any earlier Manual year,
+  so a fresh database gets the same corrections. Its line count is the manual-correction measurement.
 
 Budget real time for this. On a 308-track deck, expect **30–60 tracks needing manual correction**
 (that's a guess, not a measurement — measure it and put the real number in the memoria).
