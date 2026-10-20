@@ -506,6 +506,9 @@ This is the quality problem that silently ruins the game, and it's also free TFG
   explains that. A track with only one source's year is also unverified.
 - Compilations are the worst offender: a 1975 song on a 2004 greatest-hits album reports 2004 from both
   APIs. There is no automated fix. The admin verification queue exists for exactly this.
+- **[DECIDED 2026-10]** Reviewed years live in `catalogue/year-corrections.csv` (`spotify_id,year,note`), one
+  file for every deck. `seed --corrections <file>` stores them as `Manual`, replacing any earlier Manual year,
+  so a fresh database gets the same corrections. Its line count is the manual-correction measurement.
 
 Budget real time for this. On a 308-track deck, expect **30–60 tracks needing manual correction**
 (that's a guess, not a measurement — measure it and put the real number in the memoria).
