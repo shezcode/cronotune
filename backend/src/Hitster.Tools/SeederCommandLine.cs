@@ -14,6 +14,7 @@ public static class SeederCommandLine
         new("Builds the Hitster catalogue from Spotify playlists (spec.md §8)")
         {
             ScrapeCommand.Create(authorizer, reader),
+            ImportCommand.Create(),
             MatchCommand.Create(deezer),
             SeedCommand.Create(catalogue),
             VerifyCommand.Create(catalogue),
