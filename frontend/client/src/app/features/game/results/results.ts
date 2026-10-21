@@ -1,13 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
+import { Button } from '../../../shared/ui/button/button';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { GameStore } from '../../../state/game.store';
 
 /** Minimal results view: the server's final standings (the store never computes a winner). */
 @Component({
   selector: 'app-results',
-  imports: [MatButtonModule],
+  imports: [Button],
   styleUrl: './results.css',
   template: `
     <main class="results">
@@ -26,7 +26,7 @@ import { GameStore } from '../../../state/game.store';
           <li data-testid="standing">{{ s.finalRank }}. {{ s.name }} — {{ s.cards }} cards</li>
         }
       </ol>
-      <button matButton="filled" data-testid="home" (click)="home()">Back to home</button>
+      <button appButton variant="primary" data-testid="home" (click)="home()">Back to home</button>
     </main>
   `,
 })

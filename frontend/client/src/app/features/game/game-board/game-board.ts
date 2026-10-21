@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, input, linkedSignal, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { ToastService } from '../../../shared/ui/toast/toast.service';
+import { Panel } from '../../../shared/ui/panel/panel';
+import { Badge } from '../../../shared/ui/badge/badge';
 import { RoomsApi } from '../../../core/api/rooms.api';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { SubmitGuessArgs, YearInterval } from '../../../core/api/contract';
@@ -13,7 +15,6 @@ import { Timeline } from '../timeline/timeline';
 
 /** How long the last reveal stays up before the results view takes over. */
 const RESULTS_DELAY_MS = 3000;
-const ERROR_MS = 5000;
 
 /**
  * Orchestrator: routes the store's round state to the child components and their outputs to hub
@@ -21,7 +22,7 @@ const ERROR_MS = 5000;
  */
 @Component({
   selector: 'app-game-board',
-  imports: [AudioPlayer, Countdown, GuessPanel, Reveal, Timeline],
+  imports: [AudioPlayer, Badge, Countdown, GuessPanel, Panel, Reveal, Timeline],
   styleUrl: './game-board.css',
   template: `
     <main class="board">
@@ -30,41 +31,56 @@ const ERROR_MS = 5000;
         @if (activeName(); as name) {
           <p>{{ store.isMyTurn() ? 'Your turn' : name + "'s turn" }}</p>
         }
-        @if (store.phase() === 'awaitingPlacement') {
-          <span data-testid="countdown"><app-countdown [deadlineUtc]="store.roundState()?.deadlineUtc ?? null" /></span>
-        }
       </header>
 
-      @if (store.audioToken(); as token) {
-        @if (playing()) {
-          <app-audio-player [token]="token" />
+      <div class="round-area">
+        @if (store.lastReveal(); as reveal) {
+          <app-reveal [reveal]="reveal" [players]="store.players()" />
         }
-      }
+        <app-timeline
+          [showPlacement]="!store.lastReveal()"
+          [cards]="store.myTimeline()"
+          [disabled]="!store.isMyTurn() || placing()"
+          (placed)="place($event)"
+        />
+      </div>
 
-      @if (store.lastReveal(); as reveal) {
-        <app-reveal [reveal]="reveal" [players]="store.players()" />
-      }
-
-      <app-guess-panel
-        [phase]="store.phase()"
-        [isMyTurn]="store.isMyTurn()"
-        [tokens]="store.myTokens()"
-        [skippedThisTurn]="store.skippedThisTurn()"
-        [guessSubmitted]="store.guessSubmitted()"
-        (guess)="guess($event)"
-        (skip)="skip()"
-      />
-
-      <app-timeline [cards]="store.myTimeline()" [disabled]="!store.isMyTurn() || placing()" (placed)="place($event)" />
-
-      <ul class="scoreboard" data-testid="scoreboard" aria-label="Players">
-        @for (p of store.players(); track p.playerId) {
-          <li [class.offline]="!p.isConnected">
-            {{ p.displayName }} — {{ store.timelineOf(p.playerId).length }} cards,
-            {{ store.tokensOf(p.playerId) }} 🪙
-          </li>
+      <div class="controls">
+        @if (store.phase() === 'awaitingPlacement') {
+          <div data-testid="countdown">
+            <app-countdown
+              [deadlineUtc]="store.roundState()?.deadlineUtc ?? null"
+              [durationSeconds]="45"
+            />
+          </div>
         }
-      </ul>
+        @if (store.audioToken(); as token) {
+          @if (playing()) {
+            <app-audio-player [token]="token" />
+          }
+        }
+        <app-guess-panel
+          [phase]="store.phase()"
+          [isMyTurn]="store.isMyTurn()"
+          [tokens]="store.myTokens()"
+          [skippedThisTurn]="store.skippedThisTurn()"
+          [guessSubmitted]="store.guessSubmitted()"
+          (guess)="guess($event)"
+          (skip)="skip()"
+        />
+        <ul appPanel class="scoreboard" data-testid="scoreboard" aria-label="Players">
+          @for (p of store.players(); track p.playerId) {
+            <li [class.offline]="!p.isConnected">
+              <strong>{{ p.displayName }}</strong>
+              <span appBadge tone="cyan">{{ store.timelineOf(p.playerId).length }} cards</span>
+              <span>{{ store.tokensOf(p.playerId) }} 🪙</span>
+              @if (!p.isConnected) {
+                <span class="connection">Offline</span>
+              }
+            </li>
+          }
+        </ul>
+      </div>
     </main>
   `,
 })
@@ -75,7 +91,7 @@ export class GameBoard implements OnInit {
   private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly toasts = inject(ToastService);
 
   protected readonly playing = computed(
     () => this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked',
@@ -94,7 +110,7 @@ export class GameBoard implements OnInit {
     effect(() => {
       const error = this.store.lastError();
       if (!error) return;
-      this.snackBar.open(error.message, 'Dismiss', { duration: ERROR_MS });
+      this.toasts.show(error.message, { kind: 'error' });
       this.store.clearError();
       this.placing.set(false);
     });
@@ -153,7 +169,7 @@ export class GameBoard implements OnInit {
       await this.hub.connect();
       await this.hub.joinRoom(this.roomCode());
     } catch {
-      this.snackBar.open('Could not connect to the game server.', 'Dismiss', { duration: ERROR_MS });
+      this.toasts.show('Could not connect to the game server.', { kind: 'error' });
     }
   }
 }

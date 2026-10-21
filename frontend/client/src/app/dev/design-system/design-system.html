@@ -179,6 +179,13 @@
     <button type="button" appButton (click)="restartCountdowns()"><app-icon name="timer" /> Restart</button>
   </section>
 
+  <section aria-labelledby="playback-heading">
+    <h2 id="playback-heading">Playback progress</h2>
+    <p>A native range control: seek with touch, pointer, or the arrow keys.</p>
+    <app-playback-progress [duration]="30" [elapsed]="12" />
+    <app-playback-progress [duration]="0" />
+  </section>
+
   <section aria-labelledby="icons-heading">
     <h2 id="icons-heading">Icon</h2>
     <p>Phosphor Bold (MIT). Next to a word an icon is decorative and hidden from screen readers.</p>

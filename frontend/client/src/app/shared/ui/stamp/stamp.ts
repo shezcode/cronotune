@@ -7,7 +7,7 @@ const WORDS: Record<StampVerdict, string> = { correct: 'Correct!', wrong: 'Nope'
 /** The reveal's verdict: a rotated block that slams in. It always spells the word, so colour is never the only signal. */
 @Component({
   selector: 'app-stamp',
-  host: { '[class]': 'verdict()' },
+  host: { '[class]': "verdict() + ' ' + size()" },
   styles: `
     :host {
       display: inline-block;
@@ -23,6 +23,11 @@ const WORDS: Record<StampVerdict, string> = { correct: 'Correct!', wrong: 'Nope'
       text-transform: uppercase;
       transform: rotate(-6deg);
       animation: slam var(--duration-slow) var(--ease-snap) both;
+    }
+
+    :host(.sm) {
+      padding: var(--space-2) var(--space-3);
+      font-size: var(--display-sm);
     }
 
     :host(.correct) {
@@ -66,6 +71,7 @@ const WORDS: Record<StampVerdict, string> = { correct: 'Correct!', wrong: 'Nope'
 })
 export class Stamp {
   readonly verdict = input.required<StampVerdict>();
+  readonly size = input<'md' | 'sm'>('md');
 
   protected readonly word = computed(() => WORDS[this.verdict()]);
 }

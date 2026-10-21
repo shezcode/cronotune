@@ -1,0 +1,28 @@
+.player {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.toggle {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  font-size: var(--text-2xl);
+}
+
+app-playback-progress {
+  flex: 1;
+  min-width: 0;
+}
+
+.tap {
+  width: 100%;
+}
+
+.unavailable {
+  margin: 0;
+  padding: var(--space-4);
+}

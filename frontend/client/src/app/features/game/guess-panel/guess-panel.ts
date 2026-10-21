@@ -1,4 +1,7 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { Button } from '../../../shared/ui/button/button';
+import { Input } from '../../../shared/ui/input/input';
+import { Panel } from '../../../shared/ui/panel/panel';
 import { GamePhase } from '../../../state/game.store';
 import { SubmitGuessArgs } from '../../../core/api/contract';
 
@@ -9,11 +12,13 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
  */
 @Component({
   selector: 'app-guess-panel',
+  imports: [Button, Input, Panel],
   styleUrl: './guess-panel.css',
   template: `
-    <form class="guess" (submit)="$event.preventDefault(); submit()">
+    <form appPanel class="guess" (submit)="$event.preventDefault(); submit()">
       <label for="guess-title">Title</label>
       <input
+        appInput
         id="guess-title"
         data-testid="title"
         autocomplete="off"
@@ -24,6 +29,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
       />
       <label for="guess-artist">Artist</label>
       <input
+        appInput
         id="guess-artist"
         data-testid="artist"
         autocomplete="off"
@@ -33,10 +39,22 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
         (input)="artist.set(valueOf($event))"
       />
       <div class="actions">
-        <button type="submit" data-testid="submit-guess" [disabled]="!canGuess() || !hasText()">
+        <button
+          appButton
+          variant="yellow"
+          type="submit"
+          data-testid="submit-guess"
+          [disabled]="!canGuess() || !hasText()"
+        >
           Submit guess
         </button>
-        <button type="button" data-testid="skip" [disabled]="!canSkip()" (click)="skip.emit()">
+        <button
+          appButton
+          type="button"
+          data-testid="skip"
+          [disabled]="!canSkip()"
+          (click)="skip.emit()"
+        >
           Skip track ({{ tokens() }} 🪙)
         </button>
       </div>
@@ -68,10 +86,18 @@ export class GuessPanel {
   private readonly guessKey = computed(() => [this.open(), this.skippedThisTurn()] as const);
   protected readonly canGuess = computed(() => this.open() && !this.guessSubmitted());
 
-  protected readonly title = linkedSignal<readonly [boolean, boolean], string>({ source: this.guessKey, computation: () => '' });
-  protected readonly artist = linkedSignal<readonly [boolean, boolean], string>({ source: this.guessKey, computation: () => '' });
+  protected readonly title = linkedSignal<readonly [boolean, boolean], string>({
+    source: this.guessKey,
+    computation: () => '',
+  });
+  protected readonly artist = linkedSignal<readonly [boolean, boolean], string>({
+    source: this.guessKey,
+    computation: () => '',
+  });
   /** The hub rejects a guess missing either field (InvalidGuess). */
-  protected readonly hasText = computed(() => this.title().trim() !== '' && this.artist().trim() !== '');
+  protected readonly hasText = computed(
+    () => this.title().trim() !== '' && this.artist().trim() !== '',
+  );
 
   protected submit(): void {
     if (!this.canGuess() || !this.hasText()) return;
