@@ -97,6 +97,8 @@ describe('Play', () => {
     const { api, click, el, fixture } = await setup();
     const select = el.querySelector<HTMLSelectElement>('[data-testid="deck"]')!;
     select.value = 'deck-es';
+    // A browser fires both when the user picks an option.
+    select.dispatchEvent(new Event('input'));
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
 
@@ -151,6 +153,31 @@ describe('Play', () => {
     await type('[data-testid="join-code"]', 'NPEQ23O');
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('No room with that code');
+  });
+
+  it('will not resend a code the server has already said does not exist', async () => {
+    const join = vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+    const { el, click, type } = await setup({ join });
+    await type('[data-testid="join-code"]', 'NPEQ23');
+    await click('[data-testid="join-room"]');
+
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="join-room"]')!.disabled).toBe(true);
+
+    await type('[data-testid="join-code"]', 'NPEQ24');
+    await click('[data-testid="join-room"]');
+    expect(join).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets the player retry the same code after a failure that was not "not found"', async () => {
+    const join = vi.fn().mockRejectedValueOnce(new HttpErrorResponse({ status: 500 })).mockResolvedValue(JOINED);
+    const { navigate, click, type } = await setup({ join });
+    await type('[data-testid="join-code"]', 'ABC234');
+    await click('[data-testid="join-room"]');
+
+    await click('[data-testid="join-room"]');
+
+    expect(join).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
   });
 
   it('clears the not-found error once the code is edited', async () => {

@@ -1,27 +1,28 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { form, FormField, FormRoot, required, TreeValidationResult, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { DeckDto, RoomCode } from '../../core/api/contract';
 import { GameStore } from '../../state/game.store';
 import { SiteHeader } from '../../shared/site-header/site-header';
+import { ROOM_CODE_LENGTH, ROOM_NOT_FOUND, RoomCodeInput } from './room-code-input';
 
 const TARGET_CARDS = 10;
-const CODE_LENGTH = 6;
-/** The server's room code alphabet: uppercase alphanumerics without the ambiguous O/0 and I/1. */
-const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
+const CODE_INCOMPLETE = 'code-incomplete';
+const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 
 /** /play: split screen with "host a game" on one side and "join by code" on the other. */
 @Component({
   selector: 'app-play',
-  imports: [SiteHeader],
+  imports: [SiteHeader, FormRoot, FormField, RoomCodeInput],
   styleUrl: './play.css',
   template: `
     <app-site-header />
     <main class="split">
       <section class="panel host" aria-labelledby="host-heading">
-        <div class="panel-body">
+        <form class="panel-body" [formRoot]="hostForm">
           <div class="intro">
             <span class="eyebrow">Start a new room</span>
             <h1 id="host-heading">Host a game</h1>
@@ -30,11 +31,9 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
 
           <label class="field">
             Deck
-            <select data-testid="deck" (change)="deckId.set(valueOf($event))">
+            <select data-testid="deck" [formField]="hostForm.deckId">
               @for (deck of decks(); track deck.id) {
-                <option [value]="deck.id" [selected]="deck.id === deckId()">
-                  {{ deck.name }} ({{ deck.region }})
-                </option>
+                <option [value]="deck.id">{{ deck.name }} ({{ deck.region }})</option>
               }
             </select>
           </label>
@@ -44,20 +43,19 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
           }
 
           <button
-            type="button"
+            type="submit"
             class="action press"
             data-testid="create-room"
-            [class.not-ready]="!deckId()"
-            [disabled]="busy() || !deckId()"
-            (click)="create()"
+            [class.not-ready]="hostForm().invalid()"
+            [disabled]="busy() || hostForm().invalid()"
           >
             {{ hostLabel() }}
           </button>
-        </div>
+        </form>
       </section>
 
       <section class="panel join" aria-labelledby="join-heading">
-        <form class="panel-body" (submit)="$event.preventDefault(); join()">
+        <form class="panel-body" [formRoot]="joinForm">
           <div class="intro">
             <span class="eyebrow">Got a code?</span>
             <h2 id="join-heading">Join a game</h2>
@@ -66,21 +64,11 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
 
           <label class="field">
             Room code
-            <input
-              class="code"
-              data-testid="join-code"
-              placeholder="ABCDEF"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              [attr.aria-invalid]="codeNotFound()"
-              [value]="code()"
-              (input)="onCode($event)"
-            />
+            <app-room-code-input [formField]="joinForm.code" />
           </label>
 
-          @if (joinError()) {
-            <p class="alert" role="alert">✕ {{ joinError() }}</p>
+          @if (joinAlert(); as message) {
+            <p class="alert" role="alert">✕ {{ message }}</p>
           }
 
           <button
@@ -88,7 +76,7 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
             class="action yellow press"
             data-testid="join-room"
             [class.not-ready]="!codeComplete()"
-            [disabled]="busy() || !codeComplete()"
+            [disabled]="busy() || joinForm().invalid()"
           >
             {{ joinLabel() }}
           </button>
@@ -98,43 +86,51 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
   `,
 })
 export class Play {
-  protected valueOf(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLSelectElement).value;
-  }
-
-  protected onCode(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const code = input.value.toUpperCase().replace(CODE_DISALLOWED, '').slice(0, CODE_LENGTH);
-    // Write back even when the signal is unchanged, so a rejected keystroke disappears from the field.
-    input.value = code;
-    if (code === this.code()) return;
-    this.code.set(code);
-    this.joinError.set(null);
-    this.codeNotFound.set(false);
-  }
-
   private readonly auth = inject(AuthService);
   private readonly rooms = inject(RoomsApi);
   private readonly store = inject(GameStore);
   private readonly router = inject(Router);
 
-  protected readonly codeLength = CODE_LENGTH;
+  protected readonly codeLength = ROOM_CODE_LENGTH;
   protected readonly decks = signal<DeckDto[]>([]);
-  protected readonly deckId = signal<string | null>(null);
-  protected readonly code = signal('');
-  protected readonly pending = signal<'create' | 'join' | null>(null);
-  protected readonly hostError = signal<string | null>(null);
-  protected readonly joinError = signal<string | null>(null);
-  protected readonly codeNotFound = signal(false);
 
-  protected readonly busy = computed(() => this.pending() !== null);
-  protected readonly codeComplete = computed(() => this.code().length === CODE_LENGTH);
+  protected readonly hostForm = form(
+    signal({ deckId: '' }),
+    (path) => {
+      required(path.deckId);
+    },
+    { submission: { action: (host) => this.create(host.deckId().value()) } },
+  );
+  protected readonly joinForm = form(
+    signal({ code: '' }),
+    (path) => {
+      validate(path.code, ({ value }) =>
+        value().length === ROOM_CODE_LENGTH ? null : { kind: CODE_INCOMPLETE },
+      );
+    },
+    { submission: { action: (join) => this.join(join.code().value()) } },
+  );
+
+  /** Failures other than "no such room". Not form errors, because those would block a plain retry. */
+  protected readonly hostError = signal<string | null>(null);
+  protected readonly joinError = linkedSignal<string, string | null>({
+    source: () => this.joinForm.code().value(),
+    computation: () => null,
+  });
+
+  protected readonly busy = computed(() => this.hostForm().submitting() || this.joinForm().submitting());
+  protected readonly codeComplete = computed(
+    () => !this.joinForm.code().errors().some((e) => e.kind === CODE_INCOMPLETE),
+  );
+  protected readonly joinAlert = computed(
+    () => this.joinForm.code().errors().find((e) => e.kind === ROOM_NOT_FOUND)?.message ?? this.joinError(),
+  );
   protected readonly hostLabel = computed(() => {
-    if (this.pending() === 'create') return 'Creating room…';
-    return this.deckId() ? 'Create room' : 'Loading decks…';
+    if (this.hostForm().submitting()) return 'Creating room…';
+    return this.hostForm().invalid() ? 'Loading decks…' : 'Create room';
   });
   protected readonly joinLabel = computed(() => {
-    if (this.pending() === 'join') return 'Joining…';
+    if (this.joinForm().submitting()) return 'Joining…';
     return this.codeComplete() ? 'Join room' : 'Enter the room code';
   });
 
@@ -142,19 +138,32 @@ export class Play {
     void this.loadDecks();
   }
 
-  protected create(): Promise<void> {
-    return this.run('create', async () => {
-      const deckId = this.deckId();
-      if (!deckId) throw new Error('No deck selected');
+  private async create(deckId: string): Promise<TreeValidationResult> {
+    this.hostError.set(null);
+    try {
+      await this.auth.ensureSession();
       const { roomCode } = await this.rooms.createRoom({ deckId, targetCards: TARGET_CARDS });
       // POST /api/rooms returns no playerId, so the creator joins like everyone else.
       await this.enter(roomCode);
-    });
+    } catch {
+      this.hostError.set(SOMETHING_WENT_WRONG);
+    }
+    return null;
   }
 
-  protected join(): Promise<void> {
-    if (!this.codeComplete()) return Promise.resolve();
-    return this.run('join', () => this.enter(this.code()));
+  private async join(code: RoomCode): Promise<TreeValidationResult> {
+    this.joinError.set(null);
+    try {
+      await this.auth.ensureSession();
+      await this.enter(code);
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && e.status === 404) {
+        // A field error: it clears as soon as the code changes, and resubmitting the same code is blocked.
+        return { kind: ROOM_NOT_FOUND, message: 'No room with that code. Check it and try again.', fieldTree: this.joinForm.code };
+      }
+      this.joinError.set(SOMETHING_WENT_WRONG);
+    }
+    return null;
   }
 
   private async enter(roomCode: RoomCode): Promise<void> {
@@ -169,25 +178,10 @@ export class Play {
       await this.auth.ensureSession();
       const decks = await this.rooms.decks();
       this.decks.set(decks);
-      this.deckId.set((decks.find((d) => d.region === 'EN') ?? decks[0])?.id ?? null);
+      const preferred = decks.find((d) => d.region === 'EN') ?? decks[0];
+      if (preferred) this.hostForm.deckId().value.set(preferred.id);
     } catch {
       this.hostError.set('Could not load the decks. Is the server running?');
-    }
-  }
-
-  private async run(action: 'create' | 'join', body: () => Promise<void>): Promise<void> {
-    const error = action === 'create' ? this.hostError : this.joinError;
-    this.pending.set(action);
-    error.set(null);
-    try {
-      await this.auth.ensureSession();
-      await body();
-    } catch (e) {
-      const notFound = action === 'join' && e instanceof HttpErrorResponse && e.status === 404;
-      this.codeNotFound.set(notFound);
-      error.set(notFound ? 'No room with that code. Check it and try again.' : 'Something went wrong. Please try again.');
-    } finally {
-      this.pending.set(null);
     }
   }
 }
