@@ -295,6 +295,30 @@ describe('fake backend', () => {
     });
   });
 
+  it('takes an ended game back to the lobby for the host, where the same room can start again', async () => {
+    const s = setup(5);
+    const code = await enterLobby(s, 3);
+    await s.hub.startGame();
+    await s.hub.returnToLobby();
+    expect(s.store.lastError()?.code).toBe(GameErrorCode.GameNotOver);
+    TestBed.inject(FakeGameServer).expireGrace('bot-1');
+    expect(s.store.phase()).toBe('ended');
+
+    await s.hub.returnToLobby();
+
+    expect(s.store.returnedToLobby()).toBe(true);
+    const lobby = await firstValueFrom(s.http.get<LobbyStateResponse>(`/api/rooms/${code}`));
+    expect(lobby.status).toBe('Lobby');
+    // What the lobby page does with an empty store: REST join for the seat, then JoinRoom.
+    s.store.applyJoin(await firstValueFrom(s.http.post<JoinRoomResponse>(`/api/rooms/${code}/join`, {})));
+    await s.hub.joinRoom(code);
+    s.store.clearError();
+    await s.hub.startGame();
+    expect(s.store.lastError()).toBeNull();
+    expect(s.store.gameStarted()).toBe(true);
+    expect(s.store.returnedToLobby()).toBe(false);
+  });
+
   it("ignores the host's SetReady without an event: the host is ready from seating (spec §7.1)", async () => {
     const s = setup();
     await enterLobby(s, 3);

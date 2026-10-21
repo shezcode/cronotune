@@ -6,13 +6,14 @@ import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { HubEvent, HubEventMap, HubEventName } from '../../../core/api/contract';
 
-async function setup() {
+async function setup({ amHost = true } = {}) {
   const subjects = new Map<HubEventName, Subject<unknown>>(
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
   );
   const hub = {
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
     disconnect: vi.fn().mockResolvedValue(undefined),
+    returnToLobby: vi.fn().mockResolvedValue(undefined),
   };
   TestBed.configureTestingModule({
     imports: [Results],
@@ -31,10 +32,11 @@ async function setup() {
       { playerId: 'ann', displayName: 'Ann', turnOrder: 1, isConnected: true, isReady: true },
     ],
     turnOrder: ['me', 'ann'],
-    hostPlayerId: 'me',
+    hostPlayerId: amHost ? 'me' : 'ann',
     startingCards: [],
   });
   const fixture = TestBed.createComponent(Results);
+  fixture.componentRef.setInput('roomCode', 'ABC234');
   await fixture.whenStable();
   return { fixture, el: fixture.nativeElement as HTMLElement, hub, store, navigate, emit };
 }
@@ -156,5 +158,55 @@ describe('Results', () => {
     expect(hub.disconnect).toHaveBeenCalled();
     expect(store.players()).toEqual([]);
     expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  describe('back to the lobby', () => {
+    it('the host asks the server to take everyone back to the lobby', async () => {
+      const { fixture, el, hub } = await setup();
+      el.querySelector<HTMLButtonElement>('[data-testid="back-to-lobby"]')!.click();
+      await fixture.whenStable();
+
+      expect(hub.returnToLobby).toHaveBeenCalled();
+    });
+
+    it('everyone else waits for the host instead of getting the button', async () => {
+      const { el } = await setup({ amHost: false });
+
+      expect(el.querySelector('[data-testid="back-to-lobby"]')).toBeNull();
+      expect(el.querySelector('[data-testid="waiting-for-host"]')?.textContent).toContain('host');
+    });
+
+    it('a player who becomes host on the results gets the button', async () => {
+      const { fixture, el, emit } = await setup({ amHost: false });
+      emit('HostChanged', { playerId: 'me' });
+      await fixture.whenStable();
+
+      expect(el.querySelector('[data-testid="back-to-lobby"]')).not.toBeNull();
+    });
+
+    it('every player goes to the same room\'s lobby once the server says the room is back there', async () => {
+      const { fixture, emit, navigate } = await setup({ amHost: false });
+      emit('ReturnedToLobby', {});
+      await fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
+    });
+
+    it("shows the server's refusal", async () => {
+      const { fixture, el, emit } = await setup();
+      emit('GameError', { code: 'ReturnToLobbyFailed', message: 'The room could not return to the lobby.' });
+      await fixture.whenStable();
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('could not return');
+    });
+
+    it('says so when the server cannot be reached', async () => {
+      const { fixture, el, hub } = await setup();
+      hub.returnToLobby.mockRejectedValue(new Error('offline'));
+      el.querySelector<HTMLButtonElement>('[data-testid="back-to-lobby"]')!.click();
+      await fixture.whenStable();
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Could not reach');
+    });
   });
 });

@@ -12,11 +12,17 @@ internal sealed class GameSessionRepository(HitsterDbContext context) : IGameSes
     public Task<bool> RoomCodeExistsAsync(RoomCode roomCode, CancellationToken cancellationToken = default) =>
         context.GameSessions.AnyAsync(session => session.RoomCode == roomCode.Value, cancellationToken);
 
-    public async Task CreateAsync(GameSession session, CancellationToken cancellationToken = default)
+    public Task CreateAsync(GameSession session, CancellationToken cancellationToken = default) =>
+        AddLobbyRowAsync(session, session.Id, cancellationToken);
+
+    public Task CreateNextAsync(GameSession session, Guid nextSessionId, CancellationToken cancellationToken = default) =>
+        AddLobbyRowAsync(session, nextSessionId, cancellationToken);
+
+    private async Task AddLobbyRowAsync(GameSession session, Guid sessionId, CancellationToken cancellationToken)
     {
         context.GameSessions.Add(new GameSessionRecord
         {
-            Id = session.Id,
+            Id = sessionId,
             RoomCode = session.RoomCode.Value,
             DeckId = session.DeckId,
             Status = GameStatus.Lobby,

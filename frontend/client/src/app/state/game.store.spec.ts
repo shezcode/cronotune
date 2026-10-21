@@ -374,6 +374,35 @@ describe('GameStore', () => {
       expect(store.result()?.winnerId).toBe(ME);
     });
 
+    describe('ReturnedToLobby (the host took the room back to the lobby)', () => {
+      it('forgets the finished game and my old seat, and says the room is back in the lobby', () => {
+        const { store, emit } = setup();
+        emit('GameStarted', started());
+        emit('GameEnded', { winnerId: ME, finalStandings: [{ playerId: ME, cards: 10, finalRank: 1 }] });
+
+        emit('ReturnedToLobby', {});
+
+        expect(store.returnedToLobby()).toBe(true);
+        expect(store.phase()).toBe('lobby');
+        expect(store.gameStarted()).toBe(false);
+        expect(store.result()).toBeNull();
+        expect(store.players()).toEqual([]);
+        // The lobby has fresh seats: the REST join tells me mine.
+        expect(store.myPlayerId()).toBeNull();
+        expect(store.host()).toBeNull();
+        expect(store.timelineOf(ME)).toEqual([]);
+      });
+
+      it('is forgotten once the next game starts', () => {
+        const { store, emit } = setup();
+        emit('ReturnedToLobby', {});
+
+        emit('GameStarted', started());
+
+        expect(store.returnedToLobby()).toBe(false);
+      });
+    });
+
     describe('a seat removed after its reconnect grace (PlayerLeft in a game)', () => {
       it('drops the player, their timeline, tokens and place in the turn order', () => {
         const { store, emit } = setup();

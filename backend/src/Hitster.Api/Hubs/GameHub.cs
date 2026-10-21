@@ -97,6 +97,9 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public Task StartGame() => AsAttachedSeatAsync(seat => coordinator.StartGameAsync(seat));
 
+    // Every connection stays in the room's group; each attaches to its new seat with its next JoinRoom.
+    public Task ReturnToLobby() => AsAttachedSeatAsync(seat => coordinator.ReturnToLobbyAsync(seat));
+
     public Task LeaveRoom() => AsAttachedSeatAsync(async seat =>
     {
         // The room, this connection included, has heard PlayerLeft by now.

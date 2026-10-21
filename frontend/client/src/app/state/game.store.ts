@@ -64,6 +64,7 @@ export class GameStore {
   private readonly _result = signal<GameEndedEvent | null>(null);
   private readonly _error = signal<GameErrorEvent | null>(null);
   private readonly _phase = signal<GamePhase>('lobby');
+  private readonly _returnedToLobby = signal(false);
 
   readonly players = this._players.asReadonly();
   readonly turnOrder = this._turnOrder.asReadonly();
@@ -86,6 +87,11 @@ export class GameStore {
   });
   readonly lastError = this._error.asReadonly();
   readonly phase = this._phase.asReadonly();
+  /**
+   * The host took the finished game back to the lobby. Everything the store knew is gone, my seat id
+   * included: the lobby's REST join gives me my new seat. Cleared when the next game starts.
+   */
+  readonly returnedToLobby = this._returnedToLobby.asReadonly();
 
   /**
    * My seat id in this room, from the join response. Not the auth identity id: every `playerId` in the
@@ -139,6 +145,7 @@ export class GameStore {
       this._tokens.set(Object.fromEntries(e.players.map((p) => [p.playerId, 0])));
       this._gameStarted.set(true);
       this._result.set(null);
+      this._returnedToLobby.set(false);
     });
     on(this.hub.on('TurnStarted'), (e) => {
       this._round.set(roundOf(e));
@@ -194,7 +201,12 @@ export class GameStore {
       this._reveal.set(null);
       this._result.set(null);
       this._gameStarted.set(true);
+      this._returnedToLobby.set(false);
       this._phase.set(e.currentRound ? 'awaitingPlacement' : 'revealed');
+    });
+    on(this.hub.on('ReturnedToLobby'), () => {
+      this.reset();
+      this._returnedToLobby.set(true);
     });
     on(this.hub.on('GameError'), (e) => {
       // A refreshed tab forgot what it did this turn; the server's refusal is how it finds out.
@@ -261,6 +273,7 @@ export class GameStore {
     this._result.set(null);
     this._error.set(null);
     this._phase.set('lobby');
+    this._returnedToLobby.set(false);
   }
 
   /** What I did this turn that a snapshot cannot tell me. */

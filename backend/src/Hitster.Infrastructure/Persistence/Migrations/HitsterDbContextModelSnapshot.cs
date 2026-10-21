@@ -446,7 +446,8 @@ namespace Hitster.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RoomCode")
                         .IsUnique()
-                        .HasDatabaseName("ix_game_sessions_room_code");
+                        .HasDatabaseName("ix_game_sessions_room_code")
+                        .HasFilter("status IN ('Lobby', 'InProgress')");
 
                     b.ToTable("game_sessions", null, t =>
                         {

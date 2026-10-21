@@ -70,6 +70,24 @@ public class GameSessionRepositoryTests(TestDatabase database) : IClassFixture<T
         Assert.Equal(GameStatus.Lobby, (await context.GameSessions.SingleAsync(row => row.Id == other.Id)).Status);
     }
 
+    [Fact]
+    public async Task CreateNext_SharesTheRoomCodeWithTheGameItFollows_ButOnlyOneGamePerCodeIsOpen()
+    {
+        var session = await CreateStoredSessionAsync();
+        var nextId = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            UsingRepositoryAsync(sessions => sessions.CreateNextAsync(session, nextId)));
+        await UsingRepositoryAsync(sessions => sessions.MarkAbandonedAsync(session.Id));
+        await UsingRepositoryAsync(sessions => sessions.CreateNextAsync(session, nextId));
+
+        await using var context = database.CreateDbContext();
+        var rows = await context.GameSessions.Where(row => row.RoomCode == session.RoomCode.Value).ToListAsync();
+        Assert.Equal([(session.Id, GameStatus.Abandoned), (nextId, GameStatus.Lobby)],
+            rows.OrderBy(row => row.Id != session.Id).Select(row => (row.Id, row.Status)));
+        Assert.All(rows, row => Assert.Equal((session.DeckId, 10), (row.DeckId, row.TargetCards)));
+    }
+
     private async Task<GameSession> CreateStoredSessionAsync()
     {
         var deck = new Deck { Name = "Deck", Region = Region.ES, SourcePlaylistId = Guid.NewGuid().ToString("N"), IsActive = true };

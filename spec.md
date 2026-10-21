@@ -189,7 +189,7 @@ HITSTER US and HITSTER Platinum (both `EN`). The home screen preselects the firs
 | Column | Type | Notes |
 |---|---|---|
 | `id` | uuid PK | |
-| `room_code` | char(6), unique | uppercase alphanumeric, ambiguous chars excluded (no `O`/`0`/`I`/`1`) |
+| `room_code` | char(6), unique among `Lobby`/`InProgress` rows | uppercase alphanumeric, ambiguous chars excluded (no `O`/`0`/`I`/`1`). A room that returns to the lobby keeps its code, so its earlier games share it |
 | `deck_id` | uuid FK | |
 | `host_player_id` | uuid FK, nullable | |
 | `status` | enum | `Lobby`, `InProgress`, `Finished`, `Abandoned` |
@@ -202,6 +202,8 @@ Constraint: exactly one of `user_id` / `guest_id` is non-null.
 **[DECIDED]** Lobby seats live in memory only. `StartGame` writes the `game_players` rows, sets
 `host_player_id`, `status = InProgress` and `started_at` in one step, before any in-memory change, so a
 failed write leaves the room in `Lobby`. A lobby that is removed or abandoned therefore leaves no seat rows.
+**[DECIDED]** One row per game. `ReturnToLobby` writes the next game's `Lobby` row, under a new id and the same
+room code, before the room changes in memory, and leaves the finished game's row as it was.
 
 **`game_results`** — `id`, `session_id` FK, `player_id` FK, `final_rank` int, `cards_at_end` int,
 `won` bool. Written once per player at `GameEnded`. This is the **only** persisted game-outcome record
@@ -349,6 +351,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
 | `UseSkipToken` | — | Active player, before placement, once per turn |
+| `ReturnToLobby` | — | Host only, once the game has ended or been abandoned (`GameNotOver` otherwise). The room becomes a fresh lobby: new seats, in the same turn order, for the players still connected, each waiting for its owner to attach again. A failed audit write returns `ReturnToLobbyFailed` and changes nothing |
 
 ### 7.2 Server → client
 
@@ -369,10 +372,12 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
 | `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken? }` | reconnecting caller only |
+| `ReturnedToLobby` | `{}` — every seat id is now stale: a client joins again over REST (idempotent on identity) for its new seat, then sends `JoinRoom` | room |
 | `GameError` | `{ code, message }` | caller |
 
 `GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
-`GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`. Chunks 7 and 9 add their own. A client
+`GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`.
+Chunks 7 and 9 add their own. A client
 shows `message` and need not branch on a code, except that `SeatTakenOver` means "do not reconnect".
 
 **`RoundResolved` is the first and only moment the year, title and artist reach the client.** Nothing
@@ -451,7 +456,8 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   { playerId }`. **[DECIDED]** The old host does not reclaim it on return. In the lobby the departing seat is
   removed first and the new host is marked ready. With no connected player, a lobby is left without a host
   (`HostChanged { playerId: null }`) and an in-game host keeps the role until another player connects (it then passes to them) or the host
-  returns. The audit row's `host_player_id` stays the host at game start.
+  returns. Once the game has ended the role still passes on disconnect, so someone on the results can take
+  the room back to the lobby. The audit row's `host_player_id` stays the host at game start.
 
 ---
 

@@ -11,6 +11,10 @@ public interface IGameSessionRepository
 
     Task CreateAsync(GameSession session, CancellationToken cancellationToken = default);
 
+    // The lobby row of the room's next game, under nextSessionId, written before the live session returns to the
+    // lobby. The finished game's row is left as it is.
+    Task CreateNextAsync(GameSession session, Guid nextSessionId, CancellationToken cancellationToken = default);
+
     Task MarkAbandonedAsync(Guid sessionId, CancellationToken cancellationToken = default);
 
     // spec.md §4.3 DECIDED: the seats' game_players rows, host_player_id, status InProgress and started_at, in one

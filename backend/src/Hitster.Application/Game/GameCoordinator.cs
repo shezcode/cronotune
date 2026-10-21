@@ -174,12 +174,14 @@ public sealed class GameCoordinator(
             if (session.Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement)
             {
                 session.StartReconnectGrace(seat, time.GetUtcNow());
-                // After Detach: NextHost only considers connected seats, so it can't name the one who just left.
-                // The seat is not the host again on return (spec.md §7.6 gives the role to whoever is connected).
-                if (seat.Id == session.HostSeatId)
-                {
-                    events.AddRange(PassHost(session));
-                }
+            }
+
+            // After Detach: NextHost only considers connected seats, so it can't name the one who just left. The seat
+            // is not the host again on return (spec.md §7.6 gives the role to whoever is connected). Once the game is
+            // over this keeps someone on the results able to take the room back to the lobby.
+            if (seat.Id == session.HostSeatId)
+            {
+                events.AddRange(PassHost(session));
             }
             return await PublishAsync(caller, events);
         }, cancellationToken);
@@ -255,6 +257,38 @@ public sealed class GameCoordinator(
                 session.HostSeatId,
                 [.. startingCards.Select(dealt => new StartingCard(
                     dealt.Player.Id, new CardFace(dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear)))])];
+        }, cancellationToken);
+
+    // Once a game is over, its host takes the room back to the lobby for another game with the same group. The next
+    // game's audit row is written first, so a failed write leaves the room as it was, on its results.
+    public Task<IReadOnlyList<GameEvent>> ReturnToLobbyAsync(
+        SeatConnection caller, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, async (session, seat) =>
+        {
+            // A completion still being retried has not reached every client, and its audit row is not final.
+            if (session.Phase is not (GamePhase.Ended or GamePhase.Abandoned) || session.PendingCompletion is not null)
+            {
+                return [new GameError(GameErrorCodes.GameNotOver, "The game is not over yet.")];
+            }
+
+            if (seat.Id != session.HostSeatId)
+            {
+                return [new GameError(GameErrorCodes.NotHost, "Only the host can return the room to the lobby.")];
+            }
+
+            var nextSessionId = Guid.NewGuid();
+            try
+            {
+                await storedSessions.CreateNextAsync(session, nextSessionId, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogError(exception, "Could not return room {RoomCode} to the lobby.", session.RoomCode);
+                return [new GameError(GameErrorCodes.ReturnToLobbyFailed, "The room could not return to the lobby. Try again.")];
+            }
+
+            session.ReturnToLobby(nextSessionId, seat);
+            return [new ReturnedToLobby()];
         }, cancellationToken);
 
     public Task<IReadOnlyList<GameEvent>> SubmitGuessAsync(

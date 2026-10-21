@@ -1045,6 +1045,78 @@ public sealed class GameCoordinatorTests
         Assert.Empty(_publisher.Published);
     }
 
+    // ---------------------------------------------------------------- ReturnToLobby
+
+    private async Task<(GameSession Session, SeatConnection Host)> EndedGameAsync()
+    {
+        var (session, host, _) = await ReadyLobbyAsync(targetCards: 2);
+        await _coordinator.StartGameAsync(host);
+        await _coordinator.BeginTurnAsync(session.RoomCode);
+        await _coordinator.EndTurnAsync(session.RoomCode, cardAwarded: true);
+        Assert.Equal(GamePhase.Ended, session.Phase);
+        _publisher.Published.Clear();
+        return (session, host);
+    }
+
+    [Fact]
+    public async Task ReturnToLobby_WritesTheNextGamesRowBeforeChangingTheLiveSession()
+    {
+        var (session, host) = await EndedGameAsync();
+        var finishedId = session.Id;
+        _storedSessions.OnCreateNext = () => Assert.Equal(GamePhase.Ended, session.Phase);
+
+        var events = await _coordinator.ReturnToLobbyAsync(host);
+
+        Assert.IsType<ReturnedToLobby>(Assert.Single(events));
+        Assert.Equal(Audience.Room, events[0].Audience);
+        Assert.Equal([session.Id], _storedSessions.CreatedNext);
+        Assert.NotEqual(finishedId, session.Id);
+        Assert.Equal(GamePhase.Lobby, session.Phase);
+        Assert.Null(session.PhaseDeadline);
+        Assert.Null(session.DrawPile);
+        Assert.Null(session.CurrentTrack);
+        Assert.Null(session.ActivePlayerId);
+        Assert.Equal(0, session.RoundNumber);
+        Assert.False(session.ResultsSaved);
+        Assert.All(session.Players, player =>
+        {
+            Assert.Empty(player.Timeline.Cards);
+            Assert.Equal(0, player.Tokens);
+            Assert.Equal(0, player.CardsPlaced);
+            Assert.False(player.IsConnected);
+        });
+        // The old connection no longer acts for anyone: the client joins its new seat first.
+        AssertError(await _coordinator.SetReadyAsync(host, ready: true), GameErrorCodes.NoSuchSeat);
+    }
+
+    [Fact]
+    public async Task ReturnToLobby_WhenTheAuditWriteFails_IsReturnToLobbyFailedAndTheResultsStay()
+    {
+        var (session, host) = await EndedGameAsync();
+        var finishedId = session.Id;
+        var seats = session.Players;
+        _storedSessions.OnCreateNext = () => throw new InvalidOperationException("database down");
+
+        AssertError(await _coordinator.ReturnToLobbyAsync(host), GameErrorCodes.ReturnToLobbyFailed);
+
+        Assert.Equal(GamePhase.Ended, session.Phase);
+        Assert.Equal(finishedId, session.Id);
+        Assert.Equal(seats, session.Players);
+        // Nothing changed, so the host can simply try again.
+        _storedSessions.OnCreateNext = null;
+        Assert.IsType<ReturnedToLobby>(Assert.Single(await _coordinator.ReturnToLobbyAsync(host)));
+    }
+
+    [Fact]
+    public async Task ReturnToLobby_WhileTheCompletionIsStillPending_IsGameNotOver()
+    {
+        var (session, host) = await EndedGameAsync();
+        session.PendingCompletion = [new GameEnded(null, [])];
+
+        AssertError(await _coordinator.ReturnToLobbyAsync(host), GameErrorCodes.GameNotOver);
+        Assert.Empty(_storedSessions.CreatedNext);
+    }
+
     // ---------------------------------------------------------------- fakes
 
     private sealed class RecordingPublisher : IGameEventPublisher
@@ -1118,6 +1190,17 @@ public sealed class GameCoordinatorTests
 
         public Task CreateAsync(GameSession session, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Action? OnCreateNext { get; set; }
+
+        public List<Guid> CreatedNext { get; } = [];
+
+        public Task CreateNextAsync(GameSession session, Guid nextSessionId, CancellationToken cancellationToken = default)
+        {
+            OnCreateNext?.Invoke();
+            CreatedNext.Add(nextSessionId);
+            return Task.CompletedTask;
+        }
     }
     private sealed class StubResults : IGameResultRepository
     {
