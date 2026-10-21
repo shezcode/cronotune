@@ -65,6 +65,17 @@ export interface LoginResponse {
   user: { id: string; email: string; displayName: string };
 }
 
+/** `POST /api/auth/refresh` → `TokenPairResponse`, or 401 for an unknown, expired or revoked token. */
+export interface RefreshRequest {
+  refreshToken: string;
+}
+
+/** Rotation: the presented refresh token is revoked, so only the returned one renews again. */
+export interface TokenPairResponse {
+  accessToken: string;
+  refreshToken: string;
+}
+
 /** `POST /api/auth/logout` → 204, also for an unknown or already revoked token. */
 export interface LogoutRequest {
   refreshToken: string;
@@ -118,6 +129,7 @@ export const REST = {
   guest: '/api/auth/guest',
   register: '/api/auth/register',
   login: '/api/auth/login',
+  refresh: '/api/auth/refresh',
   logout: '/api/auth/logout',
   decks: '/api/decks',
   rooms: '/api/rooms',

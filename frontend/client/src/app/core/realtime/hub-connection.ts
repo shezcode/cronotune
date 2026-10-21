@@ -20,7 +20,7 @@ export interface HubConnectionLike {
 
 export interface HubConnectionOptions {
   url: string;
-  accessTokenFactory: () => string;
+  accessTokenFactory: () => string | Promise<string>;
 }
 
 export type HubConnectionFactory = (options: HubConnectionOptions) => HubConnectionLike;
