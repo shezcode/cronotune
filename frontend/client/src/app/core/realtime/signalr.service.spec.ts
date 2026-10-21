@@ -6,6 +6,10 @@ import { AuthService } from '../auth/auth.service';
 import { API_BASE } from '../api/api-base';
 import { HubEvent, HubEventName } from '../api/contract';
 import { signal } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { authInterceptor } from '../auth/auth.interceptor';
+import { SESSION_STORAGE, SESSION_STORAGE_KEY } from '../auth/auth.service';
 
 function setup(apiBase = '') {
   const connection = new FakeHubConnection();
@@ -15,7 +19,7 @@ function setup(apiBase = '') {
   TestBed.configureTestingModule({
     providers: [
       { provide: API_BASE, useValue: apiBase },
-      { provide: AuthService, useValue: { currentToken: token } },
+      { provide: AuthService, useValue: { freshToken: async () => token() } },
       {
         provide: HUB_CONNECTION_FACTORY,
         useValue: (options: HubConnectionOptions) => {
@@ -36,9 +40,9 @@ describe('SignalrService', () => {
 
     expect(created).toHaveLength(1);
     expect(created[0].url).toBe('https://api.example.com/hubs/game');
-    expect(created[0].accessTokenFactory()).toBe('tok-1');
+    expect(await created[0].accessTokenFactory()).toBe('tok-1');
     token.set('tok-2');
-    expect(created[0].accessTokenFactory()).toBe('tok-2');
+    expect(await created[0].accessTokenFactory()).toBe('tok-2');
     expect(connection.started).toBe(true);
     expect(service.connectionState()).toBe('connected');
   });
@@ -282,5 +286,49 @@ describe('SignalrService', () => {
 
     await service.connect();
     expect(created).toHaveLength(2);
+  });
+});
+
+describe('SignalrService with a user whose access token expired', () => {
+  const jwt = (expSecondsFromNow: number) =>
+    `h.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + expSecondsFromNow }))}.s`;
+
+  it('renews the token before handing it to the hub (on connect and every reconnect)', async () => {
+    const stored = { token: jwt(-10), playerId: 'u1', displayName: 'Ann', refreshToken: 'r1' };
+    const items = new Map([[SESSION_STORAGE_KEY, JSON.stringify(stored)]]);
+    const created: HubConnectionOptions[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: API_BASE, useValue: '' },
+        {
+          provide: SESSION_STORAGE,
+          useValue: {
+            getItem: (key: string) => items.get(key) ?? null,
+            setItem: (key: string, value: string) => void items.set(key, value),
+            removeItem: (key: string) => void items.delete(key),
+          },
+        },
+        {
+          provide: HUB_CONNECTION_FACTORY,
+          useValue: (options: HubConnectionOptions) => {
+            created.push(options);
+            return new FakeHubConnection();
+          },
+        },
+      ],
+    });
+    await TestBed.inject(SignalrService).connect();
+    const renewed = jwt(900);
+
+    const token = created[0].accessTokenFactory();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/auth/refresh')
+      .flush({ accessToken: renewed, refreshToken: 'r2' });
+
+    expect(await token).toBe(renewed);
+    expect(await created[0].accessTokenFactory()).toBe(renewed);
+    TestBed.inject(HttpTestingController).verify();
   });
 });

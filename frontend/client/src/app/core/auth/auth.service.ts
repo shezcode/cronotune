@@ -1,5 +1,5 @@
 import { computed, inject, InjectionToken, Service, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api/api-base';
 import {
@@ -7,11 +7,16 @@ import {
   LoginRequest,
   LoginResponse,
   LogoutRequest,
+  RefreshRequest,
   RegisterRequest,
   REST,
+  TokenPairResponse,
 } from '../api/contract';
 
 export const SESSION_STORAGE_KEY = 'hitster.session';
+
+/** How long before `exp` a user's access token is renewed, so it can't lapse in flight. */
+const RENEW_MARGIN_MS = 30_000;
 
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -44,10 +49,12 @@ function tokenExpiry(token: string): number | null {
   }
 }
 
+/** A guest's session dies with its token; a user's outlives it, since the refresh token can renew it. */
 function isUsable(value: unknown): value is Session {
   if (typeof value !== 'object' || value === null) return false;
   const s = value as Partial<Session>;
   if (!s.token || !s.playerId || !s.displayName) return false;
+  if (s.refreshToken) return true;
   const exp = tokenExpiry(s.token);
   return exp !== null && exp * 1000 > Date.now();
 }
@@ -59,6 +66,7 @@ export class AuthService {
   private readonly storage = inject(SESSION_STORAGE);
 
   private readonly session = signal<Session | null>(this.restore());
+  private refreshing: Promise<string | null> | null = null;
 
   readonly currentToken = computed(() => this.session()?.token ?? null);
   readonly currentPlayerId = computed(() => this.session()?.playerId ?? null);
@@ -102,13 +110,31 @@ export class AuthService {
   async logout(): Promise<void> {
     const refreshToken = this.session()?.refreshToken;
     this.clear();
-    if (!refreshToken) return;
-    const body: LogoutRequest = { refreshToken };
-    try {
-      await firstValueFrom(this.http.post(`${this.apiBase}${REST.logout}`, body));
-    } catch {
-      // best effort, see above
-    }
+    if (refreshToken) await this.revoke(refreshToken);
+  }
+
+  /** A user's access token that has expired or is about to; a guest's never counts, it cannot be renewed. */
+  isExpiring(): boolean {
+    const session = this.session();
+    if (!session?.refreshToken) return false;
+    const exp = tokenExpiry(session.token);
+    return exp === null || exp * 1000 - RENEW_MARGIN_MS <= Date.now();
+  }
+
+  /** The access token to send now, renewed first when `isExpiring()`; a failed renewal falls back to it. */
+  async freshToken(): Promise<string | null> {
+    if (!this.isExpiring()) return this.currentToken();
+    return this.refresh().catch(() => this.currentToken());
+  }
+
+  /**
+   * Trades the refresh token for a new pair and keeps it, resolving with the new access token. Concurrent
+   * callers share one request: rotation revokes the presented token, so a second call with it would fail.
+   * A rejected token (401) ends the session and resolves null; any other failure rejects and keeps it.
+   */
+  refresh(): Promise<string | null> {
+    this.refreshing ??= this.renew().finally(() => (this.refreshing = null));
+    return this.refreshing;
   }
 
   /** Resolves once a usable session exists, creating a guest when there is none. */
@@ -124,6 +150,39 @@ export class AuthService {
   private start(session: Session): void {
     this.session.set(session);
     this.persist(session);
+  }
+
+  /** Best effort, see `logout()`. */
+  private async revoke(refreshToken: string): Promise<void> {
+    const body: LogoutRequest = { refreshToken };
+    try {
+      await firstValueFrom(this.http.post(`${this.apiBase}${REST.logout}`, body));
+    } catch {
+      // the session is gone from this device either way
+    }
+  }
+
+  private async renew(): Promise<string | null> {
+    const session = this.session();
+    if (!session?.refreshToken) return null;
+    const body: RefreshRequest = { refreshToken: session.refreshToken };
+    let pair: TokenPairResponse;
+    try {
+      pair = await firstValueFrom(
+        this.http.post<TokenPairResponse>(`${this.apiBase}${REST.refresh}`, body),
+      );
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse && error.status === 401)) throw error;
+      if (this.session() === session) this.clear();
+      return null;
+    }
+    // A logout or another login while the request was out wins over the renewed pair, which is revoked.
+    if (this.session() !== session) {
+      void this.revoke(pair.refreshToken);
+      return this.currentToken();
+    }
+    this.start({ ...session, token: pair.accessToken, refreshToken: pair.refreshToken });
+    return pair.accessToken;
   }
 
   private restore(): Session | null {

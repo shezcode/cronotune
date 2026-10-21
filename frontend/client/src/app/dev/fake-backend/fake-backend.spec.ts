@@ -18,6 +18,8 @@ import {
   HubEventName,
   JoinRoomResponse,
   LobbyStateResponse,
+  LoginResponse,
+  TokenPairResponse,
 } from '../../core/api/contract';
 import { fakeHttpInterceptor, provideFakeBackend } from './provide-fake-backend';
 import { RoomsApi } from '../../core/api/rooms.api';
@@ -109,6 +111,28 @@ describe('fake backend', () => {
     expect(s.auth.hasSession()).toBe(false);
     await s.auth.login('ann@example.com', 'Hunter22');
     expect(s.auth.currentPlayerId()).toBe(id);
+  });
+
+  it('rotates refresh tokens like the server: a renewal keeps the user, a replayed or revoked token is 401', async () => {
+    const s = setup();
+    await s.auth.register('ann@example.com', 'Hunter22', 'Ann');
+    await s.auth.login('ann@example.com', 'Hunter22');
+    const id = s.auth.currentPlayerId();
+    const refreshOnce = (refreshToken: string) =>
+      firstValueFrom(s.http.post<TokenPairResponse>('/api/auth/refresh', { refreshToken }));
+    const login = await firstValueFrom(
+      s.http.post<LoginResponse>('/api/auth/login', { email: 'ann@example.com', password: 'Hunter22' }),
+    );
+
+    const pair = await refreshOnce(login.refreshToken);
+    expect(JSON.parse(atob(pair.accessToken.split('.')[1]))).toMatchObject({ sub: id, name: 'Ann' });
+    await expect(refreshOnce(login.refreshToken)).rejects.toMatchObject({ status: 401 });
+    await firstValueFrom(s.http.post('/api/auth/logout', { refreshToken: pair.refreshToken }));
+    await expect(refreshOnce(pair.refreshToken)).rejects.toMatchObject({ status: 401 });
+
+    expect(await s.auth.refresh()).not.toBeNull();
+    expect(s.auth.currentPlayerId()).toBe(id);
+    expect(s.auth.displayName()).toBe('Ann');
   });
 
   it('serves decks (Spanish first) and rejects unknown rooms with 404', async () => {

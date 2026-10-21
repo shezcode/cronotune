@@ -123,6 +123,8 @@ export class FakeGameServer {
   private audioCounter = 0;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private accounts = new Map<string, { id: string; password: string; displayName: string }>();
+  private refreshTokens = new Map<string, { id: string; displayName: string }>();
+  private refreshCounter = 0;
 
   constructor(readonly options: FakeServerOptions = DEFAULT_FAKE_OPTIONS) {}
 
@@ -142,6 +144,26 @@ export class FakeGameServer {
     const account = this.accounts.get(accountKey(email));
     if (!account || account.password !== password) throw new FakeHttpError(401, 'Unauthorized');
     return { id: account.id, email, displayName: account.displayName };
+  }
+
+  /** A new refresh token for the user, valid until consumed by `refresh` or revoked by `logout`. */
+  issueRefreshToken(user: { id: string; displayName: string }): string {
+    const token = `refresh-${user.id}-${++this.refreshCounter}`;
+    this.refreshTokens.set(token, { id: user.id, displayName: user.displayName });
+    return token;
+  }
+
+  /** Rotation, like the server: the token is consumed, so a replay is 401 like an unknown one. */
+  refresh(refreshToken: string): { user: { id: string; displayName: string }; refreshToken: string } {
+    const user = this.refreshTokens.get(refreshToken);
+    if (!user) throw new FakeHttpError(401, 'Unauthorized');
+    this.refreshTokens.delete(refreshToken);
+    return { user, refreshToken: this.issueRefreshToken(user) };
+  }
+
+  /** Idempotent, like the server. */
+  logout(refreshToken: string): void {
+    this.refreshTokens.delete(refreshToken);
   }
 
   createRoom(deckId: string, targetCards: number): { roomCode: RoomCode; sessionId: string } {

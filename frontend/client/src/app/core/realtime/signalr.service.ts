@@ -96,7 +96,8 @@ export class SignalrService {
   private async open(): Promise<void> {
     const connection = this.createConnection({
       url: `${this.apiBase}${HUB_PATH}`,
-      accessTokenFactory: () => this.auth.currentToken() ?? '',
+      // SignalR asks again on every (re)connect, so an expired user token is renewed right there.
+      accessTokenFactory: async () => (await this.auth.freshToken()) ?? '',
     });
 
     for (const [name, stream] of this.streams) {

@@ -33,10 +33,13 @@ function brokenStorage(): KeyValueStorage {
 
 let storage: KeyValueStorage;
 
-async function logIn(auth: AuthService, ctrl: HttpTestingController) {
+/** Lets the promise-based refresh hand over to the request it was holding back. */
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+async function logIn(auth: AuthService, ctrl: HttpTestingController, accessToken = jwt(900)) {
   const done = auth.login('ann@example.com', 'hunter22');
   ctrl.expectOne('/api/auth/login').flush({
-    accessToken: jwt(900),
+    accessToken,
     refreshToken: 'r1',
     user: { id: 'u1', email: 'ann@example.com', displayName: 'Ann' },
   });
@@ -106,6 +109,18 @@ describe('AuthService', () => {
 
     expect(auth.hasSession()).toBe(false);
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("keeps a user's session on restore after the access token expired, while it has a refresh token", () => {
+    storage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({ token: jwt(-10), playerId: 'u1', displayName: 'Ann', refreshToken: 'r1' }),
+    );
+    const { auth } = setup();
+
+    expect(auth.isRegistered()).toBe(true);
+    expect(auth.displayName()).toBe('Ann');
+    expect(storage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
   });
 
   it('discards a stored session that is not valid JSON or a JWT', () => {
@@ -252,6 +267,79 @@ describe('AuthService', () => {
     expect(auth.hasSession()).toBe(false);
   });
 
+  it('refresh POSTs the refresh token, then stores and persists the rotated pair', async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+    const renewed = jwt(900);
+
+    const done = auth.refresh();
+    const req = ctrl.expectOne('/api/auth/refresh');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ refreshToken: 'r1' });
+    req.flush({ accessToken: renewed, refreshToken: 'r2' });
+    await done;
+
+    expect(auth.currentToken()).toBe(renewed);
+    expect(auth.displayName()).toBe('Ann');
+    expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY)!)).toEqual({
+      token: renewed,
+      playerId: 'u1',
+      displayName: 'Ann',
+      refreshToken: 'r2',
+    });
+  });
+
+  it('concurrent refresh calls share one request, since rotation makes a replay fail', async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+    const renewed = jwt(900);
+
+    const both = Promise.all([auth.refresh(), auth.refresh()]);
+    ctrl.expectOne('/api/auth/refresh').flush({ accessToken: renewed, refreshToken: 'r2' });
+
+    expect(await both).toEqual([renewed, renewed]);
+  });
+
+  it('a rejected refresh logs the user out', async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+
+    const done = auth.refresh();
+    ctrl.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(await done).toBeNull();
+    expect(auth.hasSession()).toBe(false);
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it('a logout while a refresh is out revokes the rotated token as well', async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+
+    const renewal = auth.refresh();
+    const refresh = ctrl.expectOne('/api/auth/refresh');
+    void auth.logout();
+    expect(ctrl.expectOne('/api/auth/logout').request.body).toEqual({ refreshToken: 'r1' });
+    refresh.flush({ accessToken: jwt(900), refreshToken: 'r2' });
+    await renewal;
+
+    expect(ctrl.expectOne('/api/auth/logout').request.body).toEqual({ refreshToken: 'r2' });
+    expect(auth.hasSession()).toBe(false);
+  });
+
+  it('a refresh that cannot reach the server keeps the session for a later try', async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+    const token = auth.currentToken();
+
+    const done = auth.refresh();
+    ctrl.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
+
+    await expect(done).rejects.toMatchObject({ status: 0 });
+    expect(auth.currentToken()).toBe(token);
+    expect(auth.isRegistered()).toBe(true);
+  });
+
   it('clear() forgets the session', async () => {
     const { auth, ctrl } = setup();
     const done = auth.bootstrapGuest();
@@ -303,5 +391,141 @@ describe('authInterceptor', () => {
     expect(
       ctrl.expectOne('https://other.example.com/thing').request.headers.has('Authorization'),
     ).toBe(false);
+  });
+
+  it("renews a user's expired token before the request, which then carries the new one", async () => {
+    const { auth, http, ctrl } = setup();
+    await logIn(auth, ctrl, jwt(-10));
+    const renewed = jwt(900);
+
+    http.get('/api/decks').subscribe();
+    ctrl.expectNone('/api/decks');
+    const refresh = ctrl.expectOne('/api/auth/refresh');
+    expect(refresh.request.headers.has('Authorization')).toBe(false);
+    refresh.flush({ accessToken: renewed, refreshToken: 'r2' });
+    await settle();
+
+    expect(ctrl.expectOne('/api/decks').request.headers.get('Authorization')).toBe(
+      `Bearer ${renewed}`,
+    );
+  });
+
+  it('renews a token that is about to expire, too', async () => {
+    const { auth, http, ctrl } = setup();
+    await logIn(auth, ctrl, jwt(5));
+
+    http.get('/api/decks').subscribe();
+
+    ctrl.expectOne('/api/auth/refresh');
+  });
+
+  it('two simultaneous requests after expiry trigger exactly one refresh', async () => {
+    const { auth, http, ctrl } = setup();
+    await logIn(auth, ctrl, jwt(-10));
+    const renewed = jwt(900);
+
+    http.get('/api/decks').subscribe();
+    http.get('/api/rooms/ABC').subscribe();
+    ctrl.expectOne('/api/auth/refresh').flush({ accessToken: renewed, refreshToken: 'r2' });
+    await settle();
+
+    expect(ctrl.expectOne('/api/decks').request.headers.get('Authorization')).toBe(
+      `Bearer ${renewed}`,
+    );
+    expect(ctrl.expectOne('/api/rooms/ABC').request.headers.get('Authorization')).toBe(
+      `Bearer ${renewed}`,
+    );
+  });
+
+  it("retries a user's request once with a renewed token when the server answers 401", async () => {
+    const { auth, http, ctrl } = setup();
+    await logIn(auth, ctrl);
+    const renewed = jwt(1800);
+    let body: unknown;
+
+    http.get('/api/decks').subscribe((b) => (body = b));
+    ctrl.expectOne('/api/decks').flush(null, { status: 401, statusText: 'Unauthorized' });
+    ctrl.expectOne('/api/auth/refresh').flush({ accessToken: renewed, refreshToken: 'r2' });
+    await settle();
+    const retry = ctrl.expectOne('/api/decks');
+    expect(retry.request.headers.get('Authorization')).toBe(`Bearer ${renewed}`);
+    retry.flush(['deck']);
+
+    expect(body).toEqual(['deck']);
+  });
+
+  it('gives up after the retry, passing the second 401 on', async () => {
+    const { auth, http, ctrl } = setup();
+    await logIn(auth, ctrl);
+    let failure: unknown;
+
+    http.get('/api/decks').subscribe({ error: (e) => (failure = e) });
+    ctrl.expectOne('/api/decks').flush(null, { status: 401, statusText: 'Unauthorized' });
+    ctrl.expectOne('/api/auth/refresh').flush({ accessToken: jwt(900), refreshToken: 'r2' });
+    await settle();
+    ctrl.expectOne('/api/decks').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    ctrl.expectNone('/api/auth/refresh');
+    expect(failure).toMatchObject({ status: 401 });
+  });
+
+  it('retries with a token another request already renewed instead of refreshing again', async () => {
+    const { auth, http, ctrl } = setup();
+    await logIn(auth, ctrl);
+    const renewed = jwt(1800);
+
+    http.get('/api/decks').subscribe();
+    http.get('/api/rooms/ABC').subscribe();
+    const [decks, room] = [ctrl.expectOne('/api/decks'), ctrl.expectOne('/api/rooms/ABC')];
+    decks.flush(null, { status: 401, statusText: 'Unauthorized' });
+    ctrl.expectOne('/api/auth/refresh').flush({ accessToken: renewed, refreshToken: 'r2' });
+    await settle();
+    ctrl.expectOne('/api/decks');
+    room.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+
+    ctrl.expectNone('/api/auth/refresh');
+    expect(ctrl.expectOne('/api/rooms/ABC').request.headers.get('Authorization')).toBe(
+      `Bearer ${renewed}`,
+    );
+  });
+
+  it("passes a wrong password's 401 on without renewing the logged-in user's token", async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+
+    const done = auth.login('ann@example.com', 'wrong');
+    ctrl.expectOne('/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(done).rejects.toMatchObject({ status: 401 });
+    ctrl.expectNone('/api/auth/refresh');
+  });
+
+  it("passes a guest's 401 on without trying to renew", async () => {
+    const { auth, http, ctrl } = setup();
+    const done = auth.bootstrapGuest();
+    ctrl.expectOne('/api/auth/guest').flush(guest());
+    await done;
+    let failure: unknown;
+
+    http.get('/api/decks').subscribe({ error: (e) => (failure = e) });
+    ctrl.expectOne('/api/decks').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+
+    ctrl.expectNone('/api/auth/refresh');
+    expect(failure).toMatchObject({ status: 401 });
+    expect(auth.hasSession()).toBe(true);
+  });
+
+  it('logs the user out when the refresh token is rejected, and sends the request without a token', async () => {
+    const { auth, http, ctrl } = setup();
+    await logIn(auth, ctrl, jwt(-10));
+
+    http.get('/api/decks').subscribe();
+    ctrl.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+
+    expect(auth.hasSession()).toBe(false);
+    expect(ctrl.expectOne('/api/decks').request.headers.has('Authorization')).toBe(false);
   });
 });

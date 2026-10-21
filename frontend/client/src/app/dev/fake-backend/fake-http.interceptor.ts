@@ -6,8 +6,11 @@ import {
   GuestAuthResponse,
   LoginRequest,
   LoginResponse,
+  LogoutRequest,
+  RefreshRequest,
   RegisterRequest,
   REST,
+  TokenPairResponse,
 } from '../../core/api/contract';
 import { normalizePlayerName } from '../../core/auth/player-name.service';
 import { FAKE_DECKS, FakeGameServer, FakeHttpError } from './fake-game-server';
@@ -71,14 +74,24 @@ export const fakeHttpInterceptor: HttpInterceptorFn = (req, next) => {
       const user = server.login(email, password);
       const body: LoginResponse = {
         accessToken: fakeToken(user.id, user.displayName),
-        refreshToken: `refresh-${user.id}`,
+        refreshToken: server.issueRefreshToken(user),
         user,
       };
       return { status: 200, body };
     });
   }
+  if (req.method === 'POST' && url === REST.refresh) {
+    return respond(() => {
+      const { user, refreshToken } = server.refresh((req.body as RefreshRequest).refreshToken);
+      const body: TokenPairResponse = { accessToken: fakeToken(user.id, user.displayName), refreshToken };
+      return { status: 200, body };
+    });
+  }
   if (req.method === 'POST' && url === REST.logout) {
-    return respond(() => ({ status: 204, body: null }));
+    return respond(() => {
+      server.logout((req.body as LogoutRequest).refreshToken);
+      return { status: 204, body: null };
+    });
   }
   if (req.method === 'GET' && url === REST.decks) {
     return respond(() => ({ status: 200, body: FAKE_DECKS }));
