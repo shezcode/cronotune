@@ -2,7 +2,13 @@ import { computed, inject, InjectionToken, Service, signal } from '@angular/core
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../api/api-base';
-import { GuestAuthResponse, REST } from '../api/contract';
+import {
+  GuestAuthResponse,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  REST,
+} from '../api/contract';
 
 export const SESSION_STORAGE_KEY = 'hitster.session';
 
@@ -20,8 +26,11 @@ export const SESSION_STORAGE = new InjectionToken<KeyValueStorage | null>('SESSI
   },
 });
 
-/** Guest session as persisted: `playerId` is how the store recognises "me" in events. */
-type Session = GuestAuthResponse;
+/**
+ * Session as persisted, for a guest or a registered user: `playerId` is the identity id (the token's `sub`).
+ * Only a user has a `refreshToken`.
+ */
+type Session = GuestAuthResponse & { refreshToken?: string };
 
 /** Reads the `exp` claim (seconds since epoch) of a JWT, or null if it isn't a readable JWT. */
 function tokenExpiry(token: string): number | null {
@@ -59,8 +68,28 @@ export class AuthService {
     const session = await firstValueFrom(
       this.http.post<GuestAuthResponse>(`${this.apiBase}${REST.guest}`, {}),
     );
-    this.session.set(session);
-    this.persist(session);
+    this.start(session);
+  }
+
+  /** Replaces the current session with the user's; rejects with the HttpErrorResponse (401 on bad credentials). */
+  async login(email: string, password: string): Promise<void> {
+    const body: LoginRequest = { email, password };
+    const { accessToken, refreshToken, user } = await firstValueFrom(
+      this.http.post<LoginResponse>(`${this.apiBase}${REST.login}`, body),
+    );
+    const session: Session = {
+      token: accessToken,
+      playerId: user.id,
+      displayName: user.displayName,
+      refreshToken,
+    };
+    this.start(session);
+  }
+
+  /** Creates the account (409 when the email is taken, 400 for Identity's rules); it does not log in. */
+  async register(email: string, password: string, displayName: string): Promise<void> {
+    const body: RegisterRequest = { email, password, displayName };
+    await firstValueFrom(this.http.post(`${this.apiBase}${REST.register}`, body));
   }
 
   /** Resolves once a usable session exists, creating a guest when there is none. */
@@ -71,6 +100,11 @@ export class AuthService {
   clear(): void {
     this.session.set(null);
     this.safely(() => this.storage?.removeItem(SESSION_STORAGE_KEY));
+  }
+
+  private start(session: Session): void {
+    this.session.set(session);
+    this.persist(session);
   }
 
   private restore(): Session | null {

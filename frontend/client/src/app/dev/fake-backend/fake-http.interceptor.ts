@@ -1,13 +1,20 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, delay, of, throwError } from 'rxjs';
-import { CreateRoomRequest, GuestAuthResponse, REST } from '../../core/api/contract';
+import {
+  CreateRoomRequest,
+  GuestAuthResponse,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  REST,
+} from '../../core/api/contract';
 import { normalizePlayerName } from '../../core/auth/player-name.service';
 import { FAKE_DECKS, FakeGameServer, FakeHttpError } from './fake-game-server';
 
 const b64url = (value: object) => btoa(JSON.stringify(value));
 
-export function fakeGuestToken(playerId: string, name: string): string {
+export function fakeToken(playerId: string, name: string): string {
   return `h.${b64url({ sub: playerId, name, exp: Math.floor(Date.now() / 1000) + 12 * 3600 })}.s`;
 }
 
@@ -47,7 +54,26 @@ export const fakeHttpInterceptor: HttpInterceptorFn = (req, next) => {
     return respond(() => {
       const playerId = `guest-${Math.floor(server.options.random() * 1e9)}`;
       const displayName = `Guest ${100 + Math.floor(server.options.random() * 900)}`;
-      const body: GuestAuthResponse = { token: fakeGuestToken(playerId, displayName), playerId, displayName };
+      const body: GuestAuthResponse = { token: fakeToken(playerId, displayName), playerId, displayName };
+      return { status: 200, body };
+    });
+  }
+  if (req.method === 'POST' && url === REST.register) {
+    return respond(() => {
+      const { email, password, displayName } = req.body as RegisterRequest;
+      server.register(email, password, displayName);
+      return { status: 201, body: null };
+    });
+  }
+  if (req.method === 'POST' && url === REST.login) {
+    return respond(() => {
+      const { email, password } = req.body as LoginRequest;
+      const user = server.login(email, password);
+      const body: LoginResponse = {
+        accessToken: fakeToken(user.id, user.displayName),
+        refreshToken: `refresh-${user.id}`,
+        user,
+      };
       return { status: 200, body };
     });
   }

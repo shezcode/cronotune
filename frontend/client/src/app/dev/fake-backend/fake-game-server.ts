@@ -99,6 +99,9 @@ const normalise = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
 
+/** Identity matches emails case-insensitively. */
+const accountKey = (email: string) => email.trim().toLowerCase();
+
 /**
  * Dev-only stand-in for the whole backend: one room, the human plus one bot, the real timings and
  * just enough rules (an interval placement is correct when the year falls inside it).
@@ -118,10 +121,26 @@ export class FakeGameServer {
   private roundCounter = 0;
   private audioCounter = 0;
   private timers = new Set<ReturnType<typeof setTimeout>>();
+  private accounts = new Map<string, { id: string; password: string; displayName: string }>();
 
   constructor(readonly options: FakeServerOptions = DEFAULT_FAKE_OPTIONS) {}
 
   // ------------------------------------------------------------------ REST
+
+  /** Like Identity: the email is unique (409) and the password needs 8 characters (400). */
+  register(email: string, password: string, displayName: string): void {
+    const key = accountKey(email);
+    if (this.accounts.has(key)) throw new FakeHttpError(409, 'That email is already registered.');
+    if (password.length < 8) throw new FakeHttpError(400, 'Passwords must be at least 8 characters.');
+    this.accounts.set(key, { id: `user-${Math.floor(this.options.random() * 1e9)}`, password, displayName });
+  }
+
+  /** The account for these credentials; 401 for an unknown email or a wrong password, like the server. */
+  login(email: string, password: string): { id: string; email: string; displayName: string } {
+    const account = this.accounts.get(accountKey(email));
+    if (!account || account.password !== password) throw new FakeHttpError(401, 'Unauthorized');
+    return { id: account.id, email, displayName: account.displayName };
+  }
 
   createRoom(deckId: string, targetCards: number): { roomCode: RoomCode; sessionId: string } {
     if (!FAKE_DECKS.some((d) => d.id === deckId)) throw new FakeHttpError(404, 'Unknown deck');

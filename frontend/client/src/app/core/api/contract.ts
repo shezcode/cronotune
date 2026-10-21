@@ -47,6 +47,24 @@ export interface GuestAuthResponse {
   displayName: string;
 }
 
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  displayName: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+/** `POST /api/auth/login`. `user.id` is the identity id, like `GuestAuthResponse.playerId`. */
+export interface LoginResponse {
+  accessToken: string;
+  refreshToken: string;
+  user: { id: string; email: string; displayName: string };
+}
+
 /** `GET /api/decks` (active decks only; never the tracks). */
 export interface DeckDto {
   id: string;
@@ -93,6 +111,8 @@ export interface LobbyStateResponse {
 
 export const REST = {
   guest: '/api/auth/guest',
+  register: '/api/auth/register',
+  login: '/api/auth/login',
   decks: '/api/decks',
   rooms: '/api/rooms',
   room: (code: RoomCode) => `/api/rooms/${code}`,
