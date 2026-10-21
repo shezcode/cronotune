@@ -6,6 +6,10 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+  },
+  {
+    path: 'play',
     loadComponent: () => import('./features/home/home').then((m) => m.Home),
   },
   {
