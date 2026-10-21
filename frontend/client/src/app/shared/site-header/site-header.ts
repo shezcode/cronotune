@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 import { Button } from '../ui/button/button';
 import { Panel } from '../ui/panel/panel';
 
@@ -9,11 +10,15 @@ const LINKS = [
   { path: '/faq', label: 'FAQ' },
 ];
 
-/** Sticky logged-out site header: inline nav at the wide layout, a toggled menu panel on phones. */
+/**
+ * Sticky site header: inline nav at the wide layout, a toggled menu panel on phones. A logged-in user gets
+ * their name, opening Profile and Log out, where everyone else gets Log in.
+ */
 @Component({
   selector: 'app-site-header',
   imports: [RouterLink, RouterLinkActive, Button, Panel],
   styleUrl: './site-header.css',
+  host: { '(document:click)': 'closeAccountIfOutside($event)' },
   template: `
     <header class="site-header">
       <div class="bar">
@@ -33,7 +38,39 @@ const LINKS = [
           </ul>
         </nav>
         <div class="wide-only actions">
-          <a appButton routerLink="/login">Log in</a>
+          @if (auth.isRegistered()) {
+            <div
+              #account
+              class="account"
+              (keydown.escape)="closeAccount(true)"
+              (focusout)="closeAccountIfOutside($event)"
+            >
+              <button
+                #accountToggle
+                type="button"
+                appButton
+                class="account-toggle"
+                aria-controls="account-menu"
+                [attr.aria-expanded]="accountOpen()"
+                (click)="accountOpen.update((o) => !o)"
+              >
+                <span class="name">{{ auth.displayName() }}</span
+                ><span aria-hidden="true">{{ accountOpen() ? '▴' : '▾' }}</span>
+              </button>
+              @if (accountOpen()) {
+                <ul appPanel id="account-menu" class="account-menu" aria-label="Account">
+                  <li>
+                    <a routerLink="/profile" (click)="closeAccount()">Profile</a>
+                  </li>
+                  <li>
+                    <button type="button" (click)="logOut()">Log out</button>
+                  </li>
+                </ul>
+              }
+            </div>
+          } @else {
+            <a appButton routerLink="/login">Log in</a>
+          }
           <a appButton variant="primary" routerLink="/play">Play now</a>
         </div>
 
@@ -65,8 +102,18 @@ const LINKS = [
               </li>
             }
           </ul>
+          @if (auth.isRegistered()) {
+            <p class="signed-in">
+              Logged in as <strong>{{ auth.displayName() }}</strong>
+            </p>
+          }
           <div class="panel-actions">
-            <a appButton routerLink="/login" (click)="open.set(false)">Log in</a>
+            @if (auth.isRegistered()) {
+              <a appButton routerLink="/profile" (click)="open.set(false)">Profile</a>
+              <button type="button" appButton (click)="logOut()">Log out</button>
+            } @else {
+              <a appButton routerLink="/login" (click)="open.set(false)">Log in</a>
+            }
             <a appButton variant="primary" routerLink="/play" (click)="open.set(false)">Play now</a>
           </div>
         </nav>
@@ -75,6 +122,33 @@ const LINKS = [
   `,
 })
 export class SiteHeader {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly account = viewChild<ElementRef<HTMLElement>>('account');
+  private readonly accountToggle = viewChild('accountToggle', {
+    read: ElementRef<HTMLButtonElement>,
+  });
+
   protected readonly links = LINKS;
   protected readonly open = signal(false);
+  protected readonly accountOpen = signal(false);
+
+  protected closeAccount(refocus = false): void {
+    if (!this.accountOpen()) return;
+    this.accountOpen.set(false);
+    if (refocus) this.accountToggle()?.nativeElement.focus();
+  }
+
+  /** A click elsewhere, or focus tabbing out of the dropdown, closes it. */
+  protected closeAccountIfOutside(event: MouseEvent | FocusEvent): void {
+    const target = event instanceof FocusEvent ? event.relatedTarget : event.target;
+    if (!this.account()?.nativeElement.contains(target as Node | null)) this.closeAccount();
+  }
+
+  protected async logOut(): Promise<void> {
+    this.accountOpen.set(false);
+    this.open.set(false);
+    await this.auth.logout();
+    await this.router.navigateByUrl('/');
+  }
 }

@@ -33,6 +33,16 @@ function brokenStorage(): KeyValueStorage {
 
 let storage: KeyValueStorage;
 
+async function logIn(auth: AuthService, ctrl: HttpTestingController) {
+  const done = auth.login('ann@example.com', 'hunter22');
+  ctrl.expectOne('/api/auth/login').flush({
+    accessToken: jwt(900),
+    refreshToken: 'r1',
+    user: { id: 'u1', email: 'ann@example.com', displayName: 'Ann' },
+  });
+  await done;
+}
+
 function setup(apiBase = '', store: KeyValueStorage = storage) {
   TestBed.configureTestingModule({
     providers: [
@@ -199,6 +209,47 @@ describe('AuthService', () => {
     ctrl.expectOne('/api/auth/register').flush(null, { status: 409, statusText: 'Conflict' });
 
     await expect(done).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('isRegistered is true only for a logged-in user, across a reload', async () => {
+    const { auth, ctrl } = setup();
+    const signedIn = auth.bootstrapGuest();
+    ctrl.expectOne('/api/auth/guest').flush(guest());
+    await signedIn;
+    expect(auth.isRegistered()).toBe(false);
+
+    await logIn(auth, ctrl);
+    expect(auth.isRegistered()).toBe(true);
+
+    TestBed.resetTestingModule();
+    expect(setup().auth.isRegistered()).toBe(true);
+  });
+
+  it('logout revokes the refresh token and forgets the session', async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+
+    const done = auth.logout();
+    const req = ctrl.expectOne('/api/auth/logout');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ refreshToken: 'r1' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await done;
+
+    expect(auth.hasSession()).toBe(false);
+    expect(auth.isRegistered()).toBe(false);
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it('logout forgets the session even when the server cannot be reached', async () => {
+    const { auth, ctrl } = setup();
+    await logIn(auth, ctrl);
+
+    const done = auth.logout();
+    ctrl.expectOne('/api/auth/logout').error(new ProgressEvent('error'));
+
+    await expect(done).resolves.toBeUndefined();
+    expect(auth.hasSession()).toBe(false);
   });
 
   it('clear() forgets the session', async () => {

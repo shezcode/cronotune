@@ -77,6 +77,9 @@ export const fakeHttpInterceptor: HttpInterceptorFn = (req, next) => {
       return { status: 200, body };
     });
   }
+  if (req.method === 'POST' && url === REST.logout) {
+    return respond(() => ({ status: 204, body: null }));
+  }
   if (req.method === 'GET' && url === REST.decks) {
     return respond(() => ({ status: 200, body: FAKE_DECKS }));
   }

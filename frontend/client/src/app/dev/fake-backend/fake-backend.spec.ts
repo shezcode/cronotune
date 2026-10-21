@@ -105,7 +105,8 @@ describe('fake backend', () => {
     await expect(s.auth.register('ann@example.com', 'Other-pass1', 'Ann 2')).rejects.toMatchObject({ status: 409 });
     await expect(s.auth.login('ann@example.com', 'wrong-pass')).rejects.toMatchObject({ status: 401 });
 
-    s.auth.clear();
+    await s.auth.logout();
+    expect(s.auth.hasSession()).toBe(false);
     await s.auth.login('ann@example.com', 'Hunter22');
     expect(s.auth.currentPlayerId()).toBe(id);
   });
