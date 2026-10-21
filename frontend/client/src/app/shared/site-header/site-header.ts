@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Button } from '../ui/button/button';
 
 const LINKS = [
   { path: '/play', label: 'Play' },
@@ -10,7 +11,7 @@ const LINKS = [
 /** Sticky logged-out site header: inline nav at the wide layout, a toggled menu panel on phones. */
 @Component({
   selector: 'app-site-header',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, Button],
   styleUrl: './site-header.css',
   template: `
     <header class="site-header">
@@ -29,13 +30,14 @@ const LINKS = [
           </ul>
         </nav>
         <div class="wide-only actions">
-          <a class="button press" routerLink="/login">Log in</a>
-          <a class="button primary press" routerLink="/play">Play now</a>
+          <a appButton routerLink="/login">Log in</a>
+          <a appButton variant="primary" routerLink="/play">Play now</a>
         </div>
 
         <button
           type="button"
-          class="menu-toggle press"
+          appButton
+          class="menu-toggle"
           aria-controls="site-menu"
           [attr.aria-expanded]="open()"
           (click)="open.update((o) => !o)"
@@ -61,8 +63,8 @@ const LINKS = [
             }
           </ul>
           <div class="panel-actions">
-            <a class="button" routerLink="/login" (click)="open.set(false)">Log in</a>
-            <a class="button primary" routerLink="/play" (click)="open.set(false)">Play now</a>
+            <a appButton routerLink="/login" (click)="open.set(false)">Log in</a>
+            <a appButton variant="primary" routerLink="/play" (click)="open.set(false)">Play now</a>
           </div>
         </nav>
       }

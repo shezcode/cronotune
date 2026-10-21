@@ -59,3 +59,55 @@ describe('Countdown', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+@Component({
+  imports: [Countdown],
+  template: `<app-countdown [deadlineUtc]="deadline()" [durationSeconds]="duration()" />`,
+})
+class BarHost {
+  deadline = signal<string | null>(null);
+  duration = signal<number | undefined>(undefined);
+}
+
+describe('Countdown bar', () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') }));
+  afterEach(() => vi.useRealTimers());
+
+  function setup(deadline: string, duration?: number) {
+    const fixture = TestBed.createComponent(BarHost);
+    fixture.componentInstance.deadline.set(deadline);
+    fixture.componentInstance.duration.set(duration);
+    fixture.detectChanges();
+    const bar = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="countdown-fill"]')!;
+    const tick = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+    };
+    return { fixture, bar, tick };
+  }
+
+  it('drains with the time left out of the round duration', async () => {
+    const { bar, tick } = setup('2026-01-01T00:00:30Z', 40);
+    expect(bar().style.width).toBe('75%');
+
+    await tick(10_000);
+
+    expect(bar().style.width).toBe('50%');
+  });
+
+  it('starts full when no duration is given', () => {
+    const { bar } = setup('2026-01-01T00:00:30Z');
+    expect(bar().style.width).toBe('100%');
+  });
+
+  it('turns to a warning under 10 seconds and to danger in the last 5', async () => {
+    const { bar, tick } = setup('2026-01-01T00:00:10Z', 30);
+    expect(bar().dataset['level']).toBe('calm');
+
+    await tick(1_000);
+    expect(bar().dataset['level']).toBe('warn');
+
+    await tick(4_000);
+    expect(bar().dataset['level']).toBe('danger');
+  });
+});

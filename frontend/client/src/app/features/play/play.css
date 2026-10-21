@@ -69,20 +69,6 @@ p {
   font-weight: var(--font-weight-bold);
 }
 
-select {
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: var(--font-weight-regular);
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 52px;
-  background: var(--surface-raised);
-  color: var(--ink);
-  border: var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-2) var(--space-3);
-}
-
 .alert {
   background: var(--status-wrong);
   border: var(--border);
@@ -91,41 +77,5 @@ select {
 }
 
 .action {
-  font: inherit;
-  font-size: var(--text-lg);
-  font-weight: var(--font-weight-bold);
   width: 100%;
-  min-height: 56px;
-  background: var(--surface-raised);
-  color: var(--ink);
-  border: var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-hard);
-  cursor: pointer;
-}
-
-.action.yellow {
-  background: var(--accent-yellow);
-}
-
-/* Not ready yet: a dashed outline with no fill or shadow, so it reads as a placeholder, not a button. */
-.action.not-ready {
-  background: transparent;
-  border-style: dashed;
-  box-shadow: none;
-}
-
-.action:disabled {
-  cursor: default;
-}
-
-.press {
-  transition:
-    transform var(--duration-fast) var(--ease-snap),
-    box-shadow var(--duration-fast) var(--ease-snap);
-}
-
-.press:active:not(:disabled) {
-  transform: translate(4px, 4px);
-  box-shadow: none;
 }

@@ -44,16 +44,6 @@ p {
   justify-items: start;
 }
 
-.tag {
-  background: var(--accent-cyan);
-  border: var(--border);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-bold);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
 h1 {
   font-size: clamp(var(--display-md), 13vw, var(--display-xl));
   line-height: 0.95;
@@ -63,44 +53,6 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-}
-
-.button {
-  display: flex;
-  align-items: center;
-  min-height: 56px;
-  box-sizing: border-box;
-  padding: 0 var(--space-6);
-  color: var(--ink);
-  text-decoration: none;
-  font-size: var(--text-lg);
-  font-weight: var(--font-weight-bold);
-  background: var(--surface-raised);
-  border: var(--border);
-  box-shadow: var(--shadow-hard);
-}
-
-.big {
-  box-shadow: var(--shadow-hard-lg);
-}
-
-.primary {
-  background: var(--accent-primary);
-}
-
-.yellow {
-  background: var(--accent-yellow);
-}
-
-.press {
-  transition:
-    transform var(--duration-fast) var(--ease-snap),
-    box-shadow var(--duration-fast) var(--ease-snap);
-}
-
-.press:active {
-  transform: translate(6px, 6px);
-  box-shadow: none;
 }
 
 .hero-visual {
@@ -133,20 +85,9 @@ ol {
 }
 
 li {
-  border: var(--border);
-  box-shadow: var(--shadow-hard);
-  padding: var(--space-5);
   display: grid;
   gap: var(--space-2);
   align-content: start;
-}
-
-.cyan {
-  background: var(--accent-cyan);
-}
-
-.lime {
-  background: var(--accent-lime);
 }
 
 .step-number {
@@ -162,9 +103,6 @@ h3 {
 }
 
 .cta {
-  background: var(--accent-primary);
-  border: var(--border);
-  box-shadow: var(--shadow-hard-lg);
   padding: var(--space-7) var(--space-5);
   display: grid;
   gap: var(--space-5);

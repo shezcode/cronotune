@@ -5,7 +5,7 @@ import { RoomsApi } from '../../../core/api/rooms.api';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { SubmitGuessArgs, YearInterval } from '../../../core/api/contract';
 import { GameStore } from '../../../state/game.store';
-import { Countdown } from '../../../shared/countdown/countdown';
+import { Countdown } from '../../../shared/ui/countdown/countdown';
 import { AudioPlayer } from '../audio-player/audio-player';
 import { GuessPanel } from '../guess-panel/guess-panel';
 import { Reveal } from '../reveal/reveal';

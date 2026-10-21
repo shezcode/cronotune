@@ -7,6 +7,8 @@ import { RoomsApi } from '../../core/api/rooms.api';
 import { DeckDto, RoomCode } from '../../core/api/contract';
 import { GameStore } from '../../state/game.store';
 import { SiteHeader } from '../../shared/site-header/site-header';
+import { Button } from '../../shared/ui/button/button';
+import { Input } from '../../shared/ui/input/input';
 import { ROOM_CODE_LENGTH, ROOM_NOT_FOUND, RoomCodeInput } from './room-code-input';
 
 const TARGET_CARDS = 10;
@@ -16,7 +18,7 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 /** /play: split screen with "host a game" on one side and "join by code" on the other. */
 @Component({
   selector: 'app-play',
-  imports: [SiteHeader, FormRoot, FormField, RoomCodeInput],
+  imports: [SiteHeader, FormRoot, FormField, RoomCodeInput, Button, Input],
   styleUrl: './play.css',
   template: `
     <app-site-header />
@@ -31,7 +33,7 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 
           <label class="field">
             Deck
-            <select data-testid="deck" [formField]="hostForm.deckId">
+            <select appInput data-testid="deck" [formField]="hostForm.deckId">
               @for (deck of decks(); track deck.id) {
                 <option [value]="deck.id">{{ deck.name }} ({{ deck.region }})</option>
               }
@@ -44,9 +46,11 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 
           <button
             type="submit"
-            class="action press"
+            appButton
+            size="lg"
+            class="action"
             data-testid="create-room"
-            [class.not-ready]="hostForm().invalid()"
+            [notReady]="hostForm().invalid()"
             [disabled]="busy() || hostForm().invalid()"
           >
             {{ hostLabel() }}
@@ -73,9 +77,12 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 
           <button
             type="submit"
-            class="action yellow press"
+            appButton
+            variant="yellow"
+            size="lg"
+            class="action"
             data-testid="join-room"
-            [class.not-ready]="!codeComplete()"
+            [notReady]="!codeComplete()"
             [disabled]="busy() || joinForm().invalid()"
           >
             {{ joinLabel() }}
