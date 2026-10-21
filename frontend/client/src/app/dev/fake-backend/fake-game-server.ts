@@ -1,4 +1,5 @@
 import { normalizePlayerName } from '../../core/auth/player-name.service';
+import { passwordProblem } from '../../core/auth/password-rules';
 import { isLegalPlacement } from '../../core/game/placement-intervals';
 import {
   Card,
@@ -127,11 +128,12 @@ export class FakeGameServer {
 
   // ------------------------------------------------------------------ REST
 
-  /** Like Identity: the email is unique (409) and the password needs 8 characters (400). */
+  /** Like Identity: the email is unique (409) and the password follows the server's rules (400). */
   register(email: string, password: string, displayName: string): void {
     const key = accountKey(email);
     if (this.accounts.has(key)) throw new FakeHttpError(409, 'That email is already registered.');
-    if (password.length < 8) throw new FakeHttpError(400, 'Passwords must be at least 8 characters.');
+    const problem = passwordProblem(password);
+    if (problem) throw new FakeHttpError(400, problem);
     this.accounts.set(key, { id: `user-${Math.floor(this.options.random() * 1e9)}`, password, displayName });
   }
 

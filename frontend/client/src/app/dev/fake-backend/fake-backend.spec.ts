@@ -94,18 +94,19 @@ describe('fake backend', () => {
     ).toBe('DJ Ñandú 🎵');
   });
 
-  it('registers and logs in an account like the server: 409 for a taken email, 401 for a wrong password', async () => {
+  it('registers and logs in an account like the server: 400 for a weak password, 409 for a taken email, 401 for a wrong one', async () => {
     const s = setup();
-    await s.auth.register('ann@example.com', 'hunter22', 'Ann');
-    await s.auth.login('ANN@example.com', 'hunter22');
+    await expect(s.auth.register('ann@example.com', 'hunter22', 'Ann')).rejects.toMatchObject({ status: 400 });
+    await s.auth.register('ann@example.com', 'Hunter22', 'Ann');
+    await s.auth.login('ANN@example.com', 'Hunter22');
     expect(s.auth.displayName()).toBe('Ann');
     const id = s.auth.currentPlayerId();
 
-    await expect(s.auth.register('ann@example.com', 'other-pass', 'Ann 2')).rejects.toMatchObject({ status: 409 });
+    await expect(s.auth.register('ann@example.com', 'Other-pass1', 'Ann 2')).rejects.toMatchObject({ status: 409 });
     await expect(s.auth.login('ann@example.com', 'wrong-pass')).rejects.toMatchObject({ status: 401 });
 
     s.auth.clear();
-    await s.auth.login('ann@example.com', 'hunter22');
+    await s.auth.login('ann@example.com', 'Hunter22');
     expect(s.auth.currentPlayerId()).toBe(id);
   });
 
