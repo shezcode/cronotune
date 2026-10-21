@@ -19,16 +19,20 @@ import { PlayerDto, RoundResolvedEvent } from '../../../core/api/contract';
         <p class="title">{{ r.track.title }}</p>
         <p class="artist">{{ r.track.artist }}</p>
         <p class="outcome" data-testid="outcome" [attr.data-outcome]="r.outcome" role="status">
-          <app-stamp aria-hidden="true" [verdict]="r.outcome === 'Correct' ? 'correct' : 'wrong'" />
+          <app-stamp
+            size="sm"
+            aria-hidden="true"
+            [verdict]="r.outcome === 'Correct' ? 'correct' : 'wrong'"
+          />
           <span class="outcome-text">{{
             r.outcome === 'Correct' ? '✓ Correct' : '✗ Incorrect'
           }}</span>
         </p>
         @if (winnerName(); as name) {
-          <p>{{ name }} keeps the card</p>
+          <p class="award">{{ name }} keeps the card</p>
         }
         @if (r.tokenAwarded) {
-          <p data-testid="token">🪙 Token earned for naming the track!</p>
+          <p class="award" data-testid="token">🪙 Token earned for naming the track!</p>
         }
       </section>
     }

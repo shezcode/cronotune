@@ -3,29 +3,40 @@
 }
 
 .reveal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-3);
   text-align: center;
   overflow-wrap: anywhere;
+  overflow: clip;
 }
 
 .year {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--display-xl);
+  font-size: var(--display-md);
   line-height: var(--line-height-tight);
 }
 
 .title {
-  margin: var(--space-3) 0 0;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: var(--space-2) 0 0;
   font-size: var(--text-xl);
   font-weight: var(--font-weight-bold);
 }
 
 .artist {
-  margin: 0 0 var(--space-5);
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .outcome {
-  margin: var(--space-6) 0;
+  grid-column: 2;
+  grid-row: 1;
+  margin: var(--space-3) 0;
 }
 
 /* Preserve the existing announcement while the visual verdict comes from Stamp. */
@@ -36,4 +47,9 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.award {
+  grid-column: 1 / -1;
+  margin: var(--space-2) 0 0;
 }

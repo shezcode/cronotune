@@ -16,11 +16,15 @@ import { placementIntervals } from '../../../core/game/placement-intervals';
   styleUrl: './timeline.css',
   template: `
     <div cdkDropListGroup class="timeline">
-      <div cdkDropList cdkDropListData="source" class="source" [cdkDropListDisabled]="disabled()">
-        <div cdkDrag class="mystery-track" [cdkDragDisabled]="disabled()" aria-hidden="true">?</div>
-      </div>
+      @if (showPlacement()) {
+        <div cdkDropList cdkDropListData="source" class="source" [cdkDropListDisabled]="disabled()">
+          <div cdkDrag class="mystery-track" [cdkDragDisabled]="disabled()" aria-hidden="true">
+            ?
+          </div>
+        </div>
+      }
 
-      <ol class="track" aria-label="Your timeline">
+      <ol class="track" tabindex="0" aria-label="Your timeline">
         @for (zone of zones(); track $index; let i = $index) {
           <li class="slot">
             <button
@@ -49,17 +53,19 @@ import { placementIntervals } from '../../../core/game/placement-intervals';
         }
       </ol>
 
-      <button
-        type="button"
-        appButton
-        variant="primary"
-        data-testid="confirm"
-        class="confirm"
-        [disabled]="disabled() || selected() === null"
-        (click)="confirm()"
-      >
-        Place card here
-      </button>
+      @if (showPlacement()) {
+        <button
+          type="button"
+          appButton
+          variant="primary"
+          data-testid="confirm"
+          class="confirm"
+          [disabled]="disabled() || selected() === null"
+          (click)="confirm()"
+        >
+          Place card here
+        </button>
+      }
     </div>
   `,
 })
@@ -67,6 +73,8 @@ export class Timeline {
   /** The owned cards (any order; zones are derived from their years). */
   readonly cards = input.required<readonly Card[]>();
   readonly disabled = input(false);
+  /** Resolved rounds keep owned Cards visible without offering another placement. */
+  readonly showPlacement = input(true);
   /** Emits exactly the payload `SubmitPlacement` needs. */
   readonly placed = output<YearInterval>();
 

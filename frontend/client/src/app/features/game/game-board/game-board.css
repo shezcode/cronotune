@@ -1,9 +1,9 @@
 .board {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-4);
   max-width: 90rem;
   margin: 0 auto;
-  padding: var(--space-5) var(--space-4) var(--space-7);
+  padding: var(--space-3) var(--space-4) var(--space-5);
 }
 
 header {
@@ -19,7 +19,7 @@ h1 {
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: var(--display-md);
+  font-size: var(--display-sm);
   line-height: var(--line-height-tight);
   text-transform: uppercase;
 }
@@ -32,12 +32,14 @@ header p {
 .controls {
   display: grid;
   align-content: start;
-  gap: var(--space-5);
+  gap: var(--space-3);
   min-width: 0;
 }
 
-app-timeline {
-  grid-row: 2;
+.round-area {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .scoreboard {
@@ -73,9 +75,17 @@ app-timeline {
     grid-template-columns: minmax(0, 1fr) 20rem;
   }
 
+  .round-area {
+    display: contents;
+  }
+
   header,
   app-timeline {
     grid-column: 1 / -1;
+  }
+
+  app-timeline {
+    grid-row: 2;
   }
 
   .controls {
