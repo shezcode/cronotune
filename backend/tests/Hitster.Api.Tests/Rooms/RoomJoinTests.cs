@@ -80,6 +80,37 @@ public sealed class RoomJoinTests : IClassFixture<TestDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task Join_WithAPreferredName_UsesItForANewSeatAndKeepsAnExistingSeatsName()
+    {
+        var creator = await NewGuestAsync();
+        var (code, _) = await CreateRoomAsync(creator, (await AddDeckAsync()).Id);
+        var first = await creator.Client.PostAsJsonAsync($"/api/rooms/{code}/join", new { displayName = "  DJ Ñandú 🎵  " });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var body = await first.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("DJ Ñandú 🎵", Assert.Single(body.GetProperty("players").EnumerateArray()).GetProperty("displayName").GetString());
+        var again = await creator.Client.PostAsJsonAsync($"/api/rooms/{code}/join", new { displayName = "Stale device preference" });
+        var rejoined = await again.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(body.GetProperty("playerId").GetGuid(), rejoined.GetProperty("playerId").GetGuid());
+        Assert.Equal("DJ Ñandú 🎵", Assert.Single(rejoined.GetProperty("players").EnumerateArray()).GetProperty("displayName").GetString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("x")]
+    [InlineData("123456789012345678901234567890123")]
+    [InlineData("DJ\nName")]
+    public async Task Join_WithAnInvalidPreferredName_DoesNotCreateASeat(string displayName)
+    {
+        var creator = await NewGuestAsync();
+        var (code, _) = await CreateRoomAsync(creator, (await AddDeckAsync()).Id);
+        var response = await creator.Client.PostAsJsonAsync($"/api/rooms/{code}/join", new { displayName });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var lobby = await creator.Client.GetFromJsonAsync<JsonElement>($"/api/rooms/{code}");
+        Assert.Empty(lobby.GetProperty("players").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Join_SeatsTheCallerAndReturnsTheLobby()
     {
         var creator = await NewGuestAsync();

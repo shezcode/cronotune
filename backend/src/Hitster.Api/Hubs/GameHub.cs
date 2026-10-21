@@ -16,6 +16,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public sealed record JoinRoomRequest(string RoomCode);
 
+    public sealed record SetDisplayNameRequest(string? DisplayName);
+
     public sealed record SetReadyRequest(bool Ready);
 
     public sealed record SubmitGuessRequest(string? Title, string? Artist);
@@ -60,6 +62,9 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, group);
         }
     }
+
+    public Task SetDisplayName(SetDisplayNameRequest? request) =>
+        AsAttachedSeatAsync(seat => coordinator.SetDisplayNameAsync(seat, request?.DisplayName));
 
     public Task SetReady(SetReadyRequest request) =>
         AsAttachedSeatAsync(seat => coordinator.SetReadyAsync(seat, request.Ready));

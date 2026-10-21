@@ -27,7 +27,7 @@ public class GamePlayer
     // The durable identity this seat belongs to: the user id or the guest id (CONTEXT.md "Identity id").
     public Guid IdentityId => UserId ?? GuestId!.Value;
 
-    public required string DisplayName { get; init; }
+    public required string DisplayName { get; set; }
 
     public required int TurnOrder { get; init; }
 

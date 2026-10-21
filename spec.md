@@ -299,6 +299,12 @@ GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, tar
 All in-game actions go over SignalR, not REST. These three endpoints exist only to get a player into the
 hub with a valid session.
 
+Players may supply an optional `{ displayName }` body when joining over REST. It uses the same
+validation as `SetDisplayName` and names a new Seat; an existing Seat keeps its live name. Omitting
+the body keeps the token's default name. The client remembers an explicitly saved name on the device
+independently of the guest session, and supplies it when joining future rooms. A Lobby edit updates
+Live truth and the room roster; it does not rename a registered account. Names are fixed once play starts.
+
 ### Audio
 
 ```
@@ -337,6 +343,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 |---|---|---|
 | `JoinRoom` | `{ roomCode }` | Needs a seat from REST join (`GameError` otherwise); attaches the connection, adds to SignalR group, broadcasts `PlayerJoined`. One live connection per seat: a newer one replaces the old |
 | `LeaveRoom` | — | |
+| `SetDisplayName` | `{ displayName }` | Lobby only, caller’s seat only. Trimmed to 2–32 characters, no control characters; invalid input returns `InvalidDisplayName` |
 | `SetReady` | `{ ready }` | Lobby only. The host is ready from the moment of seating |
 | `StartGame` | — | Host only, ≥2 seats, every seat connected and ready |
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
@@ -350,6 +357,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `PlayerJoined` | `{ playerId, displayName, turnOrder }` | room |
 | `PlayerLeft` | `{ playerId }` | room |
 | `PlayerConnectionChanged` | `{ playerId, isConnected }` | room |
+| `PlayerNameChanged` | `{ playerId, displayName }` | room, including caller |
 | `PlayerReadyChanged` | `{ playerId, ready }` | room |
 | `HostChanged` | `{ playerId }` | room |
 | `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |

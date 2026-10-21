@@ -36,6 +36,9 @@ export class FakeServerHubConnection implements HubConnectionLike {
       case HubMethod.LeaveRoom:
         this.server.leaveHub(me);
         break;
+      case HubMethod.SetDisplayName:
+        this.server.setDisplayName(me, (arg as { displayName: string }).displayName);
+        break;
       case HubMethod.SetReady:
         this.server.setReady(me, (arg as { ready: boolean }).ready);
         break;

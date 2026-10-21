@@ -69,6 +69,10 @@ export class SignalrService {
     return this.send(HubMethod.LeaveRoom);
   }
 
+  setDisplayName(displayName: string): Promise<void> {
+    return this.send(HubMethod.SetDisplayName, { displayName });
+  }
+
   setReady(ready: boolean): Promise<void> {
     return this.send(HubMethod.SetReady, { ready });
   }

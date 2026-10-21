@@ -393,6 +393,59 @@ public sealed class GameCoordinatorTests
         Assert.False(lockFreeDuringPublish);
     }
 
+    [Fact]
+    public async Task SetDisplayName_ChangesOnlyTheAttachedSeatAndBroadcastsTheTrimmedName()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        var events = await _coordinator.SetDisplayNameAsync(guest, "  DJ Ñandú 🎵  ");
+        Assert.Equal<GameEvent>([new PlayerNameChanged(guest.SeatId, "DJ Ñandú 🎵")], events);
+        Assert.Equal("DJ Ñandú 🎵", session.FindSeat(guest.SeatId)!.DisplayName);
+        Assert.Equal("Host", session.FindSeat(host.SeatId)!.DisplayName);
+        Assert.True(session.FindSeat(guest.SeatId)!.IsReady);
+        Assert.Equal(Audience.Room, Assert.Single(events).Audience);
+        Assert.Equal(events, _publisher.Published.Last().Events);
+
+        await _coordinator.SetDisplayNameAsync(host, "New host");
+        var started = (await _coordinator.StartGameAsync(host)).OfType<GameStarted>().Single();
+        Assert.Contains(started.Players, p => p.PlayerId == guest.SeatId && p.DisplayName == "DJ Ñandú 🎵");
+        Assert.Contains(started.Players, p => p.PlayerId == host.SeatId && p.DisplayName == "New host");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("x")]
+    [InlineData("123456789012345678901234567890123")]
+    [InlineData("DJ\nName")]
+    public async Task SetDisplayName_InvalidNamesLeaveTheRosterUnchanged(string? name)
+    {
+        var (session, _, guest) = await ReadyLobbyAsync();
+        AssertError(await _coordinator.SetDisplayNameAsync(guest, name), GameErrorCodes.InvalidDisplayName);
+        Assert.Equal("Guest", session.FindSeat(guest.SeatId)!.DisplayName);
+    }
+
+    [Fact]
+    public async Task SetDisplayName_CannotBeChangedAfterStarting()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        AssertError(await _coordinator.SetDisplayNameAsync(guest, "Too late"), GameErrorCodes.GameAlreadyStarted);
+        Assert.Equal("Guest", session.FindSeat(guest.SeatId)!.DisplayName);
+    }
+
+    [Fact]
+    public async Task SetDisplayName_RejectsAnEvictedConnectionAndRetainsTheNameOnReattach()
+    {
+        var (session, _, guest) = await ReadyLobbyAsync();
+        await _coordinator.SetDisplayNameAsync(guest, "Chosen name");
+        var rejoined = await _coordinator.JoinRoomAsync(session.RoomCode,
+            session.FindSeat(guest.SeatId)!.IdentityId, "new-connection");
+        Assert.Contains(rejoined.Events, e => e is PlayerJoined { DisplayName: "Chosen name" });
+        AssertError(await _coordinator.SetDisplayNameAsync(guest, "Evicted"), GameErrorCodes.SeatTakenOver);
+        Assert.Equal("Chosen name", session.FindSeat(guest.SeatId)!.DisplayName);
+    }
+
     // ---------------------------------------------------------------- SetReady
 
     [Fact]

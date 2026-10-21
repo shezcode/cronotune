@@ -49,6 +49,8 @@ public sealed record PlayerLeft(Guid PlayerId) : GameEvent(Audience.Room);
 
 public sealed record PlayerConnectionChanged(Guid PlayerId, bool IsConnected) : GameEvent(Audience.Room);
 
+public sealed record PlayerNameChanged(Guid PlayerId, string DisplayName) : GameEvent(Audience.Room);
+
 public sealed record PlayerReadyChanged(Guid PlayerId, bool Ready) : GameEvent(Audience.Room);
 
 // PlayerId is null when the host's seat left the lobby: the room has no host until the creator joins again.
@@ -103,6 +105,7 @@ public sealed record GameError(string Code, string Message) : GameEvent(Audience
 // is not here: REST join answers a full room with 409 and the hub never seats anyone.
 public static class GameErrorCodes
 {
+    public const string InvalidDisplayName = "InvalidDisplayName";
     public const string SkipNotAllowed = nameof(SkipNotAllowed);
     public const string PlacementNotAllowed = nameof(PlacementNotAllowed);
     public const string InvalidPlacement = nameof(InvalidPlacement);
