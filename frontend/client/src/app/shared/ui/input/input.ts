@@ -76,6 +76,9 @@ import { Component } from '@angular/core';
 
       :host(select)::picker(select) {
         box-sizing: border-box;
+        /* Always open below the select; a long list scrolls in the space left rather than flipping over the form. */
+        position-area: block-end;
+        position-try-fallbacks: none;
         margin-block: var(--space-2);
         padding: 0;
         color: var(--ink);
@@ -87,6 +90,7 @@ import { Component } from '@angular/core';
 
       /* The options belong to the host component's template, so only ::ng-deep reaches them. */
       :host(select) ::ng-deep option {
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -101,6 +105,12 @@ import { Component } from '@angular/core';
         border-top: var(--border);
       }
 
+      /* Before the hover rule, so the highlight still shows on the selected option. */
+      :host(select) ::ng-deep option:checked {
+        font-weight: var(--font-weight-bold);
+        background: var(--accent-cyan);
+      }
+
       :host(select) ::ng-deep option:hover,
       :host(select) ::ng-deep option:focus-visible {
         background: var(--accent-yellow);
@@ -111,13 +121,9 @@ import { Component } from '@angular/core';
         outline-offset: calc(-1 * var(--focus-ring-width));
       }
 
-      :host(select) ::ng-deep option:checked {
-        font-weight: var(--font-weight-bold);
-        background: var(--accent-cyan);
-      }
-
+      /* The empty alt keeps screen readers from announcing the tick; the option's checked state already says it. */
       :host(select) ::ng-deep option::checkmark {
-        content: '✓';
+        content: '✓' / '';
         order: 1;
       }
     }
