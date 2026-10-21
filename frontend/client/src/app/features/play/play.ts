@@ -1,6 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { form, FormField, FormRoot, required, TreeValidationResult, validate } from '@angular/forms/signals';
+import {
+  form,
+  FormField,
+  FormRoot,
+  required,
+  TreeValidationResult,
+  validate,
+} from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
@@ -47,6 +54,7 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
           <button
             type="submit"
             appButton
+            variant="primary"
             size="lg"
             class="action"
             data-testid="create-room"
@@ -125,12 +133,22 @@ export class Play {
     computation: () => null,
   });
 
-  protected readonly busy = computed(() => this.hostForm().submitting() || this.joinForm().submitting());
+  protected readonly busy = computed(
+    () => this.hostForm().submitting() || this.joinForm().submitting(),
+  );
   protected readonly codeComplete = computed(
-    () => !this.joinForm.code().errors().some((e) => e.kind === CODE_INCOMPLETE),
+    () =>
+      !this.joinForm
+        .code()
+        .errors()
+        .some((e) => e.kind === CODE_INCOMPLETE),
   );
   protected readonly joinAlert = computed(
-    () => this.joinForm.code().errors().find((e) => e.kind === ROOM_NOT_FOUND)?.message ?? this.joinError(),
+    () =>
+      this.joinForm
+        .code()
+        .errors()
+        .find((e) => e.kind === ROOM_NOT_FOUND)?.message ?? this.joinError(),
   );
   protected readonly hostLabel = computed(() => {
     if (this.hostForm().submitting()) return 'Creating room…';
@@ -166,7 +184,11 @@ export class Play {
     } catch (e) {
       if (e instanceof HttpErrorResponse && e.status === 404) {
         // A field error: it clears as soon as the code changes, and resubmitting the same code is blocked.
-        return { kind: ROOM_NOT_FOUND, message: 'No room with that code. Check it and try again.', fieldTree: this.joinForm.code };
+        return {
+          kind: ROOM_NOT_FOUND,
+          message: 'No room with that code. Check it and try again.',
+          fieldTree: this.joinForm.code,
+        };
       }
       this.joinError.set(SOMETHING_WENT_WRONG);
     }

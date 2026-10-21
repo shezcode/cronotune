@@ -7,14 +7,13 @@
 /* The ink background shows through the gap as the rule between the two panels. */
 .split {
   flex: 1;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--border-width);
   background: var(--ink);
 }
 
 .panel {
-  flex: 1 1 320px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -78,4 +77,10 @@ p {
 
 .action {
   width: 100%;
+}
+
+@media (min-width: 60rem) {
+  .split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
