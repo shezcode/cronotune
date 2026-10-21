@@ -128,6 +128,22 @@
 /* Ten cards + eleven 24px AA targets + twenty 4px gaps fit at 60rem.
    Card widths stay fixed for longer timelines, which then scroll in the same row. */
 @media (min-width: 60rem) {
+  .timeline {
+    grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  }
+
+  .source {
+    grid-column: 2;
+  }
+
+  .confirm {
+    grid-column: 3;
+  }
+
+  .track {
+    justify-content: safe center;
+  }
+
   .card-slot {
     width: calc((100% - 344px) / 10);
   }
