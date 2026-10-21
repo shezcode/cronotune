@@ -3,6 +3,7 @@ using Hitster.Tools.Csv;
 using Hitster.Tools.Deezer;
 using Hitster.Tools.MusicBrainz;
 using Hitster.Tools.Spotify;
+using Hitster.Tools.Wikidata;
 using Hitster.Tools.Tests.TestInfrastructure;
 
 namespace Hitster.Tools.Tests.Commands;
@@ -73,6 +74,7 @@ public sealed class ImportCommandTests : IDisposable
             new SpotifyPlaylistReader(http),
             new DeezerClient(http),
             new MusicBrainzClient(http),
+            new WikidataClient(http),
             () => throw new InvalidOperationException("only seed uses the database"));
         return root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }

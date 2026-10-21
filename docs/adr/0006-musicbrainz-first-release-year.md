@@ -1,6 +1,6 @@
 # MusicBrainz's first-release year is primary, confirmed by a streaming source
 
-Supersedes docs/adr/0005.
+Supersedes docs/adr/0005. Superseded by docs/adr/0008.
 
 ADR-0005 trusted Spotify's year whenever it was the earlier of Spotify's and Deezer's. Play-testing the first
 real decks (2026-10) showed that both services date the *release* they carry, and for older songs that is

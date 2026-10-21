@@ -6,6 +6,7 @@ using Hitster.Tools.Csv;
 using Hitster.Tools.Deezer;
 using Hitster.Tools.MusicBrainz;
 using Hitster.Tools.Spotify;
+using Hitster.Tools.Wikidata;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hitster.Api.Tests.Seeding;
@@ -24,6 +25,7 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
             Row("billie-jean", deezerReleaseDate: "2009-10-26", spotifyReleaseDate: "1982-11-30", musicBrainzReleaseDate: "1982-11-29"),
             Row("amore", deezerReleaseDate: "2015-01-01", spotifyReleaseDate: "2009", musicBrainzReleaseDate: "1953"), // both compilations
             Row("no-musicbrainz", deezerReleaseDate: "1975-11-21", spotifyReleaseDate: "1975"),
+            Row("wikidata", deezerReleaseDate: "2011-01-01", spotifyReleaseDate: "1975", wikidataReleaseDate: "1975-06"),
             Row("not-accepted", deezerReleaseDate: "1960-01-01", spotifyReleaseDate: "2005-05", accepted: false, musicBrainzReleaseDate: "1960"),
             Row("no-year", deezerReleaseDate: null, spotifyReleaseDate: ""));
 
@@ -32,12 +34,13 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
         Assert.True(exitCode == 0, _error.ToString());
         await using var context = database.CreateDbContext();
         var tracks = await context.Tracks
-            .Where(t => new[] { "billie-jean", "amore", "no-musicbrainz", "not-accepted" }.Contains(t.SpotifyId))
+            .Where(t => new[] { "billie-jean", "amore", "no-musicbrainz", "wikidata", "not-accepted" }.Contains(t.SpotifyId))
             .ToDictionaryAsync(t => t.SpotifyId);
         Assert.Equal((1982, YearSource.MusicBrainz, true, 1000L), Summary(tracks["billie-jean"]));
         Assert.Equal((1953, YearSource.MusicBrainz, false, 1000L), Summary(tracks["amore"]));
-        Assert.Equal((1975, YearSource.Deezer, false, 1000L), Summary(tracks["no-musicbrainz"]));
-        // A rejected candidate's id and date are not trusted: unplayable, and its date can't confirm MusicBrainz's.
+        Assert.Equal((1975, YearSource.Spotify, false, 1000L), Summary(tracks["no-musicbrainz"])); // may be one compilation
+        Assert.Equal((1975, YearSource.Wikidata, true, 1000L), Summary(tracks["wikidata"]));
+        // A rejected candidate's id and date are not trusted: unplayable, and its date gets no vote.
         Assert.Equal((1960, YearSource.MusicBrainz, false, (long?)null), Summary(tracks["not-accepted"]));
         Assert.False(await context.Tracks.AnyAsync(t => t.SpotifyId == "no-year"));
 
@@ -167,12 +170,14 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private static MatchedTrack Row(
-        string spotifyId, string? deezerReleaseDate, string? spotifyReleaseDate, bool accepted = true, string? musicBrainzReleaseDate = null) =>
+        string spotifyId, string? deezerReleaseDate, string? spotifyReleaseDate, bool accepted = true, string? musicBrainzReleaseDate = null,
+        string? wikidataReleaseDate = null) =>
         new(spotifyId, Title: "Title", Artist: "Artist", spotifyReleaseDate, DurationMs: 200_000,
             DeezerId: 1000, DeezerTitle: "Title", DeezerArtist: "Artist", DeezerDurationMs: 200_000, deezerReleaseDate,
             MatchConfidence: accepted ? 0.97 : 0.4, accepted)
         {
             MusicBrainzReleaseDate = musicBrainzReleaseDate,
+            WikidataReleaseDate = wikidataReleaseDate,
         };
 
     private static (int, YearSource, bool, long?) Summary(Track track) => (track.ReleaseYear, track.YearSource, track.YearVerified, track.DeezerId);
@@ -199,6 +204,7 @@ public sealed class SeedCommandTests(TestDatabase database) : IClassFixture<Test
             new SpotifyPlaylistReader(http),
             new DeezerClient(http),
             new MusicBrainzClient(http),
+            new WikidataClient(http),
             database.CreateServices);
         return root.Parse(["seed", matchedPath, "--playlist", playlist, "--deck", deckName, "--region", region, .. extra])
             .InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
