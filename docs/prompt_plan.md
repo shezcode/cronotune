@@ -13,9 +13,9 @@
 
 ## Progress
 
-**55 of 60 steps done (92%).** Last updated 2026-10-20.
+**56 of 60 steps done (93%).** Last updated 2026-10-21.
 
-**Next up: Step 12.4 (Environment and CORS wiring).** CI is green in GitHub Actions on both jobs as of step 12.1 (PR #8). The backend (chunks 0–9) and the frontend (chunks 10–11, with integration Gates A–D in `docs/frontend_plan.md`) are complete: the MVP is feature-complete on both ends. Human-only manual checks remain (listed under "Found at Gate D" in `docs/frontend_plan.md`).
+**Next up: Step 13.1 (Stats and history endpoints)**, post-MVP. Chunk 12 is done: `docker compose -f docker-compose.prod.yml` runs the whole app (migrations at startup, a one-off `seeder`, one NPM proxy host), verified end to end on a local copy of the stack; the first real VPS deploy follows `docs/deployment.md` → "First deploy". CI is green in GitHub Actions on both jobs as of step 12.1 (PR #8). The backend (chunks 0–9) and the frontend (chunks 10–11, with integration Gates A–D in `docs/frontend_plan.md`) are complete: the MVP is feature-complete on both ends. Human-only manual checks remain (listed under "Found at Gate D" in `docs/frontend_plan.md`).
 
 Every step in §4 carries a status line: **DONE** (with its commit), **NEXT UP**, or **to do**. Each
 finished step was built test-first, reviewed on two axes (coding standards and spec conformance), fixed,
@@ -45,7 +45,7 @@ self-contained work.
 | 9 | Reconnect & disconnect handling | 4/4 | DONE |
 | 10 | Frontend foundations | 5/5 | DONE |
 | 11 | Frontend game board | 5/5 | DONE |
-| 12 | Deployment & CI hardening | 1/4 | in progress |
+| 12 | Deployment & CI hardening | 4/4 | DONE |
 | 13 | Stats, history, admin (post-MVP; cut per spec §13 if behind schedule) | 0/4 | not started |
 
 ### Step checklist
@@ -145,7 +145,7 @@ Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 
 - [x] 12.1 CI correctness re-check · `0f05f81`
 - [x] 12.2 Production image builds `[sonnet]`
 - [x] 12.3 Nginx Proxy Manager / WebSocket configuration notes `[sonnet]`
-- [ ] 12.4 Environment and CORS wiring `[sonnet]`
+- [x] 12.4 Environment and CORS wiring `[sonnet]`
 
 **Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule)**
 
@@ -159,9 +159,9 @@ Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 
 | Check | Result |
 |---|---|
 | Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
-| Domain unit tests (`Hitster.Domain.Tests`) | 154 passing |
-| Seeder tests (`Hitster.Tools.Tests`) | 25 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 323 passing, in GitHub Actions too (step 12.1): most against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport), the rest in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
+| Domain unit tests (`Hitster.Domain.Tests`) | 165 passing |
+| Seeder tests (`Hitster.Tools.Tests`) | 34 passing, HTTP and browser stubbed |
+| Database integration tests (`Hitster.Api.Tests`) | 352 passing, in GitHub Actions too (step 12.1): most against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport), the rest in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | 220 Vitest tests passing and `npm run build` green at Gate D; the fake backend (F2) and the smoke scripts replace the manual two-tab game (see `docs/frontend_plan.md`) |
@@ -217,6 +217,7 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 11.2 (Gate C) | `GET /api/audio/{token}` stays anonymous: the audio token is an opaque 90 s GUID streamed as `audio/mpeg`, never redirected | An `<audio src>` cannot send a bearer header (spec §6, §9); a smoke run found no `Location`, upstream header, `dzcdn.net` URL or track identity in any response or event before `RoundResolved` |
 | 11.4/11.5 (Gate C) | Results rank by the server's `finalRank`, which is competition ranking (1, 2, 2, 4) with the winner first; `winnerId` is `null` for a tied lead or an abandoned game | The standings are `{ playerId, cards, finalRank }`; the client never computes a winner or a rank |
 | 11.5 (Gate D) | The guess lock lives in the store and survives a same-turn reconnect; a snapshot has no `roundId` and no guess/skip flag, so the server's `GuessAlreadySubmitted` / `SkipNotAllowed` are read as the answer; after a snapshot taken between turns the board asks the room status and ends on `Finished` / `Abandoned`; `SignalrService` rejoins when the tab becomes visible after the retries gave up | `GameState` is sent for any non-lobby phase and carries no phase, a guess or a skip; no result is resent; a locked phone outlasts SignalR's ~2 minute retries while the seat survives the 2 minute grace. No backend change was needed |
+| 12.4 | The client container proxies `/api` and `/hubs` to `api:8080`, so production is one origin behind one NPM proxy host (ADR-0009); CORS is still configured but refuses `*` and malformed origins at startup in every environment; the API migrates at startup when `Database__MigrateOnStartup` is set; the catalogue is loaded by a `seeder` image run as a one-off compose service; connection strings disable GSS encryption | Baking an API URL into the bundle ties an image to a domain and makes every request cross-origin; nothing else migrated the production database, and Postgres is reachable only on the internal network; Npgsql otherwise logs a libgssapi error per connection in the slim .NET images |
 
 ### Open questions for you
 
@@ -1868,7 +1869,7 @@ This closes chunk 11. The MVP — everything in spec §13's "never cut" and "pro
 is now feature-complete on both ends.
 ```
 
-### Chunk 12 — Deployment & CI hardening · in progress (3/4)
+### Chunk 12 — Deployment & CI hardening · DONE (4/4)
 
 **Step 12.1 · DONE** `[sonnet]` · commit `0f05f81`
 
@@ -1923,7 +1924,18 @@ note on what it looks like when it's silently falling back to long-polling, so f
 failure mode fast.
 ```
 
-**Step 12.4 · to do** `[sonnet]`
+**Step 12.4 · DONE** `[sonnet]`
+
+Result: `Cors__AllowedOrigins` is read eagerly (`Hitster.Api/CorsOrigins.cs`): comma-separated exact origins, a
+trailing slash dropped, and a wildcard or a value with a path stops the host at startup in every environment.
+`Deployment/CorsTests` covers allowed and refused origins on REST and the hub's negotiate, and asserts the Production
+settings configure no wildcard. Going further than the prompt, so the compose file runs the app unaided (ADR-0009):
+the client's nginx proxies `/api` and `/hubs` (one origin, one NPM proxy host, `apiBase` stays `''`); the API migrates
+at startup behind `Database__MigrateOnStartup` (`Deployment/MigrateOnStartupTests`) and its healthcheck waits for
+that; a `hitster-seeder` image (built by CI) seeds the three committed decks with `docker compose run --rm seeder`;
+`.env.example` lists every variable; `deploy.sh` records the tag in the server's `.env`. Checked locally with
+`docker-compose.local.yml`: the stack starts from an empty volume, the seeder makes the same three active decks as
+dev, and a scripted two-guest game through `localhost:8080` connects over WebSockets, starts, and streams a preview.
 
 ```text
 Step 12.4 — Environment and CORS wiring.
@@ -1941,7 +1953,7 @@ This closes chunk 12 — spec §12's Week 11 milestone, "live at a public URL."
 
 ### Chunk 13 — Stats, history, admin (post-MVP; cut per spec §13 if behind schedule) · not started (0/4)
 
-**Step 13.1 · to do** `[sonnet]`
+**Step 13.1 · NEXT UP** `[sonnet]`
 
 ```text
 Step 13.1 — Stats and history endpoints.

@@ -1,12 +1,15 @@
 using System.Text;
+using Hitster.Api;
 using Hitster.Api.Hubs;
 using Hitster.Api.BackgroundServices;
 using Hitster.Application.Auth;
 using Hitster.Application.Game;
 using Hitster.Infrastructure;
+using Hitster.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -66,6 +69,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 
+// The production client proxies /api and /hubs on its own origin (frontend/client/nginx.conf), so this only matters
+// when a browser reaches the API from another origin. Credentials are allowed for SignalR's negotiate request.
+var corsOrigins = CorsOrigins.Read(builder.Configuration);
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(corsOrigins)
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
 // Every endpoint needs a token unless it opts out with [AllowAnonymous] (spec.md §6). This covers the hub too.
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -78,7 +90,16 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
 }
 
+// Nothing else migrates the production database (docker-compose.prod.yml sets this); dev and tests migrate their own.
+// EF Core takes a database lock while migrating, so two starting instances can't apply the same migration twice.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<HitsterDbContext>().Database.MigrateAsync();
+}
+
 app.UseHttpsRedirection();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

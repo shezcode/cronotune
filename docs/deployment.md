@@ -1,21 +1,64 @@
 # Deployment notes
 
-The stack is `docker-compose.prod.yml` (api, client, db) behind Nginx Proxy Manager (NPM) on the VPS; see
-spec.md §11. This file records the parts that live in NPM's UI rather than in the repo.
+The stack is `docker-compose.prod.yml` (api, client, db, plus a one-off seeder) behind Nginx Proxy Manager (NPM) on
+the VPS; see spec.md §11 and ADR-0009. This file is the runbook, and records the parts that live in NPM's UI rather
+than in the repo.
 
-## Proxy hosts
+## How the pieces connect
 
-| Proxy host | Forward to | Websockets Support |
-|---|---|---|
-| Client, e.g. `hitster.example.com` | `client:80` | not needed |
-| API, e.g. `api.hitster.example.com` | `api:8080` | **required** |
+```
+browser ──https──> NPM ──> client:80 (nginx) ──┬── static Angular bundle
+                                               ├── /api/*  ──> api:8080
+                                               └── /hubs/* ──> api:8080 (WebSocket)
+                                                   api ──> db:5432 (internal network only)
+```
 
-Both containers sit on the NPM network, so NPM reaches them by service name. The compose file names that network
-`npm_default` but marks the name "VERIFY" (`docker network ls`); the API listens on 8080 (`ASPNETCORE_URLS` in its Dockerfile).
+Only `client` is on NPM's network. Its nginx (`frontend/client/nginx.conf`) proxies `/api` and `/hubs` to the API,
+the same way `ng serve` does with `proxy.conf.json` in development. The browser sees one origin, so `apiBase` is `''`,
+the images carry no URL, and NPM needs a single proxy host. `Cors__AllowedOrigins` is still read (step 12.4), but
+only matters if the API is ever exposed on another origin.
 
-The client container serves static files only and does not proxy `/api` or `/hubs`, so the browser must reach the
-API on its own origin: `apiBase` in `frontend/client/src/environments/environment.production.ts`, which is
-still `''` and gets set with the CORS wiring.
+The API applies pending EF migrations at startup (`Database__MigrateOnStartup`); its healthcheck passes once Kestrel
+listens, which is after migrating.
+
+## First deploy
+
+On the VPS (`willy`), once:
+
+1. **Images.** CI pushes `hitster-api`, `hitster-client` and `hitster-seeder` to GHCR only for a `v*` tag, so push
+   one from your machine: `git tag v0.1.0 && git push origin v0.1.0`, then wait for the "Build and push images" job.
+   New GHCR packages are private: either make each one public (GitHub → Packages → package settings), or on the VPS run
+   `docker login ghcr.io -u shezcode` with a classic token that has only `read:packages`.
+2. **Directory and settings.** `mkdir -p /srv/hitster`, copy `.env.example` there as `.env` and fill it in.
+   Generate secrets with the commands in the file. `NPM_NETWORK` is NPM's network: `docker network ls`, usually
+   `<npm-folder>_default`.
+3. **Start.** From your machine: `./deploy/deploy.sh v0.1.0` (copies the compose file, records the tag in `.env`,
+   pulls, starts). `docker compose -f docker-compose.prod.yml ps` should show `api` as `healthy`.
+4. **Catalogue.** On the VPS, in `/srv/hitster`: `docker compose -f docker-compose.prod.yml run --rm seeder`. It seeds
+   the three committed decks with the reviewed years (`backend/src/Hitster.Tools/seed-catalogue.sh`) and prints one
+   line per deck; all three should say `Active`. Re-running is safe.
+5. **NPM.** Add the proxy host below, then do the browser check in "Verify it is actually a WebSocket".
+
+## Updating
+
+`./deploy/deploy.sh v0.2.0` after CI has pushed that tag. If the catalogue CSVs changed, run the seeder again (step 4).
+Schema changes need nothing: the API migrates when it starts. Postgres data lives in the `hitster_pgdata` volume, which
+`down` keeps (and `down -v` deletes).
+
+## Proxy host
+
+| Proxy host | Forward to | Websockets Support | Advanced |
+|---|---|---|---|
+| e.g. `hitster.example.com`, scheme `http` | `client` port `80` | **required** | read timeout (below) |
+
+Request a Let's Encrypt certificate on the SSL tab and enable Force SSL. Set `CORS_ORIGINS` and `JWT_ISSUER` in `.env`
+to match this hostname.
+
+## Trying the production stack locally
+
+`docker-compose.local.yml` builds the three images from the working tree and publishes the client on
+`http://localhost:8080` in place of NPM (commands in its header). Use it to check a Dockerfile, nginx or compose
+change before tagging.
 
 ## SignalR through NPM (the WebSocket gotcha)
 
@@ -25,10 +68,11 @@ Some setups fail outright instead.
 
 ### 1. Enable Websockets Support
 
-NPM → Hosts → Proxy Hosts → edit the **API** host → Details tab → toggle **Websockets Support** on → Save.
+NPM → Hosts → Proxy Hosts → edit the site's host → Details tab → toggle **Websockets Support** on → Save.
 
 This makes NPM send `Upgrade` / `Connection` headers and use HTTP/1.1 to the upstream. The hub lives at
-`/hubs/game`, so the toggle has to be on the host that serves that path.
+`/hubs/game`, served through the client host, so the toggle goes on that one host. The second hop (client nginx →
+api) already forwards upgrades and has the long timeouts, in `frontend/client/nginx.conf`.
 
 ### 2. Raise the proxy read timeout
 
@@ -67,7 +111,6 @@ timeout kills, and any stall in pings lets the connection die. The raised timeou
 - or one long-lived request of type `eventsource` (Server-Sent Events fallback);
 - in play: events land a beat late, and (long-polling only) requests are cut at the 60 s mark if the timeout wasn't raised.
 
-If you see that, the cause is almost always step 1 (toggle off, or toggled on a different proxy host than the one
-serving `/hubs/game`). Re-check the toggle, save, and reload the page so the client negotiates the transport again.
+If you see that, the cause is almost always step 1 (toggle off on the site's proxy host). Re-check the toggle, save, and reload the page so the client negotiates the transport again.
 
 _Not yet checked against the live NPM instance: written from how nginx, NPM and SignalR behave. Do the browser check on first deploy and correct this file if anything differs._

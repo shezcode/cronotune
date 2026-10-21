@@ -691,16 +691,18 @@ Target: your existing VPS, Docker Compose behind Nginx Proxy Manager.
 ### 11.1 Compose services
 
 ```
-api        ASP.NET Core, ports internal only
+api        ASP.NET Core, ports internal only; applies EF migrations at startup
 db         postgres:16, named volume, not exposed publicly
-client     nginx serving the built Angular bundle
+client     nginx serving the built Angular bundle and proxying /api and /hubs to api
+seeder     one-off (`docker compose run --rm seeder`), loads the committed catalogue
 ```
 
-Both `api` and `client` sit on the NPM proxy network. Postgres stays on an internal network only.
+Only `client` sits on the NPM proxy network, so the site is one origin behind one proxy host (ADR-0009). `api`, `db`
+and `seeder` share an internal network. Runbook: `docs/deployment.md`.
 
 ### 11.2 The gotcha that will cost you an evening
 
-**Nginx Proxy Manager blocks WebSockets by default.** Enable "Websockets Support" on the API proxy host
+**Nginx Proxy Manager blocks WebSockets by default.** Enable "Websockets Support" on the proxy host that serves `/hubs` (the site's only one)
 or SignalR silently falls back to long-polling — or fails outright. Verify in the browser's Network tab
 that the connection shows as `websocket`, not `xhr`.
 
@@ -713,7 +715,10 @@ Also raise the proxy read timeout; the default will kill idle hub connections be
 | `ConnectionStrings__Default` | compose env / `.env`, not committed |
 | `Spotify__ClientId` | seeder only, user-secrets locally; PKCE needs no secret (ADR-0004) |
 | `Jwt__Key`, `Jwt__Issuer` | env |
-| `Cors__AllowedOrigins` | env, exact origin — never `*` in production, it breaks credentialed SignalR |
+| `Cors__AllowedOrigins` | env, exact origins, comma-separated — never `*`, it breaks credentialed SignalR (the API refuses to start with one) |
+| `Database__MigrateOnStartup` | set to `true` by the production compose file only |
+
+Every compose variable is listed, without values, in `.env.example`.
 
 ### 11.4 CI
 
