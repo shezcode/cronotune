@@ -89,6 +89,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
                 : null,
             state.AudioToken,
         },
+        ReturnedToLobby => new { },
         GameError error => new { error.Code, error.Message },
         _ => throw new InvalidOperationException($"No wire shape for {gameEvent.GetType().Name}."),
     };

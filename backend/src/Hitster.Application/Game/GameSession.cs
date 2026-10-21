@@ -32,7 +32,8 @@ public sealed class GameSession
     // GameSessionRegistry.WithSessionAsync.
     internal SemaphoreSlim Gate { get; } = new(1, 1);
 
-    public Guid Id { get; } = Guid.NewGuid();
+    // The audit row of the room's current game; a return to the lobby opens the next game under a new one.
+    public Guid Id { get; private set; } = Guid.NewGuid();
 
     public required RoomCode RoomCode { get; init; }
 
@@ -227,5 +228,49 @@ public sealed class GameSession
         {
             HostSeatId = null;
         }
+    }
+
+    // After a game is over, the room becomes a fresh lobby for the next one under sessionId (CONTEXT.md "Lobby").
+    // Seats still connected are seated again, in the same turn order but under new ids, since game_players rows are
+    // keyed by seat; seats already gone stay behind. Each new seat waits, unattached, for its owner to join it like
+    // any REST-seated one, and host keeps the role. Call under the room's lock.
+    public void ReturnToLobby(Guid sessionId, GamePlayer host)
+    {
+        var staying = _players.Where(player => player.IsConnected).OrderBy(player => player.TurnOrder).ToList();
+        _players.Clear();
+        _connections.Clear();
+        _unattachedSince.Clear();
+        _disconnectedSince.Clear();
+        HostSeatId = null;
+        foreach (var previous in staying)
+        {
+            var seat = new GamePlayer(previous.UserId, previous.GuestId)
+            {
+                DisplayName = previous.DisplayName,
+                TurnOrder = previous.TurnOrder,
+                IsConnected = false,
+            };
+            if (previous == host)
+            {
+                AssignHost(seat);
+            }
+
+            _players.Add(seat);
+            _unattachedSince[seat.Id] = LastActivityAt;
+        }
+
+        Id = sessionId;
+        Phase = GamePhase.Lobby;
+        PhaseDeadline = null;
+        DrawPile = null;
+        CurrentTrack = null;
+        RoundId = null;
+        RoundNumber = 0;
+        ActivePlayerId = null;
+        LastActiveTurnOrder = null;
+        HasSkippedThisTurn = false;
+        PlacementLocked = false;
+        PendingCompletion = null;
+        ResultsSaved = false;
     }
 }

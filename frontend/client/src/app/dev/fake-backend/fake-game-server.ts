@@ -361,6 +361,29 @@ export class FakeGameServer {
     this.resolve(round, claim);
   }
 
+  /** Like the server, but seat ids here are derived from the identity, so they survive the return. */
+  returnToLobby(playerId: PlayerId): void {
+    const room = this.room;
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (!room.ended) return this.error(GameErrorCode.GameNotOver, 'The game is not over yet.');
+    if (room.hostPlayerId !== playerId) {
+      return this.error(GameErrorCode.NotHost, 'Only the host can return the room to the lobby.');
+    }
+    this.dispose();
+    room.sessionId = `session-${Math.floor(this.options.random() * 1e6)}`;
+    room.started = room.ended = room.abandoned = false;
+    // The human's seat waits for their next JoinRoom, ready only as host; the fake lobby always has its bot.
+    room.players = [
+      ...room.players
+        .filter((p) => p.isConnected && p.playerId !== BOT.playerId)
+        .map((p) => ({ ...p, isConnected: false, isReady: p.playerId === playerId })),
+      { ...BOT },
+    ];
+    this.timelines.clear();
+    this.tokens.clear();
+    this.emit('ReturnedToLobby', {});
+  }
+
   /**
    * Stands in for a seat's 2-minute reconnect grace running out (spec §7.6), which no timer here waits for:
    * `PlayerLeft`, `HostChanged` when it was the host's, and `GameEnded` with no winner and no standings once

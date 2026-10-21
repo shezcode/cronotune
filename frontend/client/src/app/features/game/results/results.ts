@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Badge } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
@@ -61,20 +61,42 @@ import { GameStore } from '../../../state/game.store';
         </section>
       }
 
-      <button
-        appButton
-        class="home"
-        variant="primary"
-        size="lg"
-        data-testid="home"
-        (click)="home()"
-      >
-        Back to home
-      </button>
+      <div class="actions">
+        @if (store.amHost()) {
+          <button
+            appButton
+            variant="primary"
+            size="lg"
+            data-testid="back-to-lobby"
+            [disabled]="returning()"
+            (click)="backToLobby()"
+          >
+            Back to lobby
+          </button>
+        } @else {
+          <p class="waiting" role="status" data-testid="waiting-for-host">
+            Waiting for the host to take everyone back to the lobby.
+          </p>
+        }
+        <button
+          appButton
+          [variant]="store.amHost() ? 'secondary' : 'primary'"
+          size="lg"
+          data-testid="home"
+          (click)="home()"
+        >
+          Back to home
+        </button>
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+      </div>
     </main>
   `,
 })
 export class Results {
+  readonly roomCode = input.required<string>();
+
   protected readonly store = inject(GameStore);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
@@ -102,6 +124,35 @@ export class Results {
       })),
   );
   protected readonly hasStandings = computed(() => this.standings().length > 0);
+
+  protected readonly returning = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  constructor() {
+    // The server moves the whole room, so every player follows here, not only the host who asked.
+    effect(() => {
+      if (this.store.returnedToLobby()) void this.router.navigate(['/lobby', this.roomCode()]);
+    });
+
+    effect(() => {
+      const failure = this.store.lastError();
+      if (!failure) return;
+      this.error.set(failure.message);
+      this.returning.set(false);
+      this.store.clearError();
+    });
+  }
+
+  protected async backToLobby(): Promise<void> {
+    this.error.set(null);
+    this.returning.set(true);
+    try {
+      await this.hub.returnToLobby();
+    } catch {
+      this.error.set('Could not reach the game server. Try again.');
+      this.returning.set(false);
+    }
+  }
 
   protected async home(): Promise<void> {
     await this.hub.disconnect();

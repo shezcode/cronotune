@@ -54,6 +54,9 @@ export class FakeServerHubConnection implements HubConnectionLike {
       case HubMethod.UseSkipToken:
         this.server.useSkipToken(me);
         break;
+      case HubMethod.ReturnToLobby:
+        this.server.returnToLobby(me);
+        break;
       default:
         throw new Error(`Fake hub: unknown method ${method}`);
     }

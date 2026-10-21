@@ -98,6 +98,10 @@ public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
 
 public sealed record GameEnded(Guid? WinnerId, IReadOnlyList<PlayerStanding> FinalStandings) : GameEvent(Audience.Room);
 
+// The game is over and the room is a lobby again, with a fresh seat for each player still on the results. Clients
+// learn their new seat by joining again over REST (idempotent on identity), then JoinRoom.
+public sealed record ReturnedToLobby() : GameEvent(Audience.Room);
+
 // Sent to the caller unless Audience says otherwise. Codes are GameErrorCodes.
 public sealed record GameError(string Code, string Message) : GameEvent(Audience.Caller);
 
@@ -121,4 +125,6 @@ public static class GameErrorCodes
     public const string SeatTakenOver = nameof(SeatTakenOver);
     public const string StartFailed = nameof(StartFailed);
     public const string DeckTooSmall = nameof(DeckTooSmall);
+    public const string GameNotOver = nameof(GameNotOver);
+    public const string ReturnToLobbyFailed = nameof(ReturnToLobbyFailed);
 }

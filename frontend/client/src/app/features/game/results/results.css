@@ -132,8 +132,27 @@ li.winner .rank {
   letter-spacing: normal;
 }
 
-.home {
+.actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.actions button {
   text-transform: uppercase;
+}
+
+.waiting {
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.error {
+  padding: var(--space-4);
+  background: var(--status-wrong);
+  border: var(--border);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 60rem) {
@@ -147,7 +166,7 @@ li.winner .rank {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     grid-template-areas:
       'outcome standings'
-      'home standings';
+      'actions standings';
     column-gap: var(--space-7);
     max-width: 1200px;
   }
@@ -160,8 +179,8 @@ li.winner .rank {
     grid-area: standings;
   }
 
-  .split .home {
-    grid-area: home;
+  .split .actions {
+    grid-area: actions;
     align-self: start;
   }
 

@@ -106,6 +106,7 @@ describe('SignalrService', () => {
     await service.submitGuess({ title: 'T', artist: 'A' });
     await service.submitPlacement({ lowerBoundYear: 1985, upperBoundYear: 1992 });
     await service.useSkipToken();
+    await service.returnToLobby();
     await service.leaveRoom();
 
     expect(connection.invocations).toEqual([
@@ -115,6 +116,7 @@ describe('SignalrService', () => {
       { method: 'SubmitGuess', args: [{ title: 'T', artist: 'A' }] },
       { method: 'SubmitPlacement', args: [{ lowerBoundYear: 1985, upperBoundYear: 1992 }] },
       { method: 'UseSkipToken', args: [] },
+      { method: 'ReturnToLobby', args: [] },
       { method: 'LeaveRoom', args: [] },
     ]);
   });

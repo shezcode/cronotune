@@ -112,7 +112,8 @@ _Avoid_: confusing it with the Identity id.
 **Lobby**:
 The pre-game phase of a room. Seats exist only in memory here; they reach Postgres when the game starts.
 A Seat joined over REST counts as disconnected until its owner attaches over the hub. An empty or idle
-Lobby is removed.
+Lobby is removed. Once a game is over, its Host can return the room to the Lobby: the players still there get
+fresh Seats (new Player ids) for the next game, under the same room code.
 
 **Host**:
 The Seat of the identity that created the room. It alone may start the game. If that identity has not

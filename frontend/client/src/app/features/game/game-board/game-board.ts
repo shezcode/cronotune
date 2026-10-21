@@ -132,6 +132,11 @@ export class GameBoard implements OnInit {
       );
       onCleanup(() => clearTimeout(timer));
     });
+
+    // The host can take the room back to the lobby before this tab's results delay is over.
+    effect(() => {
+      if (this.store.returnedToLobby()) void this.router.navigate(['/lobby', this.roomCode()]);
+    });
   }
 
   ngOnInit(): void {

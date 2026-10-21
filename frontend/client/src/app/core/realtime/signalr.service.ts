@@ -93,6 +93,10 @@ export class SignalrService {
     return this.send(HubMethod.UseSkipToken);
   }
 
+  returnToLobby(): Promise<void> {
+    return this.send(HubMethod.ReturnToLobby);
+  }
+
   private async open(): Promise<void> {
     const connection = this.createConnection({
       url: `${this.apiBase}${HUB_PATH}`,

@@ -151,11 +151,12 @@ export const HubMethod = {
   SubmitGuess: 'SubmitGuess',
   SubmitPlacement: 'SubmitPlacement',
   UseSkipToken: 'UseSkipToken',
+  ReturnToLobby: 'ReturnToLobby',
 } as const;
 
 // Settled at Gate B: every hub method with a payload takes exactly one object (`JoinRoom(JoinRoomRequest)`
 // and so on in GameHub.cs). Positional arguments make the server throw "an error on the server", and
-// `LeaveRoom`, `StartGame` and `UseSkipToken` take none. Property names are camelCase.
+// `LeaveRoom`, `StartGame`, `UseSkipToken` and `ReturnToLobby` take none. Property names are camelCase.
 export interface JoinRoomArgs {
   roomCode: RoomCode;
 }
@@ -198,6 +199,7 @@ export const HubEvent = {
   TimelineChanged: 'TimelineChanged',
   GameEnded: 'GameEnded',
   GameState: 'GameState',
+  ReturnedToLobby: 'ReturnedToLobby',
   GameError: 'GameError',
 } as const;
 
@@ -355,6 +357,12 @@ export interface GameStateEvent {
   audioToken?: string | null;
 }
 /**
+ * To the room once the host takes a finished (or abandoned) game back to the lobby. The room is a fresh lobby
+ * with new seats for the players still on the results, so every seat id is stale: a client joins again over
+ * REST (idempotent on identity) to learn its new seat, then sends `JoinRoom`. An empty object.
+ */
+export type ReturnedToLobbyEvent = Record<string, never>;
+/**
  * Every `GameError.code` the server sends (`GameErrorCodes` in GameEvents.cs), settled at Gate C. Errors go to
  * the calling connection only, except that a takeover's eviction notice goes to the old one. `RoomFull`
  * is not a hub code: REST join answers a full room with 409.
@@ -382,6 +390,9 @@ export const GameErrorCode = {
   SeatTakenOver: 'SeatTakenOver',
   StartFailed: 'StartFailed',
   DeckTooSmall: 'DeckTooSmall',
+  /** `ReturnToLobby` before the game is over. */
+  GameNotOver: 'GameNotOver',
+  ReturnToLobbyFailed: 'ReturnToLobbyFailed',
 } as const;
 
 export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];
@@ -409,5 +420,6 @@ export interface HubEventMap {
   TimelineChanged: TimelineChangedEvent;
   GameEnded: GameEndedEvent;
   GameState: GameStateEvent;
+  ReturnedToLobby: ReturnedToLobbyEvent;
   GameError: GameErrorEvent;
 }

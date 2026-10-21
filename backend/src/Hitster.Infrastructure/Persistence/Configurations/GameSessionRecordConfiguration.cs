@@ -14,7 +14,10 @@ internal sealed class GameSessionRecordConfiguration : IEntityTypeConfiguration<
         builder.HasKey(session => session.Id);
 
         builder.Property(session => session.RoomCode).HasColumnType("char(6)").IsRequired();
-        builder.HasIndex(session => session.RoomCode).IsUnique(); // spec.md §4.3
+        // spec.md §4.3: one open game per room code. A room that returns to the lobby keeps its code, so its finished
+        // or abandoned games share it with the next one.
+        builder.HasIndex(session => session.RoomCode).IsUnique()
+            .HasFilter("status IN ('Lobby', 'InProgress')");
         builder.Property(session => session.Status).HasConversion<string>();
 
         // spec.md §4.3 default 10. The sentinel is moved off 0 so an explicit 0 reaches the check constraint instead of
