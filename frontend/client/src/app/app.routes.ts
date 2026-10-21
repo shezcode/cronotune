@@ -13,6 +13,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/play/play').then((m) => m.Play),
   },
   {
+    path: 'login',
+    loadComponent: () => import('./features/auth/auth').then((m) => m.Auth),
+  },
+  {
     path: 'lobby/:roomCode',
     canActivate: [hasSession],
     loadComponent: () => import('./features/lobby/lobby').then((m) => m.Lobby),

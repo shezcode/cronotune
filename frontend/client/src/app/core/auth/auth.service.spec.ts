@@ -131,6 +131,76 @@ describe('AuthService', () => {
     ctrl.expectNone('/api/auth/guest');
   });
 
+  it('login POSTs the credentials and replaces the guest session with the user', async () => {
+    const { auth, ctrl } = setup();
+    const signedIn = auth.bootstrapGuest();
+    ctrl.expectOne('/api/auth/guest').flush(guest());
+    await signedIn;
+    const accessToken = jwt(900);
+
+    const done = auth.login('ann@example.com', 'hunter22');
+    const req = ctrl.expectOne('/api/auth/login');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'ann@example.com', password: 'hunter22' });
+    req.flush({
+      accessToken,
+      refreshToken: 'r1',
+      user: { id: 'u1', email: 'ann@example.com', displayName: 'Ann' },
+    });
+    await done;
+
+    expect(auth.currentToken()).toBe(accessToken);
+    expect(auth.currentPlayerId()).toBe('u1');
+    expect(auth.displayName()).toBe('Ann');
+    expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY)!)).toEqual({
+      token: accessToken,
+      playerId: 'u1',
+      displayName: 'Ann',
+      refreshToken: 'r1',
+    });
+  });
+
+  it('a rejected login keeps the current session and rejects with the HTTP error', async () => {
+    const { auth, ctrl } = setup();
+    const signedIn = auth.bootstrapGuest();
+    const response = guest();
+    ctrl.expectOne('/api/auth/guest').flush(response);
+    await signedIn;
+
+    const done = auth.login('ann@example.com', 'wrong');
+    ctrl.expectOne('/api/auth/login').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(done).rejects.toMatchObject({ status: 401 });
+    expect(auth.currentToken()).toBe(response.token);
+  });
+
+  it('register creates the account without logging in', async () => {
+    const { auth, ctrl } = setup();
+
+    const done = auth.register('ann@example.com', 'hunter22', 'Ann');
+    const create = ctrl.expectOne('/api/auth/register');
+    expect(create.request.method).toBe('POST');
+    expect(create.request.body).toEqual({
+      email: 'ann@example.com',
+      password: 'hunter22',
+      displayName: 'Ann',
+    });
+    create.flush(null, { status: 201, statusText: 'Created' });
+    await done;
+
+    ctrl.expectNone('/api/auth/login');
+    expect(auth.hasSession()).toBe(false);
+  });
+
+  it('a rejected registration rejects with the HTTP error', async () => {
+    const { auth, ctrl } = setup();
+
+    const done = auth.register('ann@example.com', 'hunter22', 'Ann');
+    ctrl.expectOne('/api/auth/register').flush(null, { status: 409, statusText: 'Conflict' });
+
+    await expect(done).rejects.toMatchObject({ status: 409 });
+  });
+
   it('clear() forgets the session', async () => {
     const { auth, ctrl } = setup();
     const done = auth.bootstrapGuest();
