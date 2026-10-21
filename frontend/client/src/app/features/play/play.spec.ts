@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Home } from './home';
+import { Play } from './play';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { GameStore } from '../../state/game.store';
@@ -30,7 +30,7 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
   };
   const store = { applyJoin: vi.fn(), reset: vi.fn() };
   TestBed.configureTestingModule({
-    imports: [Home],
+    imports: [Play],
     providers: [
       provideRouter([]),
       { provide: AuthService, useValue: auth },
@@ -39,7 +39,7 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-  const fixture = TestBed.createComponent(Home);
+  const fixture = TestBed.createComponent(Play);
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
   const click = async (selector: string) => {
@@ -55,12 +55,21 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
   return { fixture, el, auth, api, store, navigate, click, type };
 }
 
-describe('Home', () => {
-  it('shows "create room" and "join by code" affordances', async () => {
+describe('Play', () => {
+  it('normalises the room code to the server alphabet: uppercase, no ambiguous characters, 6 long', async () => {
+    const { el, type } = await setup();
+
+    await type('[data-testid="join-code"]', ' kx-7q o1i0 m2pz9 ');
+
+    expect(el.querySelector<HTMLInputElement>('[data-testid="join-code"]')!.value).toBe('KX7QM2');
+  });
+
+  it('shows a "host a game" panel and a "join a game" panel', async () => {
     const { el } = await setup();
+    expect(el.querySelector('h1')?.textContent).toContain('Host a game');
     expect(el.querySelector('[data-testid="create-room"]')?.textContent).toContain('Create room');
+    expect(el.querySelector('h2')?.textContent).toContain('Join a game');
     expect(el.querySelector('[data-testid="join-code"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="join-room"]')?.textContent).toContain('Join');
   });
 
   it('bootstraps a guest, loads the decks and preselects the first English one', async () => {
@@ -96,15 +105,15 @@ describe('Home', () => {
     expect(api.createRoom).toHaveBeenCalledWith({ deckId: 'deck-es', targetCards: 10 });
   });
 
-  it('join by code: normalises the code, POSTs the join and navigates', async () => {
+  it('join by code: POSTs the join with the uppercased code and navigates to the lobby', async () => {
     const { api, store, navigate, click, type } = await setup();
 
-    await type('[data-testid="join-code"]', ' abc123 ');
+    await type('[data-testid="join-code"]', 'abc234');
     await click('[data-testid="join-room"]');
 
-    expect(api.join).toHaveBeenCalledWith('ABC123');
+    expect(api.join).toHaveBeenCalledWith('ABC234');
     expect(store.applyJoin).toHaveBeenCalledWith(JOINED);
-    expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC123']);
+    expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
   });
 
   it('shows an inline error and stays put when the room does not exist (404)', async () => {
@@ -112,17 +121,70 @@ describe('Home', () => {
       join: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 404 })),
     });
 
-    await type('[data-testid="join-code"]', 'NOPE12');
+    await type('[data-testid="join-code"]', 'NPEQ23');
     await click('[data-testid="join-room"]');
 
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Room not found');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('No room with that code');
+    expect(el.querySelector('[data-testid="join-code"]')?.getAttribute('aria-invalid')).toBe('true');
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('does not call the API for an empty code', async () => {
-    const { api, click } = await setup();
+  it('clears the not-found error once the code is edited', async () => {
+    const { el, click, type } = await setup({
+      join: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 404 })),
+    });
+    await type('[data-testid="join-code"]', 'NPEQ23');
+    await click('[data-testid="join-room"]');
+
+    await type('[data-testid="join-code"]', 'NPEQ2');
+
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelector('[data-testid="join-code"]')?.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('keeps join disabled until the code is complete', async () => {
+    const { el, api, click, type } = await setup();
+    const joinButton = () => el.querySelector<HTMLButtonElement>('[data-testid="join-room"]')!;
+
+    await type('[data-testid="join-code"]', 'ABC23');
+    expect(joinButton().disabled).toBe(true);
+    expect(joinButton().textContent).toContain('Enter the room code');
     await click('[data-testid="join-room"]');
     expect(api.join).not.toHaveBeenCalled();
+
+    await type('[data-testid="join-code"]', 'ABC234');
+    expect(joinButton().disabled).toBe(false);
+    expect(joinButton().textContent).toContain('Join room');
+  });
+
+  it('says it is creating the room and blocks both actions while the request is in flight', async () => {
+    let finish!: () => void;
+    const createRoom = vi.fn(
+      () => new Promise((resolve) => (finish = () => resolve({ roomCode: 'ABC234', sessionId: 's' }))),
+    );
+    const { el, type, fixture } = await setup({ createRoom });
+    await type('[data-testid="join-code"]', 'ABC234');
+
+    el.querySelector<HTMLButtonElement>('[data-testid="create-room"]')!.click();
+    await vi.waitFor(() => expect(createRoom).toHaveBeenCalled());
+    fixture.detectChanges();
+
+    const create = el.querySelector<HTMLButtonElement>('[data-testid="create-room"]')!;
+    expect(create.textContent).toContain('Creating room…');
+    expect(create.disabled).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="join-room"]')!.disabled).toBe(true);
+
+    finish();
+    await fixture.whenStable();
+  });
+
+  it('cannot create a room until the decks have loaded, and says why when they fail', async () => {
+    const { el } = await setup({ decks: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 0 })) });
+
+    const create = el.querySelector<HTMLButtonElement>('[data-testid="create-room"]')!;
+    expect(create.disabled).toBe(true);
+    expect(create.textContent).toContain('Loading decks…');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Could not load the decks');
   });
 
   it('shows a generic error when creating a room fails', async () => {
