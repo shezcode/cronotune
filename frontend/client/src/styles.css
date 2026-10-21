@@ -117,8 +117,14 @@
   }
 }
 
-/* Declared after material-theme.scss, so these win over its body styles until Material is removed. */
+html {
+  height: 100%;
+}
+
 body {
+  margin: 0;
+  height: 100%;
+  color-scheme: light;
   background-color: var(--surface-page);
   color: var(--ink);
   font-family: var(--font-ui);
