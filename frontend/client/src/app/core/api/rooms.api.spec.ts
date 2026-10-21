@@ -1,8 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { RoomsApi } from './rooms.api';
 import { API_BASE } from './api-base';
+import { AuthService } from '../auth/auth.service';
+import { PlayerNameService } from '../auth/player-name.service';
 
 function setup(apiBase = '') {
   TestBed.configureTestingModule({
@@ -36,6 +39,32 @@ describe('RoomsApi', () => {
     expect(req.request.method).toBe('POST');
     req.flush({ sessionId: 's', playerId: 'p', hostPlayerId: 'p', players: [] });
     expect((await result).playerId).toBe('p');
+  });
+
+  describe('join with a remembered device name', () => {
+    const joinBody = (registered: boolean) => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: API_BASE, useValue: '' },
+          { provide: PlayerNameService, useValue: { preferred: signal('Zed') } },
+          { provide: AuthService, useValue: { isRegistered: signal(registered) } },
+        ],
+      });
+      const api = TestBed.inject(RoomsApi);
+      const ctrl = TestBed.inject(HttpTestingController);
+      void api.join('ABC123');
+      return ctrl.expectOne('/api/rooms/ABC123/join').request.body;
+    };
+
+    it('sends it for a guest', () => {
+      expect(joinBody(false)).toEqual({ displayName: 'Zed' });
+    });
+
+    it('leaves it out for a logged-in user, whose username is their name', () => {
+      expect(joinBody(true)).toEqual({});
+    });
   });
 
   it('GET /api/rooms/{code}', async () => {
