@@ -6,6 +6,7 @@ using Hitster.Tools;
 using Hitster.Tools.Deezer;
 using Hitster.Tools.MusicBrainz;
 using Hitster.Tools.Spotify;
+using Hitster.Tools.Wikidata;
 
 namespace Hitster.Api.Tests.Seeding;
 
@@ -77,6 +78,7 @@ public sealed class VerifyCommandTests(TestDatabase database) : IClassFixture<Te
             new SpotifyPlaylistReader(http),
             new DeezerClient(http),
             new MusicBrainzClient(http),
+            new WikidataClient(http),
             database.CreateServices);
         return root.Parse(["verify", "--deck", deckId]).InvokeAsync(new InvocationConfiguration { Output = _output, Error = _error });
     }

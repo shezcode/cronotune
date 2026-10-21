@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Hitster.Tools.Commands;
 
 // verify --deck <id>: what still keeps a deck from being playable (spec.md §8.1). The database keeps only the chosen
-// year, so a "year disagreement" shows up as an unverified year (docs/adr/0006).
+// year, so a "year disagreement" shows up as an unverified year (docs/adr/0008).
 public static class VerifyCommand
 {
     public static Command Create(Func<ServiceProvider> catalogue)

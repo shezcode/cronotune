@@ -17,6 +17,9 @@ public sealed partial class MusicBrainzClient(HttpClient http, Func<TimeSpan, Ca
     // The exact title and credited-artist checks below are what reject other songs.
     public const int MinimumScore = 50;
 
+    // One recording on two releases measures within a second or two; a radio edit or a live take is further off.
+    public const int LengthToleranceMs = 10_000;
+
     private const int MaxAttempts = 10;
     private const int QuickRetries = 4; // overload refusals are random, so the next paced request usually gets through
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(16);
@@ -30,10 +33,12 @@ public sealed partial class MusicBrainzClient(HttpClient http, Func<TimeSpan, Ca
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private long? _lastRequestAt;
 
-    // The earliest first-release-date among the recordings with this title by this artist; null when none has one.
-    // Earliest, because MusicBrainz often splits one song into several recordings (single, album, video edits). A hit can
-    // have more than the 100 results a search returns, so the original may still be missed; the policy flags that.
-    public async Task<string?> FindFirstReleaseDateAsync(string artist, string title, CancellationToken cancellationToken)
+    // The earliest release date among the recordings with this title by this artist, null when none has one. Earliest,
+    // because MusicBrainz often splits one song into several recordings (single, album, video edits). One bad entry
+    // could then decide it alone (a "Never Ever" promo dated 1994, three years early), so recordings of another length
+    // are skipped (demos, live takes, extended mixes) and bootlegs don't count. A hit can have more than the 100 results
+    // a search returns, so the original may still be missed; the vote (docs/adr/0008) catches both.
+    public async Task<string?> FindFirstReleaseDateAsync(string artist, string title, int durationMs, CancellationToken cancellationToken)
     {
         var wantedTitle = TextNormaliser.Normalise(title);
         var fullTitle = TextNormaliser.NormaliseKeepingSuffixes(title);
@@ -51,8 +56,11 @@ public sealed partial class MusicBrainzClient(HttpClient http, Func<TimeSpan, Ca
                 // is another recording. Matching the full title too keeps "Don't You (Forget About Me)".
                 && TextNormaliser.NormaliseKeepingSuffixes(recording.Title ?? "") is var found
                 && (found == wantedTitle || found == fullTitle)
-                && (recording.ArtistCredit ?? []).Any(credit => TextNormaliser.Normalise(credit.Name) == wantedArtist))
-            .Select(recording => recording.FirstReleaseDate)
+                && (recording.ArtistCredit ?? []).Any(credit => TextNormaliser.Normalise(credit.Name) == wantedArtist)
+                && (recording.Length is not { } length || Math.Abs(length - durationMs) <= LengthToleranceMs))
+            .SelectMany(recording => recording.Releases is { } releases
+                ? releases.Where(release => release.Status != "Bootleg").Select(release => release.Date)
+                : [recording.FirstReleaseDate])
             .Where(date => date is { Length: >= 4 } && !date.StartsWith("0000", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal) // ISO dates sort as strings
             .FirstOrDefault();
@@ -75,7 +83,7 @@ public sealed partial class MusicBrainzClient(HttpClient http, Func<TimeSpan, Ca
             {
                 if (attempt == MaxAttempts)
                 {
-                    throw new MusicBrainzUnavailableException($"MusicBrainz refused {uri} {MaxAttempts} times.");
+                    throw new SourceUnavailableException($"MusicBrainz refused {uri} {MaxAttempts} times.");
                 }
 
                 if (attempt > QuickRetries)
@@ -119,10 +127,11 @@ public sealed partial class MusicBrainzClient(HttpClient http, Func<TimeSpan, Ca
         string? Title,
         int Score,
         [property: JsonPropertyName("first-release-date")] string? FirstReleaseDate,
-        [property: JsonPropertyName("artist-credit")] List<ArtistCredit>? ArtistCredit);
+        [property: JsonPropertyName("artist-credit")] List<ArtistCredit>? ArtistCredit,
+        int? Length = null,
+        List<Release>? Releases = null);
 
     private sealed record ArtistCredit(string Name);
-}
 
-// One lookup MusicBrainz kept refusing; the track is left without a date for the next run of years to retry.
-public sealed class MusicBrainzUnavailableException(string message) : Exception(message);
+    private sealed record Release(string? Status, string? Date);
+}

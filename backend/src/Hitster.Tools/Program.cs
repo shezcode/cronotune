@@ -3,6 +3,7 @@ using Hitster.Tools;
 using Hitster.Tools.Deezer;
 using Hitster.Tools.MusicBrainz;
 using Hitster.Tools.Spotify;
+using Hitster.Tools.Wikidata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,5 +19,6 @@ var commandLine = SeederCommandLine.Create(
     new SpotifyPlaylistReader(http),
     new DeezerClient(http),
     new MusicBrainzClient(http),
+    new WikidataClient(http),
     () => new ServiceCollection().AddHitsterInfrastructure(configuration).BuildServiceProvider());
 return await commandLine.Parse(args).InvokeAsync();

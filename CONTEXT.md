@@ -20,9 +20,10 @@ The quality bar a Deck must clear before it can be played: at least 95% of its T
 A Deck below the bar is not offered to players.
 
 **Year provenance**:
-Where a Track's release year came from — MusicBrainz (primary: the recording's first release), Spotify or
-Deezer (votes that confirm it, or the earlier of the two as a flagged fallback), or Manual (a human override,
-which wins over everything). Streaming services date remasters and compilations, not originals (ADR-0006).
+Where a Track's release year came from. Four sources vote: MusicBrainz (the recording's first release),
+Wikidata (the song's publication), Spotify and Deezer (the release they carry, often a remaster or compilation).
+A year is verified when two agree within a year, one of them is MusicBrainz or Wikidata, and no source dates
+it earlier still; Manual (a human override) wins over everything (ADR-0008).
 
 **Spotify**:
 A build-time-only, single-user curation source. Used offline by the seeder to obtain playlist track
@@ -33,8 +34,12 @@ _Avoid_: treating Spotify as a runtime dependency or an audio source.
 The runtime audio source. Supplies the 30-second preview stream (proxied) and a release-year vote.
 
 **MusicBrainz**:
-A build-time-only, open music database. The seeder takes each Track's original release year from it: the
-first release of the recording, which remasters and compilations don't change.
+A build-time-only, open music database. The seeder takes a release-year vote from it: the earliest release
+of the recording, which remasters and compilations don't change.
+
+**Wikidata**:
+A build-time-only, open encyclopaedic database. The seeder takes a release-year vote from it: the date the
+song was published, as its Wikipedia article gives it.
 
 ## Play
 

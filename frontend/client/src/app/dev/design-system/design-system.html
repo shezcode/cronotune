@@ -1,0 +1,85 @@
+<main class="guide">
+  <h1>Design system</h1>
+  <p>Dev builds only. Tokens live in <code>src/styles.css</code>.</p>
+
+  @for (group of swatchGroups; track group.id) {
+    <section [attr.aria-labelledby]="group.id + '-heading'">
+      <h2 [id]="group.id + '-heading'">{{ group.title }}</h2>
+      <ul class="swatches">
+        @for (s of group.swatches; track s.token) {
+          <li
+            class="swatch"
+            [attr.data-testid]="'swatch-' + s.token"
+            [style.background-color]="s.value"
+            [style.color]="s.textValue"
+          >
+            <strong>{{ s.token }}</strong>
+            <span>{{ s.value }}</span>
+            <span data-testid="contrast">
+              {{ s.textLabel }} on fill:
+              @if (s.ratio !== null) {
+                {{ s.ratio.toFixed(2) }}:1 {{ s.passes ? 'Passes AA' : 'Fails AA' }}
+              } @else {
+                unknown
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section aria-labelledby="type-heading">
+    <h2 id="type-heading">Type scale</h2>
+    <h3>Anton (display)</h3>
+    @for (t of displaySizes; track t) {
+      <p class="sample">
+        <span class="label">{{ t }} · {{ cssValue(t) }}</span>
+        <span class="display" [style.font-size]="'var(' + t + ')'">Hitster</span>
+      </p>
+    }
+    <h3>Space Grotesk (UI and body)</h3>
+    @for (t of textSizes; track t) {
+      <p class="sample">
+        <span class="label">{{ t }} · {{ cssValue(t) }}</span>
+        <span [style.font-size]="'var(' + t + ')'">Place the track on your timeline</span>
+      </p>
+    }
+    @for (w of weights; track w) {
+      <p class="sample">
+        <span class="label">{{ w }} · {{ cssValue(w) }}</span>
+        <span [style.font-weight]="'var(' + w + ')'">Place the track on your timeline</span>
+      </p>
+    }
+  </section>
+
+  <section aria-labelledby="spacing-heading">
+    <h2 id="spacing-heading">Spacing</h2>
+    @for (s of spacing; track s) {
+      <p class="sample">
+        <span class="label">{{ s }} · {{ cssValue(s) }}</span>
+        <span class="space-bar" [style.width]="'var(' + s + ')'"></span>
+      </p>
+    }
+  </section>
+
+  <section aria-labelledby="motion-heading">
+    <h2 id="motion-heading">Motion</h2>
+    <p>Durations drop to 0ms under <code>prefers-reduced-motion: reduce</code>.</p>
+    <ul>
+      @for (m of motion; track m) {
+        <li>{{ m }} · {{ cssValue(m) }}</li>
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="edges-heading">
+    <h2 id="edges-heading">Borders, shadows and focus</h2>
+    <div class="edges">
+      <div class="box">--border · 3px solid ink</div>
+      <div class="box shadow">--shadow-hard · 4px</div>
+      <div class="box shadow-lg">--shadow-hard-lg · 6px</div>
+      <a class="box focus-sample" href="#edges-heading">--focus-ring · tab to me</a>
+    </div>
+  </section>
+</main>

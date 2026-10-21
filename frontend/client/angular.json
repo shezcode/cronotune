@@ -59,7 +59,13 @@
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/dev-routes.ts",
+                  "with": "src/environments/dev-routes.dev.ts"
+                }
+              ]
             },
             "fake": {
               "optimization": false,
@@ -69,6 +75,10 @@
                 {
                   "replace": "src/environments/dev-backend.ts",
                   "with": "src/environments/dev-backend.fake.ts"
+                },
+                {
+                  "replace": "src/environments/dev-routes.ts",
+                  "with": "src/environments/dev-routes.dev.ts"
                 }
               ]
             }

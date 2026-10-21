@@ -1,7 +1,6 @@
 using System.CommandLine;
 using Hitster.Application.Abstractions;
 using Hitster.Domain.Entities;
-using Hitster.Domain.Rules;
 using Hitster.Tools.Csv;
 using Hitster.Tools.Spotify;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,12 +57,7 @@ public static class SeedCommand
                         : stored is { YearSource: YearSource.Manual } ? stored.ReleaseYear
                         : null;
                     corrected += isCorrected ? 1 : 0;
-                    // A rejected candidate's date is some other recording's, so it gets no vote.
-                    var decision = YearCorrectionPolicy.Decide(
-                        deezerYear: row.Accepted ? YearOf(row.DeezerReleaseDate) : null,
-                        spotifyYear: YearOf(row.ReleaseDate),
-                        musicBrainzYear: YearOf(row.MusicBrainzReleaseDate),
-                        manualYear: manualYear);
+                    var decision = row.DecideYear(manualYear);
                     if (decision is null)
                     {
                         skipped.Add(row.SpotifyId);
@@ -106,7 +100,7 @@ public static class SeedCommand
 
                 if (skipped.Count > 0)
                 {
-                    await output.WriteLineAsync($"Skipped {skipped.Count} with no release year from either source: {string.Join(", ", skipped)}");
+                    await output.WriteLineAsync($"Skipped {skipped.Count} with no release year from any source: {string.Join(", ", skipped)}");
                 }
 
                 return 0;
@@ -119,8 +113,4 @@ public static class SeedCommand
         });
         return command;
     }
-
-    // Dates are "1975", "1975-10" or "1975-10-31"; anything else, or an empty cell, is no vote.
-    private static int? YearOf(string? date) =>
-        date is { Length: >= 4 } && int.TryParse(date.AsSpan(0, 4), out var year) && year > 0 ? year : null;
 }

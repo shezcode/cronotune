@@ -1,6 +1,7 @@
 using System.Globalization;
 using CsvHelper;
 using CsvHelper.Configuration;
+using Hitster.Domain.Rules;
 
 namespace Hitster.Tools.Csv;
 
@@ -10,6 +11,7 @@ namespace Hitster.Tools.Csv;
 public static class MatchedTracksCsv
 {
     private const string MusicBrainzColumn = "musicbrainz_release_date";
+    private const string WikidataColumn = "wikidata_release_date";
 
     public static async Task WriteAsync(string path, IEnumerable<MatchedTrack> tracks, CancellationToken cancellationToken)
     {
@@ -37,11 +39,11 @@ public static class MatchedTracksCsv
             while (await csv.ReadAsync())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // The constructor-built record skips property maps, so the optional column is read by hand.
-                csv.TryGetField<string>(MusicBrainzColumn, out var musicBrainzReleaseDate);
+                // The constructor-built record skips property maps, so the optional columns are read by hand.
                 rows.Add(csv.GetRecord<MatchedTrack>() with
                 {
-                    MusicBrainzReleaseDate = string.IsNullOrEmpty(musicBrainzReleaseDate) ? null : musicBrainzReleaseDate,
+                    MusicBrainzReleaseDate = OptionalField(csv, MusicBrainzColumn),
+                    WikidataReleaseDate = OptionalField(csv, WikidataColumn),
                 });
             }
 
@@ -52,6 +54,9 @@ public static class MatchedTracksCsv
             throw new SeederException($"{path} is not a matched tracks CSV: {failure.InnerException?.Message ?? failure.Message}");
         }
     }
+
+    private static string? OptionalField(CsvReader csv, string column) =>
+        csv.TryGetField<string>(column, out var value) && !string.IsNullOrEmpty(value) ? value : null;
 
     // Maps the properties for writing and the record's constructor parameters for reading, to the same columns.
     private sealed class MatchedTrackMap : ClassMap<MatchedTrack>
@@ -80,8 +85,9 @@ public static class MatchedTracksCsv
                 Parameter(member).Name(column);
             }
 
-            // Written by years, after match; a file from before that step has no such column.
+            // Written by years, after match; a file from before that step has no such columns.
             Map(track => track.MusicBrainzReleaseDate).Name(MusicBrainzColumn).Optional();
+            Map(track => track.WikidataReleaseDate).Name(WikidataColumn).Optional();
 
             // Lowercase, as a reviewer types it when accepting a candidate by hand. Reading accepts either case.
             Map(track => track.Accepted).Convert(args => args.Value.Accepted ? "true" : "false");
@@ -90,7 +96,8 @@ public static class MatchedTracksCsv
 }
 
 // Title, Artist and ReleaseDate are Spotify's; MatchConfidence is the best candidate's score (0 when none).
-// MusicBrainzReleaseDate is the recording's first release (docs/adr/0006), filled in by years.
+// MusicBrainzReleaseDate (the recording's first release) and WikidataReleaseDate (the song's publication) are filled
+// in by years (docs/adr/0008).
 public sealed record MatchedTrack(
     string SpotifyId,
     string Title,
@@ -106,4 +113,19 @@ public sealed record MatchedTrack(
     bool Accepted)
 {
     public string? MusicBrainzReleaseDate { get; init; }
+
+    public string? WikidataReleaseDate { get; init; }
+
+    // The year this row gets (YearCorrectionPolicy), shared by seed and evaluate. A rejected candidate's date is some
+    // other recording's, so it gets no vote.
+    public YearDecision? DecideYear(int? manualYear) => YearCorrectionPolicy.Decide(
+        deezerYear: Accepted ? YearOf(DeezerReleaseDate) : null,
+        spotifyYear: YearOf(ReleaseDate),
+        musicBrainzYear: YearOf(MusicBrainzReleaseDate),
+        wikidataYear: YearOf(WikidataReleaseDate),
+        manualYear: manualYear);
+
+    // Dates are "1975", "1975-10" or "1975-10-31"; anything else, or an empty cell, is no vote.
+    public static int? YearOf(string? date) =>
+        date is { Length: >= 4 } && int.TryParse(date.AsSpan(0, 4), out var year) && year > 0 ? year : null;
 }
