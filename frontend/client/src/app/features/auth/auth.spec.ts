@@ -56,7 +56,9 @@ describe('Auth', () => {
     expect(q('tab-register')!.getAttribute('aria-selected')).toBe('true');
     expect(el.querySelector('h1')!.textContent).toContain('Create an account');
     expect(q('auth-name')).not.toBeNull();
-    expect(el.textContent).toContain('At least 8 characters.');
+    expect(el.textContent).toContain(
+      'At least 8 characters, with an uppercase letter, a lowercase letter and a number.',
+    );
   });
 
   it('moves between tabs with the arrow keys', async () => {
@@ -81,9 +83,9 @@ describe('Auth', () => {
   it('logs in and goes to /play', async () => {
     const { auth, navigate, type, submit } = await setup();
     await type('auth-email', ' ann@example.com ');
-    await type('auth-password', 'hunter22');
+    await type('auth-password', 'Hunter22');
     await submit();
-    expect(auth.login).toHaveBeenCalledWith('ann@example.com', 'hunter22');
+    expect(auth.login).toHaveBeenCalledWith('ann@example.com', 'Hunter22');
     expect(navigate).toHaveBeenCalledWith(['/play']);
   });
 
@@ -101,7 +103,7 @@ describe('Auth', () => {
     const { auth, type, submit, alerts } = await setup();
     auth.login.mockRejectedValue(httpError(0));
     await type('auth-email', 'ann@example.com');
-    await type('auth-password', 'hunter22');
+    await type('auth-password', 'Hunter22');
     await submit();
     expect(alerts()).toContain('✕ Something went wrong. Please try again.');
   });
@@ -125,10 +127,10 @@ describe('Auth', () => {
     await tab('register');
     await type('auth-name', ' Ann ');
     await type('auth-email', 'ann@example.com');
-    await type('auth-password', 'hunter22');
+    await type('auth-password', 'Hunter22');
     await submit();
-    expect(auth.register).toHaveBeenCalledWith('ann@example.com', 'hunter22', 'Ann');
-    expect(auth.login).toHaveBeenCalledWith('ann@example.com', 'hunter22');
+    expect(auth.register).toHaveBeenCalledWith('ann@example.com', 'Hunter22', 'Ann');
+    expect(auth.login).toHaveBeenCalledWith('ann@example.com', 'Hunter22');
     expect(navigate).toHaveBeenCalledWith(['/play']);
   });
 
@@ -138,7 +140,7 @@ describe('Auth', () => {
     await tab('register');
     await type('auth-name', 'Ann');
     await type('auth-email', 'ann@example.com');
-    await type('auth-password', 'hunter22');
+    await type('auth-password', 'Hunter22');
     await submit();
     expect(q('tab-login')!.getAttribute('aria-selected')).toBe('true');
     expect(q<HTMLInputElement>('auth-email')!.value).toBe('ann@example.com');
@@ -146,20 +148,45 @@ describe('Auth', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('asks for the character mix the server requires when registering', async () => {
+    const { auth, tab, type, submit, alerts } = await setup();
+    await tab('register');
+    await type('auth-name', 'Ann');
+    await type('auth-email', 'ann@example.com');
+    await type('auth-password', 'hunter22');
+    await submit();
+    expect(alerts()).toEqual(['✕ Add an uppercase letter.']);
+
+    await type('auth-password', 'HUNTER22');
+    expect(alerts()).toEqual(['✕ Add a lowercase letter.']);
+
+    await type('auth-password', 'Hunterhunter');
+    expect(alerts()).toEqual(['✕ Add a number.']);
+    expect(auth.register).not.toHaveBeenCalled();
+  });
+
+  it('only asks for a password on log in, whatever its mix', async () => {
+    const { auth, type, submit } = await setup();
+    await type('auth-email', 'ann@example.com');
+    await type('auth-password', 'old');
+    await submit();
+    expect(auth.login).toHaveBeenCalledWith('ann@example.com', 'old');
+  });
+
   it("shows the server's reason for a rejected registration", async () => {
     const { auth, tab, type, submit, alerts } = await setup();
     auth.register.mockRejectedValue(
       new HttpErrorResponse({
         status: 400,
-        error: { errors: { PasswordRequiresDigit: ['Passwords must have at least one digit.'] } },
+        error: { errors: { InvalidEmail: ["Email 'ann@example.c' is invalid."] } },
       }),
     );
     await tab('register');
     await type('auth-name', 'Ann');
-    await type('auth-email', 'ann@example.com');
-    await type('auth-password', 'hunterhunter');
+    await type('auth-email', 'ann@example.c');
+    await type('auth-password', 'Hunter22');
     await submit();
-    expect(alerts()).toContain('✕ Passwords must have at least one digit.');
+    expect(alerts()).toContain("✕ Email 'ann@example.c' is invalid.");
     expect(auth.login).not.toHaveBeenCalled();
   });
 
@@ -169,7 +196,7 @@ describe('Auth', () => {
     await tab('register');
     await type('auth-name', 'Ann');
     await type('auth-email', 'ann@example.com');
-    await type('auth-password', 'hunter22');
+    await type('auth-password', 'Hunter22');
     await submit();
     expect(alerts()).toContain('✕ That email is already registered.');
   });

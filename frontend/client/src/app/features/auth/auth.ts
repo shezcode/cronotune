@@ -11,6 +11,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { normalizePlayerName } from '../../core/auth/player-name.service';
+import { PASSWORD_HINT, passwordProblem } from '../../core/auth/password-rules';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Button } from '../../shared/ui/button/button';
 import { Input } from '../../shared/ui/input/input';
@@ -18,8 +19,6 @@ import { Input } from '../../shared/ui/input/input';
 type Mode = 'login' | 'register';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** The server's Identity rule (Program.cs `RequiredLength`). */
-const MIN_PASSWORD = 8;
 
 /** /login: log in to, or register, an account. Guests never need it; play works without one. */
 @Component({
@@ -130,7 +129,7 @@ const MIN_PASSWORD = 8;
               </button>
             </div>
             @if (!isLogin()) {
-              <p class="hint" id="auth-password-hint">At least {{ minPassword }} characters.</p>
+              <p class="hint" id="auth-password-hint">{{ passwordHint }}</p>
             }
             @if (errorOf(authForm.password); as message) {
               <p class="alert" id="auth-password-error" role="alert">✕ {{ message }}</p>
@@ -163,7 +162,7 @@ export class Auth {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  protected readonly minPassword = MIN_PASSWORD;
+  protected readonly passwordHint = PASSWORD_HINT;
   protected readonly mode = signal<Mode>('login');
   protected readonly isLogin = computed(() => this.mode() === 'login');
   protected readonly showPassword = signal(false);
@@ -186,9 +185,8 @@ export class Auth {
       );
       validate(path.password, ({ value }) => {
         if (!value()) return { kind: 'required', message: 'Enter your password.' };
-        if (!this.isLogin() && value().length < MIN_PASSWORD) {
-          return { kind: 'too-short', message: `Use at least ${MIN_PASSWORD} characters.` };
-        }
+        const problem = this.isLogin() ? null : passwordProblem(value());
+        if (problem) return { kind: 'weak-password', message: problem };
         return null;
       });
     },
