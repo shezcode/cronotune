@@ -80,6 +80,38 @@ describe('Results', () => {
     expect(el.textContent).toContain('without a winner');
   });
 
+  it('marks the winner\'s standing with the word "winner", not colour alone', async () => {
+    const { fixture, el, emit } = await setup();
+    emit('GameEnded', {
+      winnerId: 'ann',
+      finalStandings: [
+        { playerId: 'ann', cards: 10, finalRank: 1 },
+        { playerId: 'me', cards: 6, finalRank: 2 },
+      ],
+    });
+    await fixture.whenStable();
+
+    const rows = [...el.querySelectorAll('[data-testid="standing"]')];
+    expect(rows[0].textContent?.toLowerCase()).toContain('winner');
+    expect(rows[0].querySelector('app-icon')).not.toBeNull();
+    expect(rows[1].textContent?.toLowerCase()).not.toContain('winner');
+  });
+
+  it('marks no standing as the winner in a tie', async () => {
+    const { fixture, el, emit } = await setup();
+    emit('GameEnded', {
+      winnerId: null,
+      finalStandings: [
+        { playerId: 'ann', cards: 4, finalRank: 1 },
+        { playerId: 'me', cards: 4, finalRank: 1 },
+      ],
+    });
+    await fixture.whenStable();
+
+    const rows = [...el.querySelectorAll('[data-testid="standing"]')];
+    expect(rows.some((r) => r.textContent?.toLowerCase().includes('winner'))).toBe(false);
+  });
+
   // The server abandons a session when too few seats stay connected (spec §7.6): GameEnded with no winner
   // and no standings, so this is neither a win nor a tie.
   it('says an abandoned game was abandoned, not that it ended in a tie', async () => {
