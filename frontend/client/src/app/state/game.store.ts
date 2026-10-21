@@ -126,6 +126,9 @@ export class GameStore {
     on(this.hub.on('PlayerConnectionChanged'), (e) =>
       this.patchPlayer(e.playerId, { isConnected: e.isConnected }),
     );
+    on(this.hub.on('PlayerNameChanged'), (e) =>
+      this.patchPlayer(e.playerId, { displayName: e.displayName }),
+    );
     on(this.hub.on('PlayerReadyChanged'), (e) => this.patchPlayer(e.playerId, { isReady: e.ready }));
 
     on(this.hub.on('GameStarted'), (e) => {

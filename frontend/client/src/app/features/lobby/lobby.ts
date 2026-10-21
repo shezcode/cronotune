@@ -1,60 +1,109 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
+import { Badge } from '../../shared/ui/badge/badge';
+import { Button } from '../../shared/ui/button/button';
+import { Icon } from '../../shared/ui/icon/icon';
+import { Panel } from '../../shared/ui/panel/panel';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
+import { PlayerNameEditor } from './player-name-editor';
 
 /** Players needed ready before the host may start (spec §7.1; the server stays authoritative). */
 const MIN_READY = 2;
 
 @Component({
   selector: 'app-lobby',
-  imports: [MatButtonModule],
+  imports: [Badge, Button, Icon, Panel, PlayerNameEditor],
   styleUrl: './lobby.css',
   template: `
     <main class="lobby">
-      <h1>Room <span class="code" data-testid="room-code">{{ roomCode() }}</span></h1>
-      <p>Share this code with your friends.</p>
-
-      @if (!audio.unlocked()) {
-        <button matButton="tonal" data-testid="enable-sound" (click)="audio.unlock()">
-          Tap to enable sound
-        </button>
-      }
-
-      <h2>Players</h2>
-      <ul>
-        @for (p of store.players(); track p.playerId) {
-          <li data-testid="player" [class.offline]="!p.isConnected">
-            {{ p.displayName }}
-            @if (p.playerId === store.myPlayerId()) { (you) }
-            @if (p.isReady) { <span class="ready">✓ ready</span> }
-            @if (!p.isConnected) { <span>(offline)</span> }
-          </li>
-        }
-      </ul>
-
-      <div class="actions">
-        @if (!store.amHost()) {
-          <button matButton="outlined" data-testid="ready" (click)="toggleReady()">
-            {{ amReady() ? 'Not ready' : "I'm ready" }}
-          </button>
-        }
-        @if (store.amHost()) {
+      <section class="room" appPanel tone="yellow" size="lg" aria-labelledby="room-heading">
+        <div class="room-intro">
+          <h1 id="room-heading">
+            Room <span class="code" data-testid="room-code">{{ roomCode() }}</span>
+          </h1>
           <button
-            matButton="filled"
-            data-testid="start"
-            [disabled]="store.readyCount() < minReady"
-            (click)="start()"
+            appButton
+            type="button"
+            data-testid="copy-code"
+            [disabled]="copying()"
+            (click)="copyCode()"
           >
-            Start game
+            {{ copying() ? 'Copying…' : 'Copy code' }}
           </button>
-        }
-        <button matButton data-testid="leave" (click)="leave()">Leave</button>
-      </div>
+          <p role="status">{{ copyFeedback() ?? 'Share this code with your friends.' }}</p>
+        </div>
+
+        <div class="controls">
+          @if (!audio.unlocked()) {
+            <button appButton variant="cyan" data-testid="enable-sound" (click)="audio.unlock()">
+              Tap to enable sound
+            </button>
+          }
+
+          <div class="actions">
+            @if (!store.amHost()) {
+              <button
+                appButton
+                variant="primary"
+                data-testid="ready"
+                [attr.aria-pressed]="amReady()"
+                (click)="toggleReady()"
+              >
+                {{ amReady() ? 'Not ready' : "I'm ready" }}
+              </button>
+            }
+            @if (store.amHost()) {
+              <button
+                appButton
+                variant="primary"
+                size="lg"
+                data-testid="start"
+                [disabled]="store.readyCount() < minReady"
+                (click)="start()"
+              >
+                Start game
+              </button>
+            }
+            <button appButton data-testid="leave" (click)="leave()">Leave</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="players" aria-labelledby="players-heading">
+        <h2 id="players-heading">Players</h2>
+        <ul>
+          @for (p of store.players(); track p.playerId) {
+            <li appPanel data-testid="player" [class.offline]="!p.isConnected">
+              <div class="player-name">
+                {{ p.displayName }}
+                @if (p.playerId === store.myPlayerId()) {
+                  <span class="you">(you)</span>
+                }
+              </div>
+              <div class="badges">
+                @if (p.playerId === store.host()) {
+                  <span appBadge tone="yellow"><app-icon name="crown" /> host</span>
+                }
+                @if (p.isReady) {
+                  <span appBadge tone="lime">✓ ready</span>
+                }
+                @if (p.isConnected) {
+                  <span appBadge tone="cyan"><app-icon name="dot" /> online</span>
+                } @else {
+                  <span appBadge><app-icon name="cross" /> (offline)</span>
+                }
+              </div>
+              @if (p.playerId === store.myPlayerId()) {
+                <app-player-name-editor [name]="p.displayName" />
+              }
+            </li>
+          }
+        </ul>
+      </section>
 
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
@@ -71,10 +120,13 @@ export class Lobby implements OnInit {
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
 
+  protected readonly copying = signal(false);
+  protected readonly copyFeedback = signal<string | null>(null);
   protected readonly minReady = MIN_READY;
   protected readonly error = signal<string | null>(null);
   protected readonly amReady = computed(
-    () => this.store.players().find((p) => p.playerId === this.store.myPlayerId())?.isReady ?? false,
+    () =>
+      this.store.players().find((p) => p.playerId === this.store.myPlayerId())?.isReady ?? false,
   );
 
   constructor() {
@@ -86,6 +138,21 @@ export class Lobby implements OnInit {
   ngOnInit(): void {
     // Idempotent on the server, so a page refresh rebuilds the lobby (or the game, via GameState).
     void this.join();
+  }
+
+  protected async copyCode(): Promise<void> {
+    this.copying.set(true);
+    this.copyFeedback.set(null);
+    try {
+      await navigator.clipboard.writeText(this.roomCode());
+      this.copyFeedback.set('Room code copied to clipboard.');
+    } catch {
+      this.copyFeedback.set(
+        'Could not copy the code. Select the room code above and copy it manually.',
+      );
+    } finally {
+      this.copying.set(false);
+    }
   }
 
   protected toggleReady(): Promise<void> {
@@ -115,7 +182,11 @@ export class Lobby implements OnInit {
       if (!this.store.myPlayerId()) this.store.applyJoin(await this.rooms.join(this.roomCode()));
     } catch (e) {
       const gone = e instanceof HttpErrorResponse && e.status === 404;
-      this.error.set(gone ? 'Room not found. It may have closed.' : 'Could not load the lobby. Refresh to try again.');
+      this.error.set(
+        gone
+          ? 'Room not found. It may have closed.'
+          : 'Could not load the lobby. Refresh to try again.',
+      );
       return;
     }
     try {

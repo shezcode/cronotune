@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/com
 import { inject } from '@angular/core';
 import { Observable, delay, of, throwError } from 'rxjs';
 import { CreateRoomRequest, GuestAuthResponse, REST } from '../../core/api/contract';
+import { normalizePlayerName } from '../../core/auth/player-name.service';
 import { FAKE_DECKS, FakeGameServer, FakeHttpError } from './fake-game-server';
 
 const b64url = (value: object) => btoa(JSON.stringify(value));
@@ -63,7 +64,11 @@ export const fakeHttpInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.method === 'POST' && join) {
     return respond(() => {
       if (!callerId) throw new FakeHttpError(401, 'Unauthorized');
-      const name = JSON.parse(atob(bearer!.split('.')[1])).name ?? `Guest ${callerId.slice(-3)}`;
+      const preferred = (req.body as { displayName?: string } | null)?.displayName;
+      if (preferred !== undefined && !normalizePlayerName(preferred)) {
+        throw new FakeHttpError(400, 'Use 2–32 characters without control characters for your name.');
+      }
+      const name = preferred?.trim() ?? JSON.parse(atob(bearer!.split('.')[1])).name ?? `Guest ${callerId.slice(-3)}`;
       return { status: 200, body: server.joinRoom(join[1], callerId, name) };
     });
   }

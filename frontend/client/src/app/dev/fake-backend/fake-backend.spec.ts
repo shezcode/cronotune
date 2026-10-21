@@ -20,6 +20,8 @@ import {
   LobbyStateResponse,
 } from '../../core/api/contract';
 import { fakeHttpInterceptor, provideFakeBackend } from './provide-fake-backend';
+import { RoomsApi } from '../../core/api/rooms.api';
+import { PlayerNameService } from '../../core/auth/player-name.service';
 import { FAKE_TRACKS } from './fake-tracks';
 
 function seeded(seed: number): () => number {
@@ -65,6 +67,32 @@ async function enterLobby(s: ReturnType<typeof setup>, targetCards: number) {
 describe('fake backend', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('renames through the live event and uses the remembered name when joining a future room', async () => {
+    const s = setup();
+    await enterLobby(s, 3);
+    await s.hub.setDisplayName('  DJ Ñandú 🎵  ');
+    expect(s.store.players().find((p) => p.playerId === s.store.myPlayerId())?.displayName).toBe(
+      'DJ Ñandú 🎵',
+    );
+    TestBed.inject(PlayerNameService).remember('DJ Ñandú 🎵');
+    await s.hub.leaveRoom();
+    const api = TestBed.inject(RoomsApi);
+    const deck = (await api.decks())[0];
+    const next = await api.createRoom({ deckId: deck.id, targetCards: 3 });
+    const joined = await api.join(next.roomCode);
+    expect(joined.players.find((p) => p.playerId === joined.playerId)?.displayName).toBe(
+      'DJ Ñandú 🎵',
+    );
+    await s.hub.joinRoom(next.roomCode);
+    await s.hub.startGame();
+    await s.hub.setDisplayName('Too late');
+    expect(s.store.lastError()?.code).toBe(GameErrorCode.GameAlreadyStarted);
+    expect(
+      (await api.lobby(next.roomCode)).players.find((p) => p.playerId === joined.playerId)
+        ?.displayName,
+    ).toBe('DJ Ñandú 🎵');
+  });
 
   it('serves decks (Spanish first) and rejects unknown rooms with 404', async () => {
     const s = setup();

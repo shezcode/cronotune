@@ -71,6 +71,7 @@ export interface CreateRoomResponse {
  * that created the room), `null` when that identity has not joined. `playerId` is the caller's *seat* id
  * in this room, which differs from the auth identity id (`GuestAuthResponse.playerId`); every `playerId`
  * in room and hub payloads is a seat id. The call is idempotent on the identity.
+ * Optional request body `{ displayName }` names a new seat; an existing seat keeps its live name.
  */
 export interface JoinRoomResponse {
   sessionId: string;
@@ -107,6 +108,7 @@ export const HubMethod = {
   JoinRoom: 'JoinRoom',
   LeaveRoom: 'LeaveRoom',
   SetReady: 'SetReady',
+  SetDisplayName: 'SetDisplayName',
   StartGame: 'StartGame',
   SubmitGuess: 'SubmitGuess',
   SubmitPlacement: 'SubmitPlacement',
@@ -118,6 +120,9 @@ export const HubMethod = {
 // `LeaveRoom`, `StartGame` and `UseSkipToken` take none. Property names are camelCase.
 export interface JoinRoomArgs {
   roomCode: RoomCode;
+}
+export interface SetDisplayNameArgs {
+  displayName: string;
 }
 export interface SetReadyArgs {
   ready: boolean;
@@ -144,6 +149,7 @@ export const HubEvent = {
   PlayerLeft: 'PlayerLeft',
   PlayerConnectionChanged: 'PlayerConnectionChanged',
   PlayerReadyChanged: 'PlayerReadyChanged',
+  PlayerNameChanged: 'PlayerNameChanged',
   HostChanged: 'HostChanged',
   GameStarted: 'GameStarted',
   TurnStarted: 'TurnStarted',
@@ -187,6 +193,11 @@ export interface PlayerConnectionChangedEvent {
  */
 export interface HostChangedEvent {
   playerId: PlayerId | null;
+}
+/** Lobby-only name change, broadcast to every player including the caller. */
+export interface PlayerNameChangedEvent {
+  playerId: PlayerId;
+  displayName: string;
 }
 /**
  * Sent to the whole room, sender included, when a non-host seat sets ready in the lobby. The host is ready
@@ -311,6 +322,7 @@ export interface GameStateEvent {
  * is not a hub code: REST join answers a full room with 409.
  */
 export const GameErrorCode = {
+  InvalidDisplayName: 'InvalidDisplayName',
   SkipNotAllowed: 'SkipNotAllowed',
   PlacementNotAllowed: 'PlacementNotAllowed',
   InvalidPlacement: 'InvalidPlacement',
@@ -348,6 +360,7 @@ export interface HubEventMap {
   PlayerLeft: PlayerLeftEvent;
   PlayerConnectionChanged: PlayerConnectionChangedEvent;
   PlayerReadyChanged: PlayerReadyChangedEvent;
+  PlayerNameChanged: PlayerNameChangedEvent;
   HostChanged: HostChangedEvent;
   GameStarted: GameStartedEvent;
   TurnStarted: TurnStartedEvent;

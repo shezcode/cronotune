@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from './api-base';
+import { PlayerNameService } from '../auth/player-name.service';
 import {
   CreateRoomRequest,
   CreateRoomResponse,
@@ -17,6 +18,7 @@ import {
 export class RoomsApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE);
+  private readonly names = inject(PlayerNameService);
 
   decks(): Promise<DeckDto[]> {
     return firstValueFrom(this.http.get<DeckDto[]>(`${this.base}${REST.decks}`));
@@ -27,7 +29,13 @@ export class RoomsApi {
   }
 
   join(code: RoomCode): Promise<JoinRoomResponse> {
-    return firstValueFrom(this.http.post<JoinRoomResponse>(`${this.base}${REST.joinRoom(code)}`, {}));
+    const displayName = this.names.preferred();
+    return firstValueFrom(
+      this.http.post<JoinRoomResponse>(
+        `${this.base}${REST.joinRoom(code)}`,
+        displayName ? { displayName } : {},
+      ),
+    );
   }
 
   lobby(code: RoomCode): Promise<LobbyStateResponse> {

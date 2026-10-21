@@ -74,6 +74,59 @@ async function setup(
 }
 
 describe('Lobby', () => {
+  describe('copy room code', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('copies the room code to the clipboard and announces success', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      const { fixture, el, settle } = await setup();
+      fixture.componentRef.setInput('roomCode', 'NEW456');
+      await settle();
+
+      el.querySelector<HTMLButtonElement>('[data-testid="copy-code"]')!.click();
+      await settle();
+
+      expect(writeText).toHaveBeenCalledWith('NEW456');
+      expect(el.querySelector('[role="status"]')?.textContent).toContain('Room code copied to clipboard.');
+    });
+
+    it('shows a manual-copy fallback on rejection and allows retrying', async () => {
+      const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined);
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      const { el, settle } = await setup();
+      const button = el.querySelector<HTMLButtonElement>('[data-testid="copy-code"]')!;
+
+      button.click();
+      await settle();
+      expect(el.querySelector('[role="status"]')?.textContent).toContain('copy it manually');
+      expect(button.disabled).toBe(false);
+
+      button.click();
+      await settle();
+      expect(el.querySelector('[role="status"]')?.textContent).toContain('Room code copied to clipboard.');
+    });
+
+    it('shows the manual-copy fallback when the clipboard API is unavailable', async () => {
+      vi.stubGlobal('navigator', {});
+      const { el, settle } = await setup();
+
+      el.querySelector<HTMLButtonElement>('[data-testid="copy-code"]')!.click();
+      await settle();
+
+      expect(el.querySelector('[role="status"]')?.textContent).toContain('copy it manually');
+    });
+  });
+
+  it('offers the name editor only for my own seat', async () => {
+    const { store, el, settle } = await setup();
+    seat(store, [player('me', 0), player('ann', 1)], 'me');
+    await settle();
+    const rows = el.querySelectorAll('[data-testid="player"]');
+    expect(rows[0].querySelector('input[data-testid="player-name"]')).not.toBeNull();
+    expect(rows[1].querySelector('input[data-testid="player-name"]')).toBeNull();
+  });
+
   it('connects the hub and joins the room on init', async () => {
     const { hub } = await setup();
     expect(hub.connect).toHaveBeenCalled();

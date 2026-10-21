@@ -88,6 +88,32 @@ public sealed class GameCoordinator(
             : new JoinRoomResult(null, null, await PublishAsync(roomCode, connectionId, [NoSuchRoom]));
     }
 
+    // A lobby name belongs to the caller's seat, never to an id supplied by the client.
+    public Task<IReadOnlyList<GameEvent>> SetDisplayNameAsync(
+        SeatConnection caller, string? displayName, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+            }
+
+            var name = PlayerDisplayName.Normalize(displayName);
+            if (name is null)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([new GameError(
+                    GameErrorCodes.InvalidDisplayName, "Use 2–32 characters without control characters for your name.")]);
+            }
+
+            if (seat.DisplayName == name)
+            {
+                return Task.FromResult(NoEvents);
+            }
+
+            seat.DisplayName = name;
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new PlayerNameChanged(seat.Id, name)]);
+        }, cancellationToken);
+
     public Task<IReadOnlyList<GameEvent>> SetReadyAsync(
         SeatConnection caller, bool ready, CancellationToken cancellationToken = default) =>
         AsSeatAsync(caller, (session, seat) =>

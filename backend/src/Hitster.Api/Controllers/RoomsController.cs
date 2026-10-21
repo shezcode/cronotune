@@ -1,6 +1,8 @@
 using Hitster.Application.Abstractions;
 using Hitster.Application.Game;
 using Hitster.Domain.Entities;
+using Hitster.Domain.Rules;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Hitster.Domain.ValueObjects;
 using Microsoft.AspNetCore.Mvc;
 
@@ -93,8 +95,12 @@ public sealed class RoomsController(
         _ => "InProgress",
     };
 
+    public sealed record JoinRoomRequest(string? DisplayName);
+
     [HttpPost("{code}/join")]
-    public async Task<ActionResult<JoinRoomResponse>> Join(string code, CancellationToken cancellationToken)
+    public async Task<ActionResult<JoinRoomResponse>> Join(
+        string code, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] JoinRoomRequest? request,
+        CancellationToken cancellationToken)
     {
         // A malformed code and an unknown one are the same answer: there is no such room.
         if (!RoomCode.TryParse(code, out var roomCode))
@@ -105,6 +111,16 @@ public sealed class RoomsController(
         var identityId = User.IdentityId();
         var isGuest = User.IsGuest();
         var displayName = User.DisplayName();
+        if (request?.DisplayName is { } preferred)
+        {
+            var normalized = PlayerDisplayName.Normalize(preferred);
+            if (normalized is null)
+            {
+                ModelState.AddModelError(nameof(request.DisplayName), "Use 2–32 characters without control characters for your name.");
+                return ValidationProblem(ModelState);
+            }
+            displayName = normalized;
+        }
 
         // Seating and the response share one hold of the room's lock, so the roster is the one the seat joined.
         var joined = await liveSessions.WithSessionAsync(roomCode, session =>

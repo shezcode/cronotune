@@ -1,3 +1,4 @@
+import { normalizePlayerName } from '../../core/auth/player-name.service';
 import { isLegalPlacement } from '../../core/game/placement-intervals';
 import {
   Card,
@@ -207,6 +208,24 @@ export class FakeGameServer {
     if (!room || room.started) return;
     room.players = room.players.filter((p) => p.playerId !== playerId);
     this.emit('PlayerLeft', { playerId });
+  }
+
+  setDisplayName(playerId: PlayerId, displayName: string): void {
+    const room = this.room;
+    const me = room?.players.find((p) => p.playerId === playerId);
+    if (!room || !me)
+      return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (room.started) return this.alreadyStarted();
+    const name = normalizePlayerName(displayName);
+    if (!name) {
+      return this.error(
+        GameErrorCode.InvalidDisplayName,
+        'Use 2–32 characters without control characters for your name.',
+      );
+    }
+    if (me.displayName === name) return;
+    me.displayName = name;
+    this.emit('PlayerNameChanged', { playerId, displayName: name });
   }
 
   setReady(playerId: PlayerId, ready: boolean): void {
