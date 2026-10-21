@@ -1,1 +1,133 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Neobrutalist design system (ADR-0007): plain CSS custom properties in three layers.
+ *   1. Raw palette    - the only place a colour value is written down.
+ *   2. Semantic tokens - what components use; they point at the palette.
+ *   3. Scales         - type, spacing and motion.
+ * Text on an accent or status fill is always --ink; every fill below reaches 4.5:1 against it.
+ */
+
+/* Fonts are self-hosted Latin subsets (public/fonts), so nothing is requested from Google. */
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/anton-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/space-grotesk-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/space-grotesk-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/space-grotesk-latin-700-normal.woff2') format('woff2');
+}
+
+:root {
+  /* 1. Raw palette */
+  --palette-paper: #fff6e5;
+  --palette-ink: #111111;
+  --palette-white: #ffffff;
+  --palette-pink: #ff4fa3;
+  --palette-yellow: #ffe14d;
+  --palette-cyan: #3ddbff;
+  --palette-lime: #a8f23a;
+  --palette-red-orange: #ff6b3d;
+
+  /* 2. Semantic tokens */
+  --surface-page: var(--palette-paper);
+  --surface-raised: var(--palette-white);
+  --ink: var(--palette-ink);
+
+  --accent-primary: var(--palette-pink);
+  --accent-yellow: var(--palette-yellow);
+  --accent-cyan: var(--palette-cyan);
+  --accent-lime: var(--palette-lime);
+
+  --status-correct: var(--palette-lime);
+  --status-wrong: var(--palette-red-orange);
+  --timer-warn: var(--palette-yellow);
+  --timer-danger: var(--palette-red-orange);
+
+  --radius: 0;
+  --border-width: 3px;
+  --border: var(--border-width) solid var(--ink);
+  --shadow-hard: 4px 4px 0 var(--ink);
+  --shadow-hard-lg: 6px 6px 0 var(--ink);
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 3px;
+  --focus-ring: var(--focus-ring-width) solid var(--ink);
+
+  /* 3. Scales */
+  --font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --font-ui: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --display-sm: 2rem;
+  --display-md: 3rem;
+  --display-lg: 4.5rem;
+  --display-xl: 6rem;
+  --line-height-tight: 1.1;
+  --line-height-body: 1.5;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --duration-fast: 80ms;
+  --duration-base: 150ms;
+  --duration-slow: 300ms;
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+/* Declared after material-theme.scss, so these win over its body styles until Material is removed. */
+body {
+  background-color: var(--surface-page);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

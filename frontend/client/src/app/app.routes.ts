@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { hasSession } from './core/auth/has-session.guard';
+import { devRoutes } from '../environments/dev-routes';
 
 export const routes: Routes = [
   {
@@ -22,5 +23,6 @@ export const routes: Routes = [
     canActivate: [hasSession],
     loadComponent: () => import('./features/game/results/results').then((m) => m.Results),
   },
+  ...devRoutes,
   { path: '**', redirectTo: '' },
 ];
