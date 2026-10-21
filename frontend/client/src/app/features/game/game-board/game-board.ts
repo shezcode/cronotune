@@ -33,6 +33,12 @@ const RESULTS_DELAY_MS = 3000;
         }
       </header>
 
+      <app-timeline
+        [cards]="store.myTimeline()"
+        [disabled]="!store.isMyTurn() || placing()"
+        (placed)="place($event)"
+      />
+
       <div class="controls">
         @if (store.phase() === 'awaitingPlacement') {
           <div data-testid="countdown">
@@ -73,12 +79,6 @@ const RESULTS_DELAY_MS = 3000;
       @if (store.lastReveal(); as reveal) {
         <app-reveal [reveal]="reveal" [players]="store.players()" />
       }
-
-      <app-timeline
-        [cards]="store.myTimeline()"
-        [disabled]="!store.isMyTurn() || placing()"
-        (placed)="place($event)"
-      />
     </main>
   `,
 })

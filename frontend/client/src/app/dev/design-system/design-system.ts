@@ -5,6 +5,7 @@ import { Button, ButtonSize, ButtonVariant } from '../../shared/ui/button/button
 import { Countdown } from '../../shared/ui/countdown/countdown';
 import { ICON_NAMES, Icon } from '../../shared/ui/icon/icon';
 import { Input } from '../../shared/ui/input/input';
+import { PlaybackProgress } from '../../shared/ui/playback-progress/playback-progress';
 import { Panel } from '../../shared/ui/panel/panel';
 import { Stamp } from '../../shared/ui/stamp/stamp';
 import { Toast } from '../../shared/ui/toast/toast';
@@ -59,7 +60,7 @@ const COUNTDOWN_SAMPLES = [25, 9, 4];
 /** Dev-only style guide for the design tokens and primitives. Registered by `environments/dev-routes.dev.ts`. */
 @Component({
   selector: 'app-design-system',
-  imports: [Badge, Button, Countdown, Icon, Input, Panel, Stamp, Toast],
+  imports: [Badge, Button, Countdown, Icon, Input, Panel, PlaybackProgress, Stamp, Toast],
   templateUrl: './design-system.html',
   styleUrl: './design-system.css',
 })

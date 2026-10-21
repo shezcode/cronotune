@@ -2,7 +2,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  computed,
   effect,
   inject,
   input,
@@ -13,12 +12,13 @@ import { API_BASE } from '../../../core/api/api-base';
 import { REST } from '../../../core/api/contract';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
+import { PlaybackProgress } from '../../../shared/ui/playback-progress/playback-progress';
 import { Panel } from '../../../shared/ui/panel/panel';
 
 /** Opaque-token audio with custom controls. Failed loads leave placement available. */
 @Component({
   selector: 'app-audio-player',
-  imports: [Button, Icon, Panel],
+  imports: [Button, Icon, Panel, PlaybackProgress],
   styleUrl: './audio-player.css',
   template: `
     <audio
@@ -46,18 +46,10 @@ import { Panel } from '../../../shared/ui/panel/panel';
         >
           <app-icon [name]="playing() ? 'pause' : 'play'" />
         </button>
-        <input
-          class="progress"
-          type="range"
-          aria-label="Audio progress"
-          min="0"
-          [max]="duration()"
-          step="0.1"
-          [value]="elapsed()"
-          [disabled]="duration() === 0"
-          [style.--progress]="progress() + '%'"
-          [attr.aria-valuetext]="elapsed().toFixed(0) + ' of ' + duration().toFixed(0) + ' seconds'"
-          (input)="seek($event)"
+        <app-playback-progress
+          [duration]="duration()"
+          [elapsed]="elapsed()"
+          (elapsedChange)="seek($event)"
         />
         @if (needsUserGesture()) {
           <button appButton type="button" class="tap" data-testid="tap-to-start" (click)="start()">
@@ -77,17 +69,17 @@ export class AudioPlayer {
   protected readonly playing = signal(false);
   protected readonly duration = signal(0);
   protected readonly elapsed = signal(0);
-  protected readonly progress = computed(() =>
-    this.duration() > 0 ? (100 * this.elapsed()) / this.duration() : 0,
-  );
+  private playRequest = 0;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.audio().nativeElement.pause());
+    inject(DestroyRef).onDestroy(() => {
+      this.playRequest++;
+      this.audio().nativeElement.pause();
+    });
     effect((onCleanup) => {
       const el = this.audio().nativeElement;
-      let current = true;
       onCleanup(() => {
-        current = false;
+        this.playRequest++;
       });
       this.needsUserGesture.set(false);
       this.unavailable.set(false);
@@ -96,14 +88,7 @@ export class AudioPlayer {
       this.elapsed.set(0);
       el.src = `${this.apiBase}${REST.audio(this.token())}`;
       el.load();
-      el.play().then(
-        () => {
-          if (current) this.playing.set(true);
-        },
-        () => {
-          if (current && !this.unavailable()) this.needsUserGesture.set(true);
-        },
-      );
+      this.requestPlayback(false);
     });
   }
 
@@ -114,8 +99,10 @@ export class AudioPlayer {
   }
 
   protected toggle(): void {
-    if (this.playing()) this.audio().nativeElement.pause();
-    else this.start();
+    if (this.playing()) {
+      this.playRequest++;
+      this.audio().nativeElement.pause();
+    } else this.start();
   }
 
   protected updateProgress(): void {
@@ -124,23 +111,29 @@ export class AudioPlayer {
     this.elapsed.set(Number.isFinite(el.currentTime) ? Math.max(0, el.currentTime) : 0);
   }
 
-  protected seek(event: Event): void {
-    this.audio().nativeElement.currentTime = Number((event.target as HTMLInputElement).value);
+  protected seek(seconds: number): void {
+    this.audio().nativeElement.currentTime = seconds;
     this.updateProgress();
   }
 
   protected start(): void {
-    const token = this.token();
+    this.requestPlayback(true);
+  }
+
+  private requestPlayback(userInitiated: boolean): void {
+    const request = ++this.playRequest;
     this.audio()
       .nativeElement.play()
       .then(
         () => {
-          if (token !== this.token()) return;
+          if (request !== this.playRequest || this.unavailable()) return;
           this.playing.set(true);
           this.needsUserGesture.set(false);
         },
         () => {
-          if (token === this.token()) this.failed();
+          if (request !== this.playRequest || this.unavailable()) return;
+          if (userInitiated) this.failed();
+          else this.needsUserGesture.set(true);
         },
       );
   }
