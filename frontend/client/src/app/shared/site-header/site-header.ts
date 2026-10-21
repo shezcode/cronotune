@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Button } from '../ui/button/button';
+import { Panel } from '../ui/panel/panel';
 
 const LINKS = [
   { path: '/play', label: 'Play' },
@@ -11,12 +12,14 @@ const LINKS = [
 /** Sticky logged-out site header: inline nav at the wide layout, a toggled menu panel on phones. */
 @Component({
   selector: 'app-site-header',
-  imports: [RouterLink, RouterLinkActive, Button],
+  imports: [RouterLink, RouterLinkActive, Button, Panel],
   styleUrl: './site-header.css',
   template: `
     <header class="site-header">
       <div class="bar">
-        <a class="wordmark press" routerLink="/" aria-label="Hitster home">Hitster</a>
+        <a appPanel tone="primary" class="wordmark press" routerLink="/" aria-label="Hitster home"
+          >Hitster</a
+        >
 
         <nav class="wide-only nav" aria-label="Main">
           <ul>

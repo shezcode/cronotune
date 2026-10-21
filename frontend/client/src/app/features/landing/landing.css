@@ -31,14 +31,13 @@ p {
 }
 
 .hero {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: var(--space-7);
 }
 
 .hero-copy {
-  flex: 1 1 420px;
   display: grid;
   gap: var(--space-5);
   justify-items: start;
@@ -56,7 +55,6 @@ h1 {
 }
 
 .hero-visual {
-  flex: 1 1 340px;
   max-width: 440px;
   width: 100%;
 }
@@ -80,7 +78,7 @@ ol {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
@@ -152,8 +150,16 @@ footer a {
   font-weight: var(--font-weight-bold);
 }
 
-/* The CTA's poster size only fits the wide layout; phones get one step down. */
 @media (min-width: 60rem) {
+  .hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The CTA's poster size only fits the wide layout; phones get one step down. */
   .cta h2 {
     font-size: var(--display-lg);
   }
