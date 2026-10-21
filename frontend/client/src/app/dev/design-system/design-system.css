@@ -98,3 +98,59 @@ h3 {
 .shadow-lg {
   box-shadow: var(--shadow-hard-lg);
 }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-5);
+}
+
+.field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.toasts {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 28rem;
+}
+
+.countdown {
+  max-width: 28rem;
+  margin: var(--space-4) 0;
+}
+
+.icons {
+  font-size: var(--text-2xl);
+}
+
+.icons li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.icons app-icon {
+  font-size: var(--text-2xl);
+}
+
+.stamps {
+  gap: var(--space-7);
+  padding: var(--space-5) 0;
+}

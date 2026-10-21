@@ -1,5 +1,14 @@
-import { Component, DOCUMENT, inject } from '@angular/core';
+import { Component, DOCUMENT, inject, signal } from '@angular/core';
 import { contrastRatio } from './contrast';
+import { Badge, BadgeTone } from '../../shared/ui/badge/badge';
+import { Button, ButtonSize, ButtonVariant } from '../../shared/ui/button/button';
+import { Countdown } from '../../shared/ui/countdown/countdown';
+import { ICON_NAMES, Icon } from '../../shared/ui/icon/icon';
+import { Input } from '../../shared/ui/input/input';
+import { Panel } from '../../shared/ui/panel/panel';
+import { Stamp } from '../../shared/ui/stamp/stamp';
+import { Toast } from '../../shared/ui/toast/toast';
+import { ToastService } from '../../shared/ui/toast/toast.service';
 
 const MIN_TEXT_CONTRAST = 4.5;
 
@@ -43,14 +52,20 @@ const SEMANTIC = [
   '--timer-danger',
 ];
 
-/** Dev-only style guide for the design tokens. Registered by `environments/dev-routes.dev.ts`. */
+const COUNTDOWN_SECONDS = 30;
+/** Seconds left on each sample bar: calm, warning and danger. */
+const COUNTDOWN_SAMPLES = [25, 9, 4];
+
+/** Dev-only style guide for the design tokens and primitives. Registered by `environments/dev-routes.dev.ts`. */
 @Component({
   selector: 'app-design-system',
+  imports: [Badge, Button, Countdown, Icon, Input, Panel, Stamp, Toast],
   templateUrl: './design-system.html',
   styleUrl: './design-system.css',
 })
 export class DesignSystem {
   private readonly styles: CSSStyleDeclaration;
+  private readonly toasts = inject(ToastService);
 
   protected readonly swatchGroups: SwatchGroup[];
 
@@ -85,6 +100,14 @@ export class DesignSystem {
   ];
   protected readonly motion = ['--duration-fast', '--duration-base', '--duration-slow'];
 
+  protected readonly buttonVariants: ButtonVariant[] = ['primary', 'secondary', 'yellow', 'cyan'];
+  protected readonly buttonSizes: ButtonSize[] = ['md', 'lg'];
+  protected readonly tones: BadgeTone[] = ['raised', 'primary', 'yellow', 'cyan', 'lime'];
+  protected readonly iconNames = ICON_NAMES;
+  protected readonly countdownSeconds = COUNTDOWN_SECONDS;
+  protected readonly countdowns = signal(this.countdownDeadlines());
+  protected readonly stampsShown = signal(true);
+
   constructor() {
     const document = inject(DOCUMENT);
     this.styles = document.defaultView!.getComputedStyle(document.documentElement);
@@ -105,8 +128,30 @@ export class DesignSystem {
     ];
   }
 
+  protected showNotice(): void {
+    this.toasts.show('Reconnected to the room.');
+  }
+
+  protected showError(): void {
+    this.toasts.show('Not your turn', { kind: 'error' });
+  }
+
+  /** Remounts the stamps on the next task so their entrance runs again. */
+  protected replayStamps(): void {
+    this.stampsShown.set(false);
+    setTimeout(() => this.stampsShown.set(true));
+  }
+
+  protected restartCountdowns(): void {
+    this.countdowns.set(this.countdownDeadlines());
+  }
+
   protected cssValue(name: string): string {
     return this.styles.getPropertyValue(name).trim();
+  }
+
+  private countdownDeadlines(): string[] {
+    return COUNTDOWN_SAMPLES.map((s) => new Date(Date.now() + s * 1000).toISOString());
   }
 
   private swatch(token: string, textToken: string, textLabel: string): Swatch {

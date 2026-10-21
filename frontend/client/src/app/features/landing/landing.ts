@@ -1,9 +1,12 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SiteHeader } from '../../shared/site-header/site-header';
+import { Badge } from '../../shared/ui/badge/badge';
+import { Button } from '../../shared/ui/button/button';
+import { Panel, PanelTone } from '../../shared/ui/panel/panel';
 import { HeroTimeline } from './hero-timeline/hero-timeline';
 
-const STEPS = [
+const STEPS: { title: string; text: string; fill: PanelTone }[] = [
   {
     title: 'Listen',
     text: 'A mystery track plays. Name the song and artist for a bonus.',
@@ -24,22 +27,22 @@ const STEPS = [
 /** Logged-out landing page: hero with an animated turn, how it works, play CTA and footer. */
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, SiteHeader, HeroTimeline],
+  imports: [RouterLink, SiteHeader, HeroTimeline, Badge, Button, Panel],
   styleUrl: './landing.css',
   template: `
     <app-site-header />
     <main>
       <section class="hero wrap" aria-labelledby="hero-heading">
         <div class="hero-copy">
-          <span class="tag">Party music game</span>
+          <span appBadge tone="cyan">Party music game</span>
           <h1 id="hero-heading">Guess the year. Build the timeline.</h1>
           <p class="lead">
             Listen to a song, place it where it belongs in music history, and be the first to
             collect 10 cards.
           </p>
           <div class="buttons">
-            <a class="button big primary press" routerLink="/play">Play now</a>
-            <a class="button big press" routerLink="/rules">Game rules</a>
+            <a appButton variant="primary" size="lg" routerLink="/play">Play now</a>
+            <a appButton size="lg" routerLink="/rules">Game rules</a>
           </div>
         </div>
 
@@ -51,7 +54,7 @@ const STEPS = [
           <h2 id="how-heading">How it works</h2>
           <ol>
             @for (step of steps; track step.title; let i = $index) {
-              <li [class]="step.fill">
+              <li appPanel [tone]="step.fill">
                 <span class="step-number">{{ i + 1 }}</span>
                 <h3>{{ step.title }}</h3>
                 <p>{{ step.text }}</p>
@@ -62,12 +65,12 @@ const STEPS = [
       </section>
 
       <section class="wrap" aria-labelledby="cta-heading">
-        <div class="cta">
+        <div class="cta" appPanel tone="primary" size="lg">
           <h2 id="cta-heading">Get a room going</h2>
           <p class="lead">Host on one phone, share the code, and everyone joins from their own.</p>
           <div class="buttons">
-            <a class="button big press" routerLink="/play">Host a game</a>
-            <a class="button big yellow press" routerLink="/play">Join with a code</a>
+            <a appButton size="lg" routerLink="/play">Host a game</a>
+            <a appButton variant="yellow" size="lg" routerLink="/play">Join with a code</a>
           </div>
         </div>
       </section>

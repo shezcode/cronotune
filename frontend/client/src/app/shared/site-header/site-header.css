@@ -42,30 +42,8 @@ ul {
   letter-spacing: 0.04em;
 }
 
-.button,
 .menu-toggle {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 0 var(--space-4);
-  background: var(--surface-raised);
-  border: var(--border);
-  box-shadow: var(--shadow-hard);
-}
-
-.primary {
-  background: var(--accent-primary);
-}
-
-.menu-toggle {
-  gap: var(--space-2);
   padding: 0 var(--space-3);
-  font: inherit;
-  font-weight: var(--font-weight-bold);
-  color: var(--ink);
-  border-radius: var(--radius);
-  cursor: pointer;
 }
 
 .press {
@@ -119,8 +97,7 @@ ul {
   gap: var(--space-3);
 }
 
-.panel-actions .button {
-  justify-content: center;
+.panel-actions a {
   min-height: 52px;
 }
 

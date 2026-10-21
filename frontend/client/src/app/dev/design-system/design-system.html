@@ -82,4 +82,122 @@
       <a class="box focus-sample" href="#edges-heading">--focus-ring · tab to me</a>
     </div>
   </section>
+  <section aria-labelledby="buttons-heading">
+    <h2 id="buttons-heading">Button</h2>
+    <p>Hover lifts, pressing moves it into its shadow, and Tab shows the focus ring.</p>
+    @for (size of buttonSizes; track size) {
+      <h3>Size {{ size }}</h3>
+      <div class="row">
+        @for (variant of buttonVariants; track variant) {
+          <button type="button" appButton [variant]="variant" [size]="size">{{ variant }}</button>
+        }
+        <button type="button" appButton [size]="size" disabled>Disabled</button>
+        <button type="button" appButton [size]="size" [notReady]="true" disabled>Not ready</button>
+        <a appButton variant="primary" [size]="size" href="#buttons-heading">Link</a>
+      </div>
+    }
+    <h3>With an icon</h3>
+    <div class="row">
+      <button type="button" appButton variant="primary"><app-icon name="play" /> Play</button>
+      <button type="button" appButton><app-icon name="pause" /> Pause</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="panels-heading">
+    <h2 id="panels-heading">Panel</h2>
+    <div class="row">
+      @for (tone of tones; track tone) {
+        <div appPanel [tone]="tone">{{ tone }}</div>
+      }
+    </div>
+    <div class="row">
+      @for (tone of tones; track tone) {
+        <div appPanel [tone]="tone" size="lg">{{ tone }} · lg</div>
+      }
+    </div>
+  </section>
+
+  <section aria-labelledby="inputs-heading">
+    <h2 id="inputs-heading">Text input and select</h2>
+    <div class="fields">
+      <label class="field">Default <input appInput placeholder="Your name" /></label>
+      <label class="field">Filled <input appInput value="Shez" /></label>
+      <label class="field">
+        Error
+        <input appInput value="ZZZZZZ" aria-invalid="true" aria-describedby="input-error" />
+        <span id="input-error">✕ No room with that code.</span>
+      </label>
+      <label class="field">Disabled <input appInput value="Locked" disabled /></label>
+      <label class="field">
+        Select
+        <select appInput>
+          <option>English (EN)</option>
+          <option>España (ES)</option>
+        </select>
+      </label>
+      <label class="field">
+        Select error
+        <select appInput aria-invalid="true"><option>Pick a deck</option></select>
+      </label>
+      <label class="field">
+        Select disabled
+        <select appInput disabled><option>English (EN)</option></select>
+      </label>
+    </div>
+  </section>
+
+  <section aria-labelledby="badges-heading">
+    <h2 id="badges-heading">Badge</h2>
+    <div class="row">
+      @for (tone of tones; track tone) {
+        <span appBadge [tone]="tone">{{ tone }}</span>
+      }
+      <span appBadge tone="lime"><app-icon name="check" /> Ready</span>
+      <span appBadge tone="yellow"><app-icon name="crown" /> Host</span>
+      <span appBadge><app-icon name="dot" /> Online</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="toasts-heading">
+    <h2 id="toasts-heading">Toast</h2>
+    <div class="toasts">
+      <app-toast message="Reconnected to the room." />
+      <app-toast kind="error" message="Not your turn" />
+    </div>
+    <div class="row">
+      <button type="button" appButton (click)="showNotice()">Show a notice</button>
+      <button type="button" appButton variant="primary" (click)="showError()">Show an error</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="countdown-heading">
+    <h2 id="countdown-heading">Countdown bar</h2>
+    <p>Calm from 10 seconds up, yellow under 10, red-orange in the last 5.</p>
+    @for (deadline of countdowns(); track $index) {
+      <app-countdown class="countdown" [deadlineUtc]="deadline" [durationSeconds]="countdownSeconds" />
+    }
+    <button type="button" appButton (click)="restartCountdowns()"><app-icon name="timer" /> Restart</button>
+  </section>
+
+  <section aria-labelledby="icons-heading">
+    <h2 id="icons-heading">Icon</h2>
+    <p>Phosphor Bold (MIT). Next to a word an icon is decorative and hidden from screen readers.</p>
+    <ul class="row icons">
+      @for (name of iconNames; track name) {
+        <li><app-icon [name]="name" /> {{ name }}</li>
+      }
+    </ul>
+    <p>On its own an icon carries a label: <app-icon class="icons" name="crown" label="Host" /></p>
+  </section>
+
+  <section aria-labelledby="stamps-heading">
+    <h2 id="stamps-heading">Stamp</h2>
+    <div class="row stamps">
+      @if (stampsShown()) {
+        <app-stamp verdict="correct" />
+        <app-stamp verdict="wrong" />
+      }
+    </div>
+    <button type="button" appButton (click)="replayStamps()">Replay</button>
+  </section>
 </main>

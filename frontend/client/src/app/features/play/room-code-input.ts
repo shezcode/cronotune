@@ -1,5 +1,6 @@
 import { Component, computed, input, model } from '@angular/core';
 import { FormValueControl, ValidationError } from '@angular/forms/signals';
+import { Input } from '../../shared/ui/input/input';
 
 export const ROOM_CODE_LENGTH = 6;
 
@@ -16,6 +17,7 @@ function normaliseRoomCode(raw: string): string {
 /** Signal Forms control for a room code: keeps what is typed or pasted inside the server's alphabet. */
 @Component({
   selector: 'app-room-code-input',
+  imports: [Input],
   styles: `
     input {
       font-family: var(--font-display);
@@ -23,19 +25,13 @@ function normaliseRoomCode(raw: string): string {
       line-height: 1;
       letter-spacing: 0.25em;
       text-transform: uppercase;
-      width: 100%;
-      box-sizing: border-box;
       min-height: 80px;
-      background: var(--surface-raised);
-      color: var(--ink);
-      border: var(--border);
-      border-radius: var(--radius);
       box-shadow: var(--shadow-hard);
-      padding: var(--space-2) var(--space-3);
     }
   `,
   template: `
     <input
+      appInput
       data-testid="join-code"
       placeholder="ABCDEF"
       autocomplete="off"
