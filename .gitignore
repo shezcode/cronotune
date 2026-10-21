@@ -15,3 +15,6 @@ obj/
 # OS
 .DS_Store
 Thumbs.db
+
+# Deployment secrets (docker-compose.prod.yml); .env.example is the committed template.
+.env

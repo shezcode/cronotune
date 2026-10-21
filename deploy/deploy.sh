@@ -18,13 +18,17 @@ ssh "${HOST}" bash -s <<EOF
 set -euo pipefail
 cd "${REMOTE_DIR}"
 
-# TAG is read by docker-compose.prod.yml. The rest of the variables live in
-# ${REMOTE_DIR}/.env on the server and are never committed.
-export TAG="${TAG}"
+# Every setting lives in ${REMOTE_DIR}/.env on the server (template: .env.example), never committed.
+# TAG is written there rather than exported, so later manual commands (run seeder, a restart) use the
+# deployed images instead of falling back to :latest.
+test -f .env || { echo ".env missing in ${REMOTE_DIR}: copy .env.example there and fill it in" >&2; exit 1; }
+if grep -q '^TAG=' .env; then sed -i 's/^TAG=.*/TAG=${TAG}/' .env; else echo 'TAG=${TAG}' >> .env; fi
 
-docker compose -f docker-compose.prod.yml pull
+# --profile tools also pulls the seeder image, so it matches the tag when it is next run. up -d never starts it.
+docker compose -f docker-compose.prod.yml --profile tools pull
 docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml ps
 EOF
 
-echo "==> Done"
+echo "==> Done. First deploy, or the catalogue changed? Seed it:"
+echo "    ssh ${HOST} 'cd ${REMOTE_DIR} && docker compose -f docker-compose.prod.yml run --rm seeder'"

@@ -19,6 +19,9 @@ public sealed class TestDatabase : IAsyncLifetime
 
     public string ConnectionString { get; private set; } = string.Empty;
 
+    // False leaves the database empty, for tests of what applies the migrations.
+    public bool ApplyMigrations { get; init; } = true;
+
     public async Task InitializeAsync()
     {
         var server = Environment.GetEnvironmentVariable(ServerEnvironmentVariable)
@@ -32,6 +35,11 @@ public sealed class TestDatabase : IAsyncLifetime
 
         builder.Database = _name;
         ConnectionString = builder.ConnectionString;
+
+        if (!ApplyMigrations)
+        {
+            return;
+        }
 
         await using var context = CreateDbContext();
         await context.Database.MigrateAsync();

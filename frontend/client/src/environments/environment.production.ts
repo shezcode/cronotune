@@ -1,4 +1,4 @@
 export const environment = {
-  // TODO(step 12.4): set the production API origin.
+  // Production: same origin; the client container's nginx.conf proxies /api and /hubs to the API.
   apiBase: '',
 };

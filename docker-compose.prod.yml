@@ -1,37 +1,62 @@
 # Production stack. Lives on the VPS, pulls images built by CI.
-# Bring up with:  docker compose -f docker-compose.prod.yml up -d
+# Settings come from a .env file next to this one: copy .env.example and fill it in (docs/deployment.md).
 #
-# This file never runs on your development machine by default.
+#   docker compose -f docker-compose.prod.yml up -d          # api, client, db
+#   docker compose -f docker-compose.prod.yml run --rm seeder  # load the catalogue (first deploy, catalogue changes)
+#
+# Only `client` is reachable from Nginx Proxy Manager: it serves the Angular bundle and proxies /api and /hubs to
+# `api` over the internal network, so the site needs one proxy host. Postgres is on the internal network only.
+#
+# To try this stack on a development machine, see docker-compose.local.yml.
+
+name: hitster
+
+# Shared by api and seeder. GSS Encryption Mode=Disable: Npgsql otherwise tries Kerberos first and logs a libgssapi
+# error on every new connection, since the slim .NET images don't ship it. Postgres here uses password auth on a
+# private network.
+x-db-connection: &db-connection
+  "Host=db;Port=5432;Database=hitster;Username=hitster;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env};GSS Encryption Mode=Disable"
 
 services:
   api:
     image: ghcr.io/shezcode/hitster-api:${TAG:-latest}
     restart: unless-stopped
     environment:
-      ConnectionStrings__Default: "Host=db;Port=5432;Database=hitster;Username=hitster;Password=${POSTGRES_PASSWORD}"
-      Jwt__Key: "${JWT_KEY}"
-      Jwt__Issuer: "${JWT_ISSUER}"
-      Cors__AllowedOrigins: "${CORS_ORIGINS}"
+      ConnectionStrings__Default: *db-connection
+      Jwt__Key: "${JWT_KEY:?set JWT_KEY in .env}"
+      Jwt__Issuer: "${JWT_ISSUER:?set JWT_ISSUER in .env}"
+      Cors__AllowedOrigins: "${CORS_ORIGINS:-}"
+      Database__MigrateOnStartup: "true"
       ASPNETCORE_ENVIRONMENT: "Production"
+    # Kestrel opens 8080 only after pending migrations are applied, so an open port means the schema is ready.
+    # The aspnet image has bash but no curl.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     depends_on:
       db:
         condition: service_healthy
     networks:
       - internal
-      - proxy          # so Nginx Proxy Manager can reach it
 
   client:
     image: ghcr.io/shezcode/hitster-client:${TAG:-latest}
     restart: unless-stopped
+    depends_on:
+      - api
     networks:
-      - proxy
+      - internal      # to reach api
+      - proxy         # so Nginx Proxy Manager can reach it
 
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: hitster
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
       POSTGRES_DB: hitster
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -43,14 +68,27 @@ services:
     networks:
       - internal      # deliberately NOT on the proxy network
 
+  # One-off: not started by `up`. Waits for a healthy api, so the schema is migrated before it writes.
+  seeder:
+    image: ghcr.io/shezcode/hitster-seeder:${TAG:-latest}
+    profiles: ["tools"]
+    environment:
+      ConnectionStrings__Default: *db-connection
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+
 networks:
   internal:
     driver: bridge
   proxy:
     external: true
-    # VERIFY the real name of the network your Nginx Proxy Manager container
-    # uses:  docker network ls
-    name: npm_default
+    # The network Nginx Proxy Manager's container is on: `docker network ls` on the VPS.
+    name: ${NPM_NETWORK:-npm_default}
 
 volumes:
   pgdata:

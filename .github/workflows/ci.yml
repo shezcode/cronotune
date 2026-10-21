@@ -94,6 +94,16 @@ jobs:
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-api:${{ github.ref_name }}
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-api:latest
 
+      - name: Build and push seeder
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/src/Hitster.Tools/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-seeder:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-seeder:latest
+
       - name: Build and push client
         uses: docker/build-push-action@v6
         with:

@@ -1,0 +1,36 @@
+# Runs the production stack on a development machine, from local builds instead of CI's images:
+#
+#   cp .env.example .env    # fill in POSTGRES_PASSWORD and JWT_KEY
+#   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml up -d --build
+#   docker compose -f docker-compose.prod.yml -f docker-compose.local.yml run --rm --build seeder
+#   open http://localhost:8080
+#
+# The client is published on localhost:8080 in place of Nginx Proxy Manager, and the proxy network is a local one.
+# Tear down with `... down -v` to drop the database volume too.
+
+name: hitster-local
+
+services:
+  api:
+    image: hitster-api:local
+    build:
+      context: backend
+      dockerfile: src/Hitster.Api/Dockerfile
+
+  client:
+    image: hitster-client:local
+    build:
+      context: frontend/client
+    ports:
+      - "127.0.0.1:8080:80"
+
+  seeder:
+    image: hitster-seeder:local
+    build:
+      context: backend
+      dockerfile: src/Hitster.Tools/Dockerfile
+
+networks:
+  proxy:
+    external: false
+    name: hitster-local-proxy
