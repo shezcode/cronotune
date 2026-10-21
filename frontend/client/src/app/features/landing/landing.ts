@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Badge } from '../../shared/ui/badge/badge';
 import { Button } from '../../shared/ui/button/button';
@@ -27,7 +28,7 @@ const STEPS: { title: string; text: string; fill: PanelTone }[] = [
 /** Logged-out landing page: hero with an animated turn, how it works, play CTA and footer. */
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, SiteHeader, HeroTimeline, Badge, Button, Panel],
+  imports: [RouterLink, SiteHeader, SiteFooter, HeroTimeline, Badge, Button, Panel],
   styleUrl: './landing.css',
   template: `
     <app-site-header />
@@ -76,17 +77,7 @@ const STEPS: { title: string; text: string; fill: PanelTone }[] = [
       </section>
     </main>
 
-    <footer>
-      <div class="wrap footer-bar">
-        <span class="footer-mark">Hitster</span>
-        <nav aria-label="Footer">
-          <a routerLink="/play">Play</a>
-          <a routerLink="/rules">Game rules</a>
-          <a routerLink="/faq">FAQ</a>
-          <a routerLink="/login">Log in</a>
-        </nav>
-      </div>
-    </footer>
+    <app-site-footer />
   `,
 })
 export class Landing {

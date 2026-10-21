@@ -13,6 +13,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { DeckDto, RoomCode } from '../../core/api/contract';
 import { GameStore } from '../../state/game.store';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Button } from '../../shared/ui/button/button';
 import { Input } from '../../shared/ui/input/input';
@@ -25,7 +26,7 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 /** /play: split screen with "host a game" on one side and "join by code" on the other. */
 @Component({
   selector: 'app-play',
-  imports: [SiteHeader, FormRoot, FormField, RoomCodeInput, Button, Input],
+  imports: [SiteHeader, SiteFooter, FormRoot, FormField, RoomCodeInput, Button, Input],
   styleUrl: './play.css',
   template: `
     <app-site-header />
@@ -98,6 +99,7 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
         </form>
       </section>
     </main>
+    <app-site-footer />
   `,
 })
 export class Play {

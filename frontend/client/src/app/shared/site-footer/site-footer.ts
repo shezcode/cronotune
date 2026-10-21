@@ -1,0 +1,43 @@
+import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Panel } from '../ui/panel/panel';
+
+// Secondary links only: the header already carries Play, Game rules and FAQ.
+const LINKS = [
+  { path: '/about', label: 'About' },
+  { path: '/contact', label: 'Contact' },
+  { path: '/privacy', label: 'Privacy' },
+  { path: '/terms', label: 'Terms' },
+];
+
+/** Site footer: wordmark and tagline, secondary links (about, contact, legal) and the copyright line. */
+@Component({
+  selector: 'app-site-footer',
+  imports: [RouterLink, Panel],
+  styleUrl: './site-footer.css',
+  template: `
+    <footer class="site-footer">
+      <div class="bar">
+        <div class="brand">
+          <a appPanel tone="primary" class="wordmark" routerLink="/" aria-label="Hitster home"
+            >Hitster</a
+          >
+          <p class="tagline">You swore it came out in '98. It didn't.</p>
+        </div>
+        <nav aria-label="Footer">
+          <ul>
+            @for (link of links; track link.path) {
+              <li>
+                <a [routerLink]="link.path">{{ link.label }}</a>
+              </li>
+            }
+          </ul>
+        </nav>
+      </div>
+      <div class="copyright">© 2026 Hitster</div>
+    </footer>
+  `,
+})
+export class SiteFooter {
+  protected readonly links = LINKS;
+}

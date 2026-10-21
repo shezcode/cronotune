@@ -12,6 +12,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { normalizePlayerName } from '../../core/auth/player-name.service';
 import { PASSWORD_HINT, passwordProblem } from '../../core/auth/password-rules';
+import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Button } from '../../shared/ui/button/button';
 import { Input } from '../../shared/ui/input/input';
@@ -23,7 +24,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** /login: log in to, or register, an account. Guests never need it; play works without one. */
 @Component({
   selector: 'app-auth',
-  imports: [SiteHeader, FormRoot, FormField, RouterLink, Button, Input],
+  imports: [SiteHeader, SiteFooter, FormRoot, FormField, RouterLink, Button, Input],
   styleUrl: './auth.css',
   template: `
     <app-site-header />
@@ -156,6 +157,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
       <a class="guest" routerLink="/play">Or play without an account →</a>
     </main>
+    <app-site-footer />
   `,
 })
 export class Auth {
