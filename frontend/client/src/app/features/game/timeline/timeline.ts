@@ -1,27 +1,23 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { Card, YearInterval } from '../../../core/api/contract';
+import { Button } from '../../../shared/ui/button/button';
 import { placementIntervals } from '../../../core/game/placement-intervals';
 
 /**
  * A player's timeline with a drop zone in every gap (spec §10.4). Each zone carries the
  * `{ lowerBoundYear, upperBoundYear }` that `SubmitPlacement` needs, so no index-to-bounds translation
- * exists anywhere. Placing works by dragging the mystery card onto a zone, or on touch devices by
+ * exists anywhere. Placing works by dragging the Mystery Track onto a zone, or on touch devices by
  * tapping a zone and confirming.
  */
 @Component({
   selector: 'app-timeline',
-  imports: [CdkDrag, CdkDropList, CdkDropListGroup],
+  imports: [Button, CdkDrag, CdkDropList, CdkDropListGroup],
   styleUrl: './timeline.css',
   template: `
     <div cdkDropListGroup class="timeline">
-      <div
-        cdkDropList
-        cdkDropListData="source"
-        class="source"
-        [cdkDropListDisabled]="disabled()"
-      >
-        <div cdkDrag class="mystery" [cdkDragDisabled]="disabled()" aria-hidden="true">?</div>
+      <div cdkDropList cdkDropListData="source" class="source" [cdkDropListDisabled]="disabled()">
+        <div cdkDrag class="mystery-track" [cdkDragDisabled]="disabled()" aria-hidden="true">?</div>
       </div>
 
       <ol class="track" aria-label="Your timeline">
@@ -43,11 +39,10 @@ import { placementIntervals } from '../../../core/game/placement-intervals';
             ></button>
           </li>
           @if (i < cards().length) {
-            <li class="slot">
+            <li class="slot card-slot">
               <div class="card" data-testid="card">
                 <strong>{{ cards()[i].releaseYear }}</strong>
                 <span>{{ cards()[i].title }}</span>
-                <small>{{ cards()[i].artist }}</small>
               </div>
             </li>
           }
@@ -56,6 +51,8 @@ import { placementIntervals } from '../../../core/game/placement-intervals';
 
       <button
         type="button"
+        appButton
+        variant="primary"
         data-testid="confirm"
         class="confirm"
         [disabled]="disabled() || selected() === null"
@@ -91,7 +88,7 @@ export class Timeline {
   }
 
   protected dropped(event: CdkDragDrop<unknown>, zone: YearInterval): void {
-    // The mystery card goes back to its tray; the server decides whether it stays on the timeline.
+    // The Mystery Track goes back to its tray; the server decides whether it stays on the timeline.
     event.item.reset();
     if (this.disabled() || event.previousContainer === event.container) return;
     this.placed.emit(zone);

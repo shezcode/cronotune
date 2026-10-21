@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { Subject } from 'rxjs';
 import { GameBoard } from './game-board';
 import { GameStore } from '../../../state/game.store';
@@ -58,14 +58,14 @@ async function setup({ seated = true, status = 'InProgress', roomGone = false } 
       : vi.fn().mockResolvedValue({ status }),
     join: vi.fn().mockResolvedValue({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [player('me', 0)] }),
   };
-  const snackBar = { open: vi.fn() };
+  const toasts = { show: vi.fn() };
   TestBed.configureTestingModule({
     imports: [GameBoard],
     providers: [
       provideRouter([]),
       { provide: SignalrService, useValue: hub },
       { provide: RoomsApi, useValue: rooms },
-      { provide: MatSnackBar, useValue: snackBar },
+      { provide: ToastService, useValue: toasts },
     ],
   });
   const store = TestBed.inject(GameStore);
@@ -101,7 +101,7 @@ async function setup({ seated = true, status = 'InProgress', roomGone = false } 
     });
     await settle();
   };
-  return { fixture, el, hub, rooms, store, snackBar, navigate, emit, settle, q, zones, startGame, turn };
+  return { fixture, el, hub, rooms, store, toasts, navigate, emit, settle, q, zones, startGame, turn };
 }
 
 describe('GameBoard', () => {
@@ -165,12 +165,12 @@ describe('GameBoard', () => {
     });
 
     it('ignores a status lookup that fails: the hub path reports connection trouble', async () => {
-      const { snackBar, store, emit, settle } = await setup({ roomGone: true });
+      const { toasts, store, emit, settle } = await setup({ roomGone: true });
       emit('GameState', snapshot());
       await settle();
 
       expect(store.phase()).toBe('revealed');
-      expect(snackBar.open).not.toHaveBeenCalled();
+      expect(toasts.show).not.toHaveBeenCalled();
     });
   });
 
@@ -286,12 +286,12 @@ describe('GameBoard', () => {
     expect(el.querySelector('[data-testid="scoreboard"]')?.textContent).toContain('BOT');
   });
 
-  it('shows GameError messages in a snackbar and clears them', async () => {
-    const { snackBar, store, emit, settle } = await setup();
+  it('shows GameError messages in a toast and clears them', async () => {
+    const { toasts, store, emit, settle } = await setup();
     emit('GameError', { code: GameErrorCode.NotYourTurn, message: 'Not your turn' });
     await settle();
 
-    expect(snackBar.open).toHaveBeenCalledWith('Not your turn', 'Dismiss', expect.anything());
+    expect(toasts.show).toHaveBeenCalledWith('Not your turn', { kind: 'error' });
     expect(store.lastError()).toBeNull();
   });
 

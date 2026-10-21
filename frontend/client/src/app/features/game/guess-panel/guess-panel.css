@@ -1,23 +1,22 @@
 .guess {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  padding: var(--space-4);
 }
 
-input {
-  font: inherit;
-  padding: 0.75rem;
-  border: 1px solid var(--mat-sys-outline, #777);
-  border-radius: 0.5rem;
+label {
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 button {
-  min-height: 2.75rem;
-  padding: 0 1rem;
+  flex: 1 1 auto;
 }

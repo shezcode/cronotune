@@ -1,28 +1,39 @@
+:host {
+  min-width: 0;
+}
+
 .reveal {
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .year {
   margin: 0;
-  font-size: 3rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: var(--display-xl);
+  line-height: var(--line-height-tight);
 }
 
 .title {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
 }
 
 .artist {
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--space-5);
 }
 
-/* Colour is never the only signal: the text carries the outcome too. */
-.outcome[data-outcome='Correct'] {
-  color: #1b5e20;
+.outcome {
+  margin: var(--space-6) 0;
 }
 
-.outcome[data-outcome='Incorrect'] {
-  color: #b71c1c;
+/* Preserve the existing announcement while the visual verdict comes from Stamp. */
+.outcome-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

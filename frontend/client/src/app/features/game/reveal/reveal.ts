@@ -1,4 +1,6 @@
 import { Component, computed, input } from '@angular/core';
+import { Panel } from '../../../shared/ui/panel/panel';
+import { Stamp } from '../../../shared/ui/stamp/stamp';
 import { PlayerDto, RoundResolvedEvent } from '../../../core/api/contract';
 
 /**
@@ -8,15 +10,19 @@ import { PlayerDto, RoundResolvedEvent } from '../../../core/api/contract';
  */
 @Component({
   selector: 'app-reveal',
+  imports: [Panel, Stamp],
   styleUrl: './reveal.css',
   template: `
     @if (reveal(); as r) {
-      <section class="reveal">
+      <section appPanel class="reveal">
         <p class="year">{{ r.track.releaseYear }}</p>
         <p class="title">{{ r.track.title }}</p>
         <p class="artist">{{ r.track.artist }}</p>
         <p class="outcome" data-testid="outcome" [attr.data-outcome]="r.outcome" role="status">
-          {{ r.outcome === 'Correct' ? '✓ Correct' : '✗ Incorrect' }}
+          <app-stamp aria-hidden="true" [verdict]="r.outcome === 'Correct' ? 'correct' : 'wrong'" />
+          <span class="outcome-text">{{
+            r.outcome === 'Correct' ? '✓ Correct' : '✗ Incorrect'
+          }}</span>
         </p>
         @if (winnerName(); as name) {
           <p>{{ name }} keeps the card</p>
