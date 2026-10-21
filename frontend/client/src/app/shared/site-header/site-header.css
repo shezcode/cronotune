@@ -95,8 +95,60 @@ ul {
   gap: var(--space-3);
 }
 
-.panel-actions a {
+.panel-actions a,
+.panel-actions button {
   min-height: 52px;
+}
+
+.signed-in {
+  margin: 0;
+}
+
+.account {
+  position: relative;
+}
+
+.account-toggle .name {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 1;
+  min-width: 100%;
+  padding: 0;
+  display: grid;
+}
+
+.account-menu a,
+.account-menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+  color: var(--ink);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.account-menu li + li {
+  border-top: var(--border);
+}
+
+.account-menu a:hover,
+.account-menu button:hover {
+  background: var(--accent-cyan);
 }
 
 @media (min-width: 60rem) {

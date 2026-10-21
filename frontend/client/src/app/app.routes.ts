@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { hasSession } from './core/auth/has-session.guard';
+import { isRegistered } from './core/auth/is-registered.guard';
 import { devRoutes } from '../environments/dev-routes';
 
 export const routes: Routes = [
@@ -15,6 +16,11 @@ export const routes: Routes = [
   {
     path: 'login',
     loadComponent: () => import('./features/auth/auth').then((m) => m.Auth),
+  },
+  {
+    path: 'profile',
+    canActivate: [isRegistered],
+    loadComponent: () => import('./features/profile/profile').then((m) => m.Profile),
   },
   {
     path: 'lobby/:roomCode',

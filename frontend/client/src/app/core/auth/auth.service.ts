@@ -6,6 +6,7 @@ import {
   GuestAuthResponse,
   LoginRequest,
   LoginResponse,
+  LogoutRequest,
   RegisterRequest,
   REST,
 } from '../api/contract';
@@ -63,6 +64,8 @@ export class AuthService {
   readonly currentPlayerId = computed(() => this.session()?.playerId ?? null);
   readonly displayName = computed(() => this.session()?.displayName ?? null);
   readonly hasSession = computed(() => this.session() !== null);
+  /** A logged-in user, as opposed to a guest or no session at all. */
+  readonly isRegistered = computed(() => !!this.session()?.refreshToken);
 
   async bootstrapGuest(): Promise<void> {
     const session = await firstValueFrom(
@@ -90,6 +93,22 @@ export class AuthService {
   async register(email: string, password: string, displayName: string): Promise<void> {
     const body: RegisterRequest = { email, password, displayName };
     await firstValueFrom(this.http.post(`${this.apiBase}${REST.register}`, body));
+  }
+
+  /**
+   * Forgets the session at once, then asks the server to revoke the refresh token. A failed revoke is
+   * ignored: the session is gone from this device either way.
+   */
+  async logout(): Promise<void> {
+    const refreshToken = this.session()?.refreshToken;
+    this.clear();
+    if (!refreshToken) return;
+    const body: LogoutRequest = { refreshToken };
+    try {
+      await firstValueFrom(this.http.post(`${this.apiBase}${REST.logout}`, body));
+    } catch {
+      // best effort, see above
+    }
   }
 
   /** Resolves once a usable session exists, creating a guest when there is none. */

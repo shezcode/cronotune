@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -21,7 +22,7 @@ const JOINED: JoinRoomResponse = {
 };
 
 async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
-  const auth = { ensureSession: vi.fn().mockResolvedValue(undefined) };
+  const auth = { ensureSession: vi.fn().mockResolvedValue(undefined), isRegistered: signal(false) };
   const api = {
     decks: vi.fn().mockResolvedValue(DECKS),
     createRoom: vi.fn().mockResolvedValue({ roomCode: 'ABC123', sessionId: 's' }),
