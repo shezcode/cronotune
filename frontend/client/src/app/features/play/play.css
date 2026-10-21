@@ -1,0 +1,142 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* The ink background shows through the gap as the rule between the two panels. */
+.split {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--border-width);
+  background: var(--ink);
+}
+
+.panel {
+  flex: 1 1 320px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-7) var(--space-4);
+}
+
+.host {
+  background: var(--accent-primary);
+}
+
+.join {
+  background: var(--accent-cyan);
+}
+
+.panel-body {
+  width: 100%;
+  max-width: 360px;
+  display: grid;
+  gap: var(--space-5);
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.eyebrow {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--display-lg);
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+}
+
+p {
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+select,
+input {
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-regular);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 52px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+}
+
+.code {
+  font-family: var(--font-display);
+  font-size: var(--display-md);
+  line-height: 1;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  min-height: 80px;
+  box-shadow: var(--shadow-hard);
+}
+
+.alert {
+  background: var(--status-wrong);
+  border: var(--border);
+  padding: var(--space-3);
+  font-weight: var(--font-weight-bold);
+}
+
+.action {
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  width: 100%;
+  min-height: 56px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-hard);
+  cursor: pointer;
+}
+
+.action.yellow {
+  background: var(--accent-yellow);
+}
+
+/* Not ready yet: a dashed outline with no fill or shadow, so it reads as a placeholder, not a button. */
+.action.not-ready {
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.action:disabled {
+  cursor: default;
+}
+
+.press {
+  transition:
+    transform var(--duration-fast) var(--ease-snap),
+    box-shadow var(--duration-fast) var(--ease-snap);
+}
+
+.press:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}

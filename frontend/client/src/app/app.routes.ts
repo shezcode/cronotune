@@ -10,7 +10,7 @@ export const routes: Routes = [
   },
   {
     path: 'play',
-    loadComponent: () => import('./features/home/home').then((m) => m.Home),
+    loadComponent: () => import('./features/play/play').then((m) => m.Play),
   },
   {
     path: 'lobby/:roomCode',
