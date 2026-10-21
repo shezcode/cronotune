@@ -120,10 +120,13 @@ input {
 }
 
 /* Not ready yet: a dashed outline with no fill or shadow, so it reads as a placeholder, not a button. */
-.action:disabled {
+.action.not-ready {
   background: transparent;
   border-style: dashed;
   box-shadow: none;
+}
+
+.action:disabled {
   cursor: default;
 }
 

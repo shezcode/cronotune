@@ -47,6 +47,7 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
             type="button"
             class="action press"
             data-testid="create-room"
+            [class.not-ready]="!deckId()"
             [disabled]="busy() || !deckId()"
             (click)="create()"
           >
@@ -72,8 +73,7 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
               autocomplete="off"
               autocapitalize="characters"
               spellcheck="false"
-              [attr.maxlength]="codeLength"
-              [attr.aria-invalid]="joinError() ? 'true' : 'false'"
+              [attr.aria-invalid]="codeNotFound()"
               [value]="code()"
               (input)="onCode($event)"
             />
@@ -87,6 +87,7 @@ const CODE_DISALLOWED = /[^A-HJ-NP-Z2-9]/g;
             type="submit"
             class="action yellow press"
             data-testid="join-room"
+            [class.not-ready]="!codeComplete()"
             [disabled]="busy() || !codeComplete()"
           >
             {{ joinLabel() }}
@@ -106,8 +107,10 @@ export class Play {
     const code = input.value.toUpperCase().replace(CODE_DISALLOWED, '').slice(0, CODE_LENGTH);
     // Write back even when the signal is unchanged, so a rejected keystroke disappears from the field.
     input.value = code;
+    if (code === this.code()) return;
     this.code.set(code);
     this.joinError.set(null);
+    this.codeNotFound.set(false);
   }
 
   private readonly auth = inject(AuthService);
@@ -122,6 +125,7 @@ export class Play {
   protected readonly pending = signal<'create' | 'join' | null>(null);
   protected readonly hostError = signal<string | null>(null);
   protected readonly joinError = signal<string | null>(null);
+  protected readonly codeNotFound = signal(false);
 
   protected readonly busy = computed(() => this.pending() !== null);
   protected readonly codeComplete = computed(() => this.code().length === CODE_LENGTH);
@@ -180,6 +184,7 @@ export class Play {
       await body();
     } catch (e) {
       const notFound = action === 'join' && e instanceof HttpErrorResponse && e.status === 404;
+      this.codeNotFound.set(notFound);
       error.set(notFound ? 'No room with that code. Check it and try again.' : 'Something went wrong. Please try again.');
     } finally {
       this.pending.set(null);

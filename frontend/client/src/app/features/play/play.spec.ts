@@ -129,6 +129,30 @@ describe('Play', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('does not mark the code invalid when joining fails for another reason', async () => {
+    const { el, click, type } = await setup({
+      join: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 500 })),
+    });
+
+    await type('[data-testid="join-code"]', 'NPEQ23');
+    await click('[data-testid="join-room"]');
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Something went wrong');
+    expect(el.querySelector('[data-testid="join-code"]')?.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('keeps the not-found error when a keystroke is rejected and the code is unchanged', async () => {
+    const { el, click, type } = await setup({
+      join: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 404 })),
+    });
+    await type('[data-testid="join-code"]', 'NPEQ23');
+    await click('[data-testid="join-room"]');
+
+    await type('[data-testid="join-code"]', 'NPEQ23O');
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('No room with that code');
+  });
+
   it('clears the not-found error once the code is edited', async () => {
     const { el, click, type } = await setup({
       join: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 404 })),
