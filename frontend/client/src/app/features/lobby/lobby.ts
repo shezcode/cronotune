@@ -7,6 +7,7 @@ import { Icon } from '../../shared/ui/icon/icon';
 import { Panel } from '../../shared/ui/panel/panel';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
 import { PlayerNameEditor } from './player-name-editor';
@@ -97,7 +98,7 @@ const MIN_READY = 2;
                   <span appBadge><app-icon name="cross" /> (offline)</span>
                 }
               </div>
-              @if (p.playerId === store.myPlayerId()) {
+              @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
                 <app-player-name-editor [name]="p.displayName" />
               }
             </li>
@@ -116,6 +117,7 @@ export class Lobby implements OnInit {
 
   protected readonly store = inject(GameStore);
   protected readonly audio = inject(AudioUnlockService);
+  protected readonly auth = inject(AuthService);
   private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);

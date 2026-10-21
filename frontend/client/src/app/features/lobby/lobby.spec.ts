@@ -8,6 +8,7 @@ import { GameStore } from '../../state/game.store';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { HubEvent, HubEventMap, HubEventName, JoinRoomResponse, PlayerDto } from '../../core/api/contract';
 
 const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> = {}): PlayerDto => ({
@@ -125,6 +126,16 @@ describe('Lobby', () => {
     const rows = el.querySelectorAll('[data-testid="player"]');
     expect(rows[0].querySelector('input[data-testid="player-name"]')).not.toBeNull();
     expect(rows[1].querySelector('input[data-testid="player-name"]')).toBeNull();
+  });
+
+  it('offers no name editor to a logged-in user, whose name is their username', async () => {
+    TestBed.overrideProvider(AuthService, { useValue: { isRegistered: signal(true) } });
+    const { store, el, settle } = await setup();
+    seat(store, [player('me', 0), player('ann', 1)], 'me');
+    await settle();
+
+    expect(el.querySelector('[data-testid="player-name"]')).toBeNull();
+    expect(el.querySelectorAll('[data-testid="player"]')[0].textContent).toContain('(you)');
   });
 
   it('connects the hub and joins the room on init', async () => {
