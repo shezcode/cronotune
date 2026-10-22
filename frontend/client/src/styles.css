@@ -4,7 +4,6 @@
  *   2. Semantic tokens - what components use; they point at the palette.
  *   3. Scales         - type, spacing and motion.
  * Text on an accent or status fill is always --ink; every fill below reaches 4.5:1 against it.
- * --surface-inverse / --ink-inverse are the one dark surface (the footer): paper on ink, with its own focus ring.
  */
 
 /* Fonts are self-hosted Latin subsets (public/fonts), so nothing is requested from Google. */
@@ -55,8 +54,6 @@
   --surface-page: var(--palette-paper);
   --surface-raised: var(--palette-white);
   --ink: var(--palette-ink);
-  --surface-inverse: var(--palette-ink);
-  --ink-inverse: var(--palette-paper);
 
   --accent-primary: var(--palette-pink);
   --accent-yellow: var(--palette-yellow);
