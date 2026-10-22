@@ -36,12 +36,6 @@ header p {
   min-width: 0;
 }
 
-.round-area {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
 .scoreboard {
   margin: 0;
   padding: var(--space-4);
@@ -70,14 +64,16 @@ header p {
   font-size: var(--text-sm);
 }
 
+/* Controls beside the timeline, which grows downwards in its own column. */
 @media (min-width: 60rem) {
-  header {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 32rem));
     justify-content: center;
+    align-items: start;
+    column-gap: var(--space-6);
   }
 
-  .controls,
-  app-reveal {
-    width: min(100%, 32rem);
-    justify-self: center;
+  header {
+    grid-column: 1 / -1;
   }
 }

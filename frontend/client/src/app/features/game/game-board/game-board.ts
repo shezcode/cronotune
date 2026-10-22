@@ -33,19 +33,10 @@ const RESULTS_DELAY_MS = 3000;
         }
       </header>
 
-      <div class="round-area">
+      <div class="controls">
         @if (store.lastReveal(); as reveal) {
           <app-reveal [reveal]="reveal" [players]="store.players()" />
         }
-        <app-timeline
-          [showPlacement]="!store.lastReveal()"
-          [cards]="store.myTimeline()"
-          [disabled]="!store.isMyTurn() || placing()"
-          (placed)="place($event)"
-        />
-      </div>
-
-      <div class="controls">
         @if (store.phase() === 'awaitingPlacement') {
           <div data-testid="countdown">
             <app-countdown
@@ -81,6 +72,13 @@ const RESULTS_DELAY_MS = 3000;
           }
         </ul>
       </div>
+
+      <app-timeline
+        [showPlacement]="!store.lastReveal()"
+        [cards]="store.myTimeline()"
+        [disabled]="!store.isMyTurn() || placing()"
+        (placed)="place($event)"
+      />
     </main>
   `,
 })

@@ -209,7 +209,7 @@ describe('GameBoard', () => {
     q('confirm')!.click();
     expect(hub.submitPlacement).toHaveBeenCalledWith({ lowerBoundYear: 1990, upperBoundYear: null });
 
-    // PlacementLocked, then RoundResolved: reveal shown, timeline disabled.
+    // PlacementLocked, then RoundResolved: reveal shown, timeline disabled and then without gaps.
     emit('PlacementLocked', { playerId: 'me', lowerBoundYear: 1990, upperBoundYear: null });
     await settle();
     expect(zones().every((z) => z.disabled)).toBe(true);
@@ -219,12 +219,14 @@ describe('GameBoard', () => {
     await settle();
     expect(q('outcome')!.textContent).toContain('Correct');
     expect(el.textContent).toContain('Billie Jean');
-    expect(zones().every((z) => z.disabled)).toBe(true);
+    expect(zones()).toHaveLength(0);
 
-    // Next turn belongs to the bot: reveal gone, still not my turn.
+    // Next turn belongs to the bot: reveal gone, gaps back but not mine to use.
     await turn('bot', 2);
     expect(q('outcome')).toBeNull();
+    expect(zones().length).toBeGreaterThan(0);
     expect(zones().every((z) => z.disabled)).toBe(true);
+    expect(q('confirm')).toBeNull();
 
     // My turn again: interactive again.
     await turn('me', 3);

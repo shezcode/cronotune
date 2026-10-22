@@ -9,11 +9,12 @@ const card = (releaseYear: number): Card => ({ title: `T${releaseYear}`, artist:
 
 @Component({
   imports: [Timeline],
-  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" (placed)="placements.push($event)" />`,
+  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" [showPlacement]="showPlacement()" (placed)="placements.push($event)" />`,
 })
 class Host {
   cards = signal<Card[]>([card(1985), card(1992), card(2001)]);
   disabled = signal(false);
+  showPlacement = signal(true);
   placements: YearInterval[] = [];
 }
 
@@ -62,6 +63,49 @@ describe('Timeline', () => {
     expect(years[2]).toContain('2001');
   });
 
+  it('heads the timeline with its card count', async () => {
+    const { fixture, host, el } = await setup();
+    expect(el.querySelector('h2')!.textContent!.trim()).toBe('Your timeline');
+    expect(el.querySelector('[data-testid="count"]')!.textContent!.trim()).toBe('3 cards');
+    host.cards.set([card(1990)]);
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="count"]')!.textContent!.trim()).toBe('1 card');
+  });
+
+  it('shows each card as a row with its year, title and artist', async () => {
+    const { fixture, host, el } = await setup();
+    host.cards.set([{ title: 'Respect', artist: 'Aretha Franklin', releaseYear: 1967 }]);
+    await fixture.whenStable();
+    const row = el.querySelector('[data-testid="card"]')!;
+    expect(row.querySelector('.year')!.textContent!.trim()).toBe('1967');
+    expect(row.querySelector('.title')!.textContent!.trim()).toBe('Respect');
+    expect(row.querySelector('.artist')!.textContent!.trim()).toBe('Aretha Franklin');
+  });
+
+  it('labels each gap with a visible range that its accessible name contains', async () => {
+    const { zones } = await setup();
+    expect(zones().map((z) => z.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      'Before 1985',
+      'Between 1985 and 1992',
+      'Between 1992 and 2001',
+      'After 2001',
+    ]);
+    expect(zones().map((z) => z.getAttribute('aria-label'))).toEqual([
+      'Place before 1985',
+      'Place between 1985 and 1992',
+      'Place between 1992 and 2001',
+      'Place after 2001',
+    ]);
+  });
+
+  it('labels the gap between two cards of the same year with that year', async () => {
+    const { fixture, host, zones } = await setup();
+    host.cards.set([card(1990), card(1990)]);
+    await fixture.whenStable();
+    expect(zones()[1].textContent!.trim()).toBe('In 1990');
+    expect(zones()[1].getAttribute('aria-label')).toBe('Place in 1990');
+  });
+
   it('dropping the mystery card on a zone emits that zone\'s bounds', async () => {
     const { fixture, host } = await setup();
     const lists = fixture.debugElement.queryAll(By.directive(CdkDropList)).map((d) => d.injector.get(CdkDropList));
@@ -90,6 +134,60 @@ describe('Timeline', () => {
     expect(host.placements).toEqual([{ lowerBoundYear: 2001, upperBoundYear: null }]);
   });
 
+  it('asks for a spot until one is picked, then offers to place the card there', async () => {
+    const { fixture, zones, confirm } = await setup();
+    expect(confirm()!.textContent!.trim()).toBe('Pick a spot on your timeline');
+    zones()[0].click();
+    await fixture.whenStable();
+    expect(confirm()!.textContent!.trim()).toBe('Place card here');
+  });
+
+  it('keeps a picked spot\'s confirm button, disabled, while the placement is in flight', async () => {
+    const { fixture, host, zones, confirm } = await setup();
+    zones()[2].click();
+    await fixture.whenStable();
+    confirm()!.click();
+    // The board disables the timeline as soon as it sends the placement.
+    host.disabled.set(true);
+    await fixture.whenStable();
+    expect(confirm()!.disabled).toBe(true);
+    expect(confirm()!.textContent!.trim()).toBe('Place card here');
+    expect(zones()[2].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('forgets the picked spot once the round resolves', async () => {
+    const { fixture, host, zones, confirm } = await setup();
+    zones()[2].click();
+    await fixture.whenStable();
+    confirm()!.click();
+    host.showPlacement.set(false);
+    await fixture.whenStable();
+    host.showPlacement.set(true);
+    await fixture.whenStable();
+    expect(zones().some((z) => z.getAttribute('aria-pressed') === 'true')).toBe(false);
+    expect(confirm()!.disabled).toBe(true);
+  });
+
+  it('marks the selected gap as your guess', async () => {
+    const { fixture, zones } = await setup();
+    zones()[1].click();
+    await fixture.whenStable();
+    const text = zones().map((z) => z.textContent!.replace(/\s+/g, ' ').trim());
+    expect(text[1]).toContain('Your guess Between 1985 and 1992');
+    expect(text.filter((t) => t.includes('Your guess'))).toHaveLength(1);
+    // The accessible name still contains everything visible (WCAG 2.5.3).
+    expect(zones()[1].getAttribute('aria-label')).toBe('Your guess, between 1985 and 1992');
+  });
+
+  it('shows a resolved round\'s cards without placement gaps or a confirm button', async () => {
+    const { fixture, host, el, zones, confirm } = await setup();
+    host.showPlacement.set(false);
+    await fixture.whenStable();
+    expect(zones()).toHaveLength(0);
+    expect(confirm()).toBeNull();
+    expect(el.querySelectorAll('[data-testid="card"]')).toHaveLength(3);
+  });
+
   it('tapping another zone moves the selection', async () => {
     const { fixture, host, zones, confirm } = await setup();
     zones()[0].click();
@@ -106,7 +204,8 @@ describe('Timeline', () => {
 
     zones()[0].click();
     await fixture.whenStable();
-    expect(confirm()!.disabled).toBe(true);
+    expect(zones()[0].getAttribute('aria-pressed')).toBe('false');
+    expect(confirm()).toBeNull();
 
     const lists = fixture.debugElement.queryAll(By.directive(CdkDropList)).map((d) => d.injector.get(CdkDropList));
     const source = lists.find((l) => l.data === 'source')!;
