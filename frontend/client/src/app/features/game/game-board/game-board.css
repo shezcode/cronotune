@@ -6,15 +6,6 @@
   padding: var(--space-3) var(--space-4) var(--space-5);
 }
 
-header {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  border-bottom: var(--border);
-  padding-bottom: var(--space-3);
-}
-
 h1 {
   margin: 0;
   font-family: var(--font-display);
@@ -22,11 +13,6 @@ h1 {
   font-size: var(--display-sm);
   line-height: var(--line-height-tight);
   text-transform: uppercase;
-}
-
-header p {
-  margin: 0;
-  font-weight: var(--font-weight-bold);
 }
 
 .controls {
@@ -75,7 +61,7 @@ header p {
     column-gap: var(--space-6);
   }
 
-  header {
+  h1 {
     grid-column: 1 / -1;
   }
 

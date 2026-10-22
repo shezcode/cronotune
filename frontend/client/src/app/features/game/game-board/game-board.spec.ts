@@ -62,6 +62,7 @@ async function setup({
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
     connect: vi.fn().mockResolvedValue(undefined),
     joinRoom: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn().mockResolvedValue(undefined),
     submitPlacement: vi.fn().mockResolvedValue(undefined),
     submitGuess: vi.fn().mockResolvedValue(undefined),
     useSkipToken: vi.fn().mockResolvedValue(undefined),
@@ -340,6 +341,29 @@ describe('GameBoard', () => {
 
     expect(toasts.show).toHaveBeenCalledWith('Not your turn', { kind: 'error' });
     expect(store.lastError()).toBeNull();
+  });
+
+  it('shows the room code and whose turn it is in the header', async () => {
+    const { el, startGame, turn } = await setup();
+    await startGame();
+    await turn('bot');
+
+    expect(el.querySelector('[data-testid="header-room-code"]')?.textContent).toBe('ABC123');
+    expect(el.querySelector('[data-testid="turn-name"]')?.textContent).toBe('BOT');
+  });
+
+  it('leaving the game drops the connection rather than LeaveRoom, which the server refuses once started', async () => {
+    const { el, hub, store, navigate, settle, startGame } = await setup();
+    await startGame();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="menu-toggle"]')!.click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
+    await settle();
+
+    expect(hub.disconnect).toHaveBeenCalledOnce();
+    expect(store.myPlayerId()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
   it('navigates to the results after GameEnded, once the last reveal had its moment', async () => {

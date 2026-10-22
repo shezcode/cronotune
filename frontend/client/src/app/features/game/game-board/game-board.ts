@@ -9,6 +9,7 @@ import { SubmitGuessArgs, YearInterval } from '../../../core/api/contract';
 import { GameStore } from '../../../state/game.store';
 import { Countdown } from '../../../shared/ui/countdown/countdown';
 import { AudioPlayer } from '../audio-player/audio-player';
+import { GameHeader } from '../game-header/game-header';
 import { GuessPanel } from '../guess-panel/guess-panel';
 import { Reveal } from '../reveal/reveal';
 import { ResultBar } from '../reveal/result-bar';
@@ -23,16 +24,22 @@ const RESULTS_DELAY_MS = 3000;
  */
 @Component({
   selector: 'app-game-board',
-  imports: [AudioPlayer, Badge, Countdown, GuessPanel, Panel, Reveal, ResultBar, Timeline],
+  imports: [
+    AudioPlayer,
+    Badge,
+    Countdown,
+    GameHeader,
+    GuessPanel,
+    Panel,
+    Reveal,
+    ResultBar,
+    Timeline,
+  ],
   styleUrl: './game-board.css',
   template: `
+    <app-game-header [roomCode]="roomCode()" (leave)="leave()" />
     <main class="board">
-      <header>
-        <h1>Round {{ store.roundState()?.roundNumber ?? '–' }}</h1>
-        @if (activeName(); as name) {
-          <p>{{ store.isMyTurn() ? 'Your turn' : name + "'s turn" }}</p>
-        }
-      </header>
+      <h1>Round {{ store.roundState()?.roundNumber ?? '–' }}</h1>
 
       <div class="controls">
         @if (store.lastReveal(); as reveal) {
@@ -105,10 +112,6 @@ export class GameBoard implements OnInit {
     source: () => [this.store.roundState(), this.store.phase()],
     computation: () => false,
   });
-  protected readonly activeName = computed(() => {
-    const id = this.store.roundState()?.activePlayerId;
-    return this.store.players().find((p) => p.playerId === id)?.displayName ?? null;
-  });
 
   constructor() {
     effect(() => {
@@ -146,6 +149,16 @@ export class GameBoard implements OnInit {
   ngOnInit(): void {
     // A refreshed tab has an empty store: JoinRoom is idempotent and answers with a GameState snapshot.
     void this.rejoin();
+  }
+
+  /**
+   * The server refuses `LeaveRoom` once a game has started, so a player leaves by dropping the connection; the
+   * seat goes when the reconnect grace window ends and the others see them as offline until then.
+   */
+  protected async leave(): Promise<void> {
+    await this.hub.disconnect();
+    this.store.reset();
+    await this.router.navigate(['/']);
   }
 
   protected place(zone: YearInterval): void {
