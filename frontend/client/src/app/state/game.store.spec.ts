@@ -201,6 +201,34 @@ describe('GameStore', () => {
       ], ME);
       expect(store.readyCount()).toBe(1);
     });
+
+    describe('canStart mirrors the server rule: at least two seats, every one connected and ready (spec §7.1)', () => {
+      it('is false with a single seat', () => {
+        const { store } = setup();
+        seat(store, [player(ME, 0, { isReady: true })], ME);
+        expect(store.canStart()).toBe(false);
+      });
+
+      it('is false while any seat is not ready, however many are', () => {
+        const { store, emit } = setup();
+        seat(store, [
+          player(ME, 0, { isReady: true }),
+          player(BOT, 1, { isReady: true }),
+          player('c', 2),
+        ], ME);
+        expect(store.canStart()).toBe(false);
+
+        emit('PlayerReadyChanged', { playerId: 'c', ready: true });
+        expect(store.canStart()).toBe(true);
+      });
+
+      it('is false while any seat is offline, even a ready one', () => {
+        const { store, emit } = setup();
+        seat(store, [player(ME, 0, { isReady: true }), player(BOT, 1, { isReady: true })], ME);
+        emit('PlayerConnectionChanged', { playerId: BOT, isConnected: false });
+        expect(store.canStart()).toBe(false);
+      });
+    });
   });
 
   describe('deck', () => {
@@ -277,6 +305,13 @@ describe('GameStore', () => {
       expect(store.myTimeline()).toEqual([card(1990)]);
       expect(store.timelineOf(BOT)).toEqual([card(2000)]);
       expect(store.myTokens()).toBe(0);
+    });
+
+    it("GameStarted clears a refusal from the lobby, so the board does not show it", () => {
+      const { store, emit } = setup();
+      emit('GameError', { code: GameErrorCode.PlayersNotReady, message: 'Every player must be connected and ready.' });
+      emit('GameStarted', started());
+      expect(store.lastError()).toBeNull();
     });
 
     it("GameStarted takes the host from the server's hostPlayerId", () => {
