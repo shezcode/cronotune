@@ -16,10 +16,10 @@ import { PlayerNameEditor } from './player-name-editor';
 /** Players needed ready before the host may start (spec §7.1; the server stays authoritative). */
 const MIN_READY = 2;
 
-const AUDIO_MODES: readonly { mode: AudioMode; label: string }[] = [
-  { mode: 'AllDevices', label: 'every device' },
-  { mode: 'ActivePlayerOnly', label: 'only the device of the player whose turn it is' },
-];
+const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
+  AllDevices: 'every device',
+  ActivePlayerOnly: 'only the device of the player whose turn it is',
+};
 
 @Component({
   selector: 'app-lobby',
@@ -145,10 +145,11 @@ export class Lobby implements OnInit {
   protected readonly copying = signal(false);
   protected readonly copyFeedback = signal<string | null>(null);
   protected readonly minReady = MIN_READY;
-  protected readonly audioModes = AUDIO_MODES;
-  protected readonly audioModeLabel = computed(
-    () => AUDIO_MODES.find((option) => option.mode === this.store.audioMode())!.label,
-  );
+  protected readonly audioModes = Object.entries(AUDIO_MODE_LABELS).map(([mode, label]) => ({
+    mode: mode as AudioMode,
+    label,
+  }));
+  protected readonly audioModeLabel = computed(() => AUDIO_MODE_LABELS[this.store.audioMode()]);
   protected readonly error = signal<string | null>(null);
   protected readonly amReady = computed(
     () =>
