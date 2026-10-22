@@ -3,24 +3,47 @@
   min-width: 0;
 }
 
+/* One column at every width: a long timeline grows downwards and never scrolls sideways. */
 .timeline {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
   gap: var(--space-3);
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-1);
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--display-sm);
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+}
+
+.count {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+}
+
 .source {
-  grid-column: 1;
-  grid-row: 1;
   padding: var(--space-2);
 }
 
 .mystery-track {
   display: grid;
   place-items: center;
-  width: 4rem;
-  height: 4.5rem;
+  width: 3.5rem;
+  height: 4rem;
   border: var(--border);
   box-shadow: var(--shadow-hard-lg);
   background: repeating-linear-gradient(
@@ -30,7 +53,7 @@
   );
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: var(--display-lg);
+  font-size: var(--display-md);
   line-height: 1;
   transform: rotate(-5deg);
   cursor: grab;
@@ -38,126 +61,144 @@
 }
 
 .track {
-  grid-column: 1 / -1;
-  grid-row: 2;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* At least 44px tall: a comfortable touch target. */
+.zone {
   display: flex;
   align-items: center;
-  justify-content: safe center;
-  gap: var(--space-1);
-  margin: 0;
-  padding: var(--space-2) 0;
-  list-style: none;
-  overflow-x: auto;
-}
-
-.slot {
-  flex: none;
-}
-
-.card-slot {
-  width: 7rem;
-}
-
-.zone {
-  width: 44px;
-  height: 6rem;
-  padding: 0;
-  border: var(--border);
-  border-style: dashed;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) dashed var(--ink);
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  text-align: start;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-snap);
+  /* Focus scrolls a zone clear of the sticky confirm button below it (WCAG 2.4.11). */
+  scroll-margin-bottom: calc(56px + 2 * var(--space-4));
 }
 
-.zone[aria-pressed='true'],
+.zone::before {
+  content: '+' / '';
+}
+
+.zone:enabled:hover {
+  background: var(--accent-yellow);
+}
+
+/* While the Mystery Track is dragged every zone is a target; the one under it fills in. */
 .zone.cdk-drop-list-receiving {
   border-style: solid;
+}
+
+.zone.cdk-drop-list-dragging {
   background: var(--accent-cyan);
 }
 
-.zone[aria-pressed='true']::after {
-  content: '✓';
-  font-weight: var(--font-weight-bold);
+/* The dragged tile's placeholder would otherwise be inserted into the zone it hovers. */
+.zone .cdk-drag-placeholder {
+  display: none;
+}
+
+.zone[aria-pressed='true'] {
+  padding-block: var(--space-3);
+  border-style: solid;
+  background: var(--accent-primary);
+  box-shadow: var(--shadow-hard);
 }
 
 .zone:disabled {
   cursor: not-allowed;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  height: 6rem;
-  padding: var(--space-1);
-  box-sizing: border-box;
-  border: var(--border);
-  background: var(--accent-yellow);
-  color: var(--ink);
+.zone[aria-pressed='true']::before {
+  content: '?' / '';
+  min-width: 3.5rem;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-regular);
+  line-height: 1;
   text-align: center;
 }
 
-.card-slot:nth-child(4n) .card {
-  background: var(--accent-primary);
-}
-
-.card strong {
-  font-family: var(--font-display);
-  font-size: var(--display-md);
+.guess {
+  display: grid;
   font-weight: var(--font-weight-regular);
+}
+
+.guess strong {
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  border: var(--border);
+  box-shadow: var(--shadow-hard);
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.year {
+  display: grid;
+  place-items: center;
+  min-width: 5rem;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border-right: var(--border);
+  background: var(--accent-yellow);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-regular);
+  line-height: 1;
+}
+
+.song {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.title {
+  font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
 }
 
-.card span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--text-xs);
+.artist {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
+/* Stays in reach at the bottom of the screen however long the timeline gets. */
 .confirm {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-  text-transform: uppercase;
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 1;
+  width: 100%;
 }
 
-/* Ten cards + eleven 24px AA targets + twenty 4px gaps fit at 60rem.
-   Card widths stay fixed for longer timelines, which then scroll in the same row. */
-@media (min-width: 60rem) {
-  .timeline {
-    grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
-  }
+/* Mid-drag it would cover the gaps at the bottom of the screen and swallow the drop. */
+.timeline:has(.cdk-drop-list-receiving) .confirm {
+  visibility: hidden;
+}
 
-  .source {
-    grid-column: 2;
-  }
-
-  .confirm {
-    grid-column: 3;
-  }
-
-  .card-slot {
-    width: calc((100% - 344px) / 10);
-  }
-
-  .zone {
-    width: 24px;
-    height: clamp(3.5rem, 6vw, 7rem);
-  }
-
-  .card {
-    height: auto;
-    aspect-ratio: 1;
-    gap: var(--space-1);
-    padding-inline: 0;
-  }
-
-  .card strong {
-    font-size: clamp(1.5rem, 2.2vw, 2.5rem);
-  }
+.confirm.not-ready {
+  background: var(--surface-raised);
 }

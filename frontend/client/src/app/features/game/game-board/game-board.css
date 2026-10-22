@@ -36,12 +36,6 @@ header p {
   min-width: 0;
 }
 
-.round-area {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
 .scoreboard {
   margin: 0;
   padding: var(--space-4);
@@ -70,14 +64,28 @@ header p {
   font-size: var(--text-sm);
 }
 
+/* Controls and players beside the timeline, which grows downwards in its own column. The last row
+   takes the timeline's extra height, so the players stay right under the controls. */
 @media (min-width: 60rem) {
-  header {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 32rem));
+    grid-template-rows: auto auto 1fr;
     justify-content: center;
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+
+  header {
+    grid-column: 1 / -1;
   }
 
   .controls,
-  app-reveal {
-    width: min(100%, 32rem);
-    justify-self: center;
+  .scoreboard {
+    grid-column: 1;
+  }
+
+  app-timeline {
+    grid-column: 2;
+    grid-row: 2 / span 2;
   }
 }

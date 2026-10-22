@@ -5,7 +5,7 @@ import { Button } from '../../../shared/ui/button/button';
 import { placementIntervals } from '../../../core/game/placement-intervals';
 
 type Slot =
-  | { kind: 'zone'; key: string; index: number; zone: YearInterval }
+  | { kind: 'zone'; key: string; index: number; zone: YearInterval; range: string; phrase: string }
   | { kind: 'card'; key: string; card: Card };
 
 /**
@@ -24,18 +24,31 @@ type Slot =
   styleUrl: './timeline.css',
   template: `
     <div cdkDropListGroup class="timeline">
-      @if (showPlacement()) {
-        <div cdkDropList cdkDropListData="source" class="source" [cdkDropListDisabled]="disabled()">
-          <div cdkDrag class="mystery-track" [cdkDragDisabled]="disabled()" aria-hidden="true">
-            ?
-          </div>
+      <div class="head">
+        <div class="heading">
+          <h2>Your timeline</h2>
+          <span class="count" data-testid="count">
+            {{ cards().length }} {{ cards().length === 1 ? 'card' : 'cards' }}
+          </span>
         </div>
-      }
+        @if (showPlacement()) {
+          <div
+            cdkDropList
+            cdkDropListData="source"
+            class="source"
+            [cdkDropListDisabled]="disabled()"
+          >
+            <div cdkDrag class="mystery-track" [cdkDragDisabled]="disabled()" aria-hidden="true">
+              ?
+            </div>
+          </div>
+        }
+      </div>
 
-      <ol class="track" tabindex="0" aria-label="Your timeline">
+      <ol class="track" aria-label="Your timeline">
         @for (slot of slots(); track slot.key) {
           @if (slot.kind === 'zone') {
-            <li class="slot">
+            <li>
               <button
                 cdkDropList
                 type="button"
@@ -43,38 +56,52 @@ type Slot =
                 class="zone"
                 [attr.data-lower]="slot.zone.lowerBoundYear ?? ''"
                 [attr.data-upper]="slot.zone.upperBoundYear ?? ''"
-                [attr.aria-label]="label(slot.zone)"
+                [attr.aria-label]="label(slot, selected() === slot.index)"
                 [attr.aria-pressed]="selected() === slot.index"
                 [disabled]="disabled()"
                 [cdkDropListDisabled]="disabled()"
                 (click)="select(slot.index)"
                 (cdkDropListDropped)="dropped($event, slot.zone)"
-              ></button>
+              >
+                <span [class.guess]="selected() === slot.index">
+                  @if (selected() === slot.index) {
+                    <strong>Your guess</strong>&ngsp;
+                  }
+                  <span>{{ slot.range }}</span>
+                </span>
+              </button>
             </li>
           } @else {
-            <li class="slot card-slot">
+            <li>
               <div class="card" data-testid="card" translate="no">
-                <strong>{{ slot.card.releaseYear }}</strong>
-                <span>{{ slot.card.title }}</span>
+                <strong class="year">{{ slot.card.releaseYear }}</strong>
+                <span class="song">
+                  <span class="title">{{ slot.card.title }}</span>
+                  <span class="artist">{{ slot.card.artist }}</span>
+                </span>
               </div>
             </li>
           }
         }
       </ol>
 
-      @if (showPlacement()) {
+      @if (showConfirm()) {
         <button
           type="button"
           appButton
           variant="primary"
           data-testid="confirm"
           class="confirm"
+          size="lg"
+          [notReady]="selected() === null"
           [disabled]="disabled() || selected() === null"
           (click)="confirm()"
         >
-          Place card here
+          {{ selected() === null ? 'Pick a spot on your timeline' : 'Place card here' }}
         </button>
       }
+      <!-- Whatever the board shows in the confirm button's place once the round resolves. -->
+      <ng-content />
     </div>
   `,
 })
@@ -88,25 +115,33 @@ export class Timeline {
   readonly placed = output<YearInterval>();
 
   protected readonly zones = computed(() => placementIntervals(this.cards()));
-  /** Zones and cards interleaved in year order: zone, card, zone, …, card, zone. */
+  /** Zones and cards interleaved in year order: zone, card, zone, …, card, zone. Cards only when not placing. */
   protected readonly slots = computed<Slot[]>(() => {
     const cards = [...this.cards()].sort((a, b) => a.releaseYear - b.releaseYear);
+    const showPlacement = this.showPlacement();
     const seen = new Map<string, number>();
     return this.zones().flatMap((zone, index): Slot[] => {
-      const slot: Slot = { kind: 'zone', key: `zone:${index}`, index, zone };
+      const zoneSlots: Slot[] = showPlacement
+        ? [{ kind: 'zone', key: `zone:${index}`, index, zone, ...describe(zone) }]
+        : [];
       const card = cards[index];
-      if (!card) return [slot];
+      if (!card) return zoneSlots;
       // Identity, not position: an inserted card must get a new row, never rewrite an existing one.
       const id = `${card.releaseYear}:${card.artist}:${card.title}`;
       const copy = seen.get(id) ?? 0;
       seen.set(id, copy + 1);
-      return [slot, { kind: 'card', key: `card:${id}:${copy}`, card }];
+      return [...zoneSlots, { kind: 'card', key: `card:${id}:${copy}`, card }];
     });
   });
-  protected readonly selected = linkedSignal<YearInterval[], number | null>({
-    source: this.zones,
+  /** Kept through the placement's round trip; a new timeline or round starts with no pick. */
+  protected readonly selected = linkedSignal<[YearInterval[], boolean], number | null>({
+    source: () => [this.zones(), this.showPlacement()],
     computation: () => null,
   });
+  /** Only the player making a move needs it, and a picked spot keeps it while the placement is in flight. */
+  protected readonly showConfirm = computed(
+    () => this.showPlacement() && (!this.disabled() || this.selected() !== null),
+  );
 
   protected select(index: number): void {
     if (!this.disabled()) this.selected.set(index);
@@ -116,7 +151,6 @@ export class Timeline {
     const index = this.selected();
     if (this.disabled() || index === null) return;
     this.placed.emit(this.zones()[index]);
-    this.selected.set(null);
   }
 
   protected dropped(event: CdkDragDrop<unknown>, zone: YearInterval): void {
@@ -126,9 +160,22 @@ export class Timeline {
     this.placed.emit(zone);
   }
 
-  protected label(zone: YearInterval): string {
-    if (zone.lowerBoundYear === null) return `Place before ${zone.upperBoundYear}`;
-    if (zone.upperBoundYear === null) return `Place after ${zone.lowerBoundYear}`;
-    return `Place between ${zone.lowerBoundYear} and ${zone.upperBoundYear}`;
+  /** Contains the gap's visible text, so speech-input users can say what they see (WCAG 2.5.3). */
+  protected label({ phrase }: { phrase: string }, selected: boolean): string {
+    return selected ? `Your guess, ${phrase}` : `Place ${phrase}`;
   }
+}
+
+/** A gap as visible text ("Between 1985 and 1992") and as the same words mid-sentence. */
+function describe(zone: YearInterval): { range: string; phrase: string } {
+  const [word, years] = words(zone);
+  return { range: `${word} ${years}`.trim(), phrase: `${word.toLowerCase()} ${years}`.trim() };
+}
+
+function words({ lowerBoundYear: lower, upperBoundYear: upper }: YearInterval): [string, string] {
+  if (lower === null && upper === null) return ['Anywhere', ''];
+  if (lower === null) return ['Before', `${upper}`];
+  if (upper === null) return ['After', `${lower}`];
+  if (lower === upper) return ['In', `${lower}`];
+  return ['Between', `${lower} and ${upper}`];
 }

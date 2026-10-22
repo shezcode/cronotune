@@ -11,6 +11,7 @@ import { Countdown } from '../../../shared/ui/countdown/countdown';
 import { AudioPlayer } from '../audio-player/audio-player';
 import { GuessPanel } from '../guess-panel/guess-panel';
 import { Reveal } from '../reveal/reveal';
+import { ResultBar } from '../reveal/result-bar';
 import { Timeline } from '../timeline/timeline';
 
 /** How long the last reveal stays up before the results view takes over. */
@@ -22,7 +23,7 @@ const RESULTS_DELAY_MS = 3000;
  */
 @Component({
   selector: 'app-game-board',
-  imports: [AudioPlayer, Badge, Countdown, GuessPanel, Panel, Reveal, Timeline],
+  imports: [AudioPlayer, Badge, Countdown, GuessPanel, Panel, Reveal, ResultBar, Timeline],
   styleUrl: './game-board.css',
   template: `
     <main class="board">
@@ -33,19 +34,10 @@ const RESULTS_DELAY_MS = 3000;
         }
       </header>
 
-      <div class="round-area">
+      <div class="controls">
         @if (store.lastReveal(); as reveal) {
           <app-reveal [reveal]="reveal" [players]="store.players()" />
         }
-        <app-timeline
-          [showPlacement]="!store.lastReveal()"
-          [cards]="store.myTimeline()"
-          [disabled]="!store.isMyTurn() || placing()"
-          (placed)="place($event)"
-        />
-      </div>
-
-      <div class="controls">
         @if (store.phase() === 'awaitingPlacement') {
           <div data-testid="countdown">
             <app-countdown
@@ -68,19 +60,29 @@ const RESULTS_DELAY_MS = 3000;
           (guess)="guess($event)"
           (skip)="skip()"
         />
-        <ul appPanel class="scoreboard" data-testid="scoreboard" aria-label="Players">
-          @for (p of store.players(); track p.playerId) {
-            <li [class.offline]="!p.isConnected">
-              <strong>{{ p.displayName }}</strong>
-              <span appBadge tone="cyan">{{ store.timelineOf(p.playerId).length }} cards</span>
-              <span>{{ store.tokensOf(p.playerId) }} 🪙</span>
-              @if (!p.isConnected) {
-                <span class="connection">Offline</span>
-              }
-            </li>
-          }
-        </ul>
       </div>
+
+      <app-timeline
+        [showPlacement]="!store.lastReveal()"
+        [cards]="store.myTimeline()"
+        [disabled]="!store.isMyTurn() || placing()"
+        (placed)="place($event)"
+      >
+        <app-result-bar [reveal]="store.lastReveal()" />
+      </app-timeline>
+
+      <ul appPanel class="scoreboard" data-testid="scoreboard" aria-label="Players">
+        @for (p of store.players(); track p.playerId) {
+          <li [class.offline]="!p.isConnected">
+            <strong>{{ p.displayName }}</strong>
+            <span appBadge tone="cyan">{{ store.timelineOf(p.playerId).length }} cards</span>
+            <span>{{ store.tokensOf(p.playerId) }} 🪙</span>
+            @if (!p.isConnected) {
+              <span class="connection">Offline</span>
+            }
+          </li>
+        }
+      </ul>
     </main>
   `,
 })
