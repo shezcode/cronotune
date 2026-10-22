@@ -13,6 +13,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
 import { joinLink } from '../play/room-code-input';
+import { LobbyHeader } from './lobby-header';
 import { PlayerNameEditor } from './player-name-editor';
 
 /** Players needed ready before the host may start (spec §7.1; the server stays authoritative). */
@@ -25,9 +26,10 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
 
 @Component({
   selector: 'app-lobby',
-  imports: [Badge, Button, Icon, Input, Panel, PlayerNameEditor],
+  imports: [Badge, Button, Icon, Input, LobbyHeader, Panel, PlayerNameEditor],
   styleUrl: './lobby.css',
   template: `
+    <app-lobby-header [roomCode]="roomCode()" (leave)="leave()" />
     <main class="lobby">
       <section class="room" appPanel tone="yellow" size="lg" aria-labelledby="room-heading">
         <div class="room-intro">
@@ -106,7 +108,6 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
                 Start game
               </button>
             }
-            <button appButton data-testid="leave" (click)="leave()">Leave</button>
           </div>
         </div>
       </section>
