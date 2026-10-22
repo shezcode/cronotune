@@ -27,6 +27,7 @@ async function setup() {
     playerId: 'me',
     hostPlayerId: 'me',
     audioMode: 'AllDevices',
+    deckId: 'deck-en',
     players: [
       {
         playerId: 'me',

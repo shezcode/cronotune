@@ -4,8 +4,9 @@ import { Router } from '@angular/router';
 import { Badge } from '../../shared/ui/badge/badge';
 import { Button } from '../../shared/ui/button/button';
 import { Icon } from '../../shared/ui/icon/icon';
+import { Input } from '../../shared/ui/input/input';
 import { Panel } from '../../shared/ui/panel/panel';
-import { AudioMode } from '../../core/api/contract';
+import { AudioMode, DeckDto } from '../../core/api/contract';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -23,7 +24,7 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
 
 @Component({
   selector: 'app-lobby',
-  imports: [Badge, Button, Icon, Panel, PlayerNameEditor],
+  imports: [Badge, Button, Icon, Input, Panel, PlayerNameEditor],
   styleUrl: './lobby.css',
   template: `
     <main class="lobby">
@@ -45,6 +46,21 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
         </div>
 
         <div class="controls">
+          @if (store.amHost()) {
+            <label class="deck">
+              Deck
+              <select appInput data-testid="deck" (change)="setDeck($event)">
+                @for (deck of decks(); track deck.id) {
+                  <option [value]="deck.id" [selected]="deck.id === store.deckId()">
+                    {{ deck.name }} ({{ deck.region }})
+                  </option>
+                }
+              </select>
+            </label>
+          } @else if (currentDeck(); as deck) {
+            <p data-testid="deck">Deck: {{ deck.name }} ({{ deck.region }})</p>
+          }
+
           @if (store.amHost()) {
             <div class="audio-mode" role="group" aria-labelledby="audio-mode-label">
               <p id="audio-mode-label">Music plays on</p>
@@ -150,6 +166,11 @@ export class Lobby implements OnInit {
     label,
   }));
   protected readonly audioModeLabel = computed(() => AUDIO_MODE_LABELS[this.store.audioMode()]);
+  /** The decks on offer, for the host's picker and for naming the room's deck to everyone else. */
+  protected readonly decks = signal<DeckDto[]>([]);
+  protected readonly currentDeck = computed(() =>
+    this.decks().find((d) => d.id === this.store.deckId()),
+  );
   protected readonly error = signal<string | null>(null);
   protected readonly amReady = computed(
     () =>
@@ -165,6 +186,7 @@ export class Lobby implements OnInit {
   ngOnInit(): void {
     // Idempotent on the server, so a page refresh rebuilds the lobby (or the game, via GameState).
     void this.join();
+    void this.loadDecks();
   }
 
   protected async copyCode(): Promise<void> {
@@ -189,6 +211,14 @@ export class Lobby implements OnInit {
 
   protected setAudioMode(mode: AudioMode): Promise<void> {
     return this.call(() => this.hub.setAudioMode(mode));
+  }
+
+  protected setDeck(event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement;
+    const deckId = select.value;
+    // The picker shows the server's deck: it moves when DeckChanged arrives, and stays put on a refusal.
+    select.value = this.store.deckId() ?? '';
+    return this.call(() => this.hub.setDeck(deckId));
   }
 
   protected start(): Promise<void> {
@@ -225,6 +255,14 @@ export class Lobby implements OnInit {
       await this.hub.joinRoom(this.roomCode());
     } catch {
       this.error.set('Could not connect to the game server. Refresh to try again.');
+    }
+  }
+
+  private async loadDecks(): Promise<void> {
+    try {
+      this.decks.set(await this.rooms.decks());
+    } catch {
+      this.error.set('Could not load the decks. Refresh to try again.');
     }
   }
 

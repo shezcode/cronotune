@@ -41,6 +41,7 @@ const seat = (
   hostPlayerId: string | null,
   playerId = ME,
   audioMode: AudioMode = 'AllDevices',
+  deckId = 'deck-en',
 ): void =>
   store.applyJoin({
     sessionId: 's',
@@ -48,6 +49,7 @@ const seat = (
     hostPlayerId,
     players,
     audioMode,
+    deckId,
   } satisfies JoinRoomResponse);
 
 function setup() {
@@ -197,6 +199,24 @@ describe('GameStore', () => {
         player('c', 2),
       ], ME);
       expect(store.readyCount()).toBe(1);
+    });
+  });
+
+  describe('deck', () => {
+    it('comes from the join response and follows DeckChanged', () => {
+      const { store, emit } = setup();
+      seat(store, [player(ME, 0)], ME, ME, 'AllDevices', 'deck-es');
+      expect(store.deckId()).toBe('deck-es');
+
+      emit('DeckChanged', { deckId: 'deck-en' });
+      expect(store.deckId()).toBe('deck-en');
+    });
+
+    it('reset forgets it', () => {
+      const { store } = setup();
+      seat(store, [player(ME, 0)], ME, ME, 'AllDevices', 'deck-es');
+      store.reset();
+      expect(store.deckId()).toBeNull();
     });
   });
 

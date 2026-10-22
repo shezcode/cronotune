@@ -8,7 +8,7 @@ public class GameSessionRecord
 
     public required string RoomCode { get; init; }
 
-    public Guid DeckId { get; init; }
+    public Guid DeckId { get; set; }
 
     public Guid? HostPlayerId { get; set; }
 

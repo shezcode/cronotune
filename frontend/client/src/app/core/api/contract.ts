@@ -94,8 +94,9 @@ export interface DeckDto {
   trackCount: number;
 }
 
+/** Without a `deckId` the room starts on the default deck (the first `EN` one by name); the host can change it. */
 export interface CreateRoomRequest {
-  deckId: string;
+  deckId?: string;
   targetCards: number;
 }
 
@@ -118,6 +119,8 @@ export interface JoinRoomResponse {
   hostPlayerId: PlayerId | null;
   players: PlayerDto[];
   audioMode: AudioMode;
+  /** The deck the game will draw from; the host changes it in the lobby with `SetDeck`. */
+  deckId: string;
 }
 
 /** `GET /api/rooms/{code}`: readable without a seat. */
@@ -155,6 +158,7 @@ export const HubMethod = {
   SetReady: 'SetReady',
   SetDisplayName: 'SetDisplayName',
   SetAudioMode: 'SetAudioMode',
+  SetDeck: 'SetDeck',
   StartGame: 'StartGame',
   SubmitGuess: 'SubmitGuess',
   SubmitPlacement: 'SubmitPlacement',
@@ -177,6 +181,10 @@ export interface SetReadyArgs {
 /** Host only, lobby only. Anything but an `AudioMode` name is `InvalidAudioMode`. */
 export interface SetAudioModeArgs {
   mode: AudioMode;
+}
+/** Host only, lobby only. Anything but an active deck's id is `InvalidDeck`. */
+export interface SetDeckArgs {
+  deckId: string;
 }
 export interface SubmitGuessArgs {
   title: string;
@@ -203,6 +211,7 @@ export const HubEvent = {
   PlayerNameChanged: 'PlayerNameChanged',
   HostChanged: 'HostChanged',
   AudioModeChanged: 'AudioModeChanged',
+  DeckChanged: 'DeckChanged',
   GameStarted: 'GameStarted',
   TurnStarted: 'TurnStarted',
   AudioReady: 'AudioReady',
@@ -263,6 +272,10 @@ export interface PlayerReadyChangedEvent {
 /** To the room, sender included, when the host changes the audio mode in the lobby. */
 export interface AudioModeChangedEvent {
   mode: AudioMode;
+}
+/** To the room, sender included, when the host changes the deck in the lobby. */
+export interface DeckChangedEvent {
+  deckId: string;
 }
 
 export interface StartingCard {
@@ -412,6 +425,7 @@ export const GameErrorCode = {
   GameNotOver: 'GameNotOver',
   ReturnToLobbyFailed: 'ReturnToLobbyFailed',
   InvalidAudioMode: 'InvalidAudioMode',
+  InvalidDeck: 'InvalidDeck',
 } as const;
 
 export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];
@@ -431,6 +445,7 @@ export interface HubEventMap {
   PlayerNameChanged: PlayerNameChangedEvent;
   HostChanged: HostChangedEvent;
   AudioModeChanged: AudioModeChangedEvent;
+  DeckChanged: DeckChangedEvent;
   GameStarted: GameStartedEvent;
   TurnStarted: TurnStartedEvent;
   AudioReady: AudioReadyEvent;

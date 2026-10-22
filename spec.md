@@ -173,7 +173,7 @@ Index on `deezer_id`, partial index on `year_verified = false` for the admin que
 **`decks`** — `id`, `name`, `region` (`EN`, `ES` — `US` unused for now), `source_playlist_id`,
 `is_active`. **[DECIDED]** `is_active` is set true only when ≥95% of the deck's tracks are `year_verified`
 (the deck activation threshold). **[DECIDED]** Three decks ship, one per source playlist: HITSTER Español (`ES`),
-HITSTER US and HITSTER Platinum (both `EN`). The home screen preselects the first `EN` deck by name.
+HITSTER US and HITSTER Platinum (both `EN`). A new room starts on the first active `EN` deck by name (the default deck); the host can change it in the lobby.
 **`deck_tracks`** — `deck_id`, `track_id`, composite PK
 
 ### 4.2 Accounts
@@ -280,8 +280,8 @@ Never expose deck track listings to clients. That's the answer key.
 ### Rooms
 
 ```
-POST   /api/rooms                   { deckId, targetCards } → { roomCode, sessionId }
-POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[], audioMode }
+POST   /api/rooms                   { deckId?, targetCards } → { roomCode, sessionId }
+POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[], audioMode, deckId }
 GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, targetCards, audioMode, hostPlayerId, players[] }
 ```
 
@@ -299,6 +299,10 @@ GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, tar
 - A lobby is removed when its last seat leaves, and one with no activity for 30 minutes is removed too.
 - `audioMode` is `AllDevices` (the default) or `ActivePlayerOnly`: which devices play a round's preview.
   The host sets it in the lobby with `SetAudioMode` (§7.1), and a return to the lobby keeps it.
+- `deckId` is the deck the game will draw from. `POST /api/rooms` without one uses the default deck (§4.1); an
+  unknown or inactive one is 404. The host changes it in the lobby with `SetDeck` (§7.1), and a return to the
+  lobby keeps it. `GET /api/rooms/{code}`'s `deck` is the room's current one, and `game_sessions.deck_id` records
+  the deck the game started with.
 
 All in-game actions go over SignalR, not REST. These three endpoints exist only to get a player into the
 hub with a valid session.
@@ -350,6 +354,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `SetDisplayName` | `{ displayName }` | Lobby only, caller’s seat only. Trimmed to 2–32 characters, no control characters; invalid input returns `InvalidDisplayName` |
 | `SetReady` | `{ ready }` | Lobby only. The host is ready from the moment of seating |
 | `SetAudioMode` | `{ mode }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `mode` is `AllDevices` or `ActivePlayerOnly`; anything else is `InvalidAudioMode`. Broadcasts `AudioModeChanged` when it changes |
+| `SetDeck` | `{ deckId }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `deckId` must be an active deck's; anything else is `InvalidDeck`. Broadcasts `DeckChanged` when it changes. Whether the deck is big enough is `StartGame`'s call (`DeckTooSmall`) |
 | `StartGame` | — | Host only, ≥2 seats, every seat connected and ready |
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
@@ -367,6 +372,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `PlayerReadyChanged` | `{ playerId, ready }` | room |
 | `HostChanged` | `{ playerId }` | room |
 | `AudioModeChanged` | `{ mode }` | room, including caller |
+| `DeckChanged` | `{ deckId }` | room, including caller |
 | `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |
 | `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
@@ -381,7 +387,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 
 `GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
 `GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`,
-`InvalidAudioMode`.
+`InvalidAudioMode`, `InvalidDeck`.
 Chunks 7 and 9 add their own. A client
 shows `message` and need not branch on a code, except that `SeatTakenOver` means "do not reconnect".
 

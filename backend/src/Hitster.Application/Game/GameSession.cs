@@ -37,7 +37,8 @@ public sealed class GameSession
 
     public required RoomCode RoomCode { get; init; }
 
-    public required Guid DeckId { get; init; }
+    // Chosen by the host in the lobby; the game draws from it, and a return to the lobby keeps it for the next game.
+    public required Guid DeckId { get; set; }
 
     public required int TargetCards { get; init; }
 

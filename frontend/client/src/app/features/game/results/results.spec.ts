@@ -29,6 +29,7 @@ async function setup({ amHost = true } = {}) {
     hostPlayerId: 'me',
     players: [],
     audioMode: 'AllDevices',
+    deckId: 'deck-en',
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);

@@ -35,6 +35,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
         PlayerReadyChanged changed => new { changed.PlayerId, changed.Ready },
         HostChanged changed => new { changed.PlayerId },
         AudioModeChanged changed => new { Mode = changed.Mode.ToString() },
+        DeckChanged changed => new { changed.DeckId },
         GameStarted started => new
         {
             Players = started.Players.Select(player => new
