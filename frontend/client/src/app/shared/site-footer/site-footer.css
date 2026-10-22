@@ -3,9 +3,8 @@
 }
 
 .site-footer {
-  background: var(--accent-yellow);
-  color: var(--ink);
-  border-top: var(--border);
+  background: var(--surface-inverse);
+  color: var(--ink-inverse);
 }
 
 .bar,
@@ -33,12 +32,21 @@
 }
 
 a {
-  color: var(--ink);
+  color: var(--ink-inverse);
   text-decoration: none;
   font-weight: var(--font-weight-bold);
 }
 
+/* The global focus ring is ink, which disappears on the black footer. */
+a:focus-visible {
+  outline-color: var(--ink-inverse);
+}
+
+/* The wordmark stays a pink panel, so it keeps ink text; its ink border and shadow would vanish on black. */
 .wordmark {
+  color: var(--ink);
+  border-color: var(--ink-inverse);
+  box-shadow: 4px 4px 0 var(--ink-inverse);
   padding: var(--space-1) var(--space-3);
   transform: rotate(-3deg);
   font-family: var(--font-display);
@@ -75,7 +83,7 @@ nav a {
 }
 
 nav a:hover {
-  border-color: var(--ink);
+  border-color: var(--ink-inverse);
 }
 
 .copyright {
