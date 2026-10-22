@@ -46,9 +46,12 @@ Domain vocabulary is fixed in `CONTEXT.md` at the repo root; architectural decis
 
 ### Non-goals worth naming in the defense
 
-The system deliberately **does not** host, cache to disk, or redistribute audio files. It streams a
-third-party preview through a short-lived proxy. This is a design constraint driven by copyright, and
-it's one of the more defensible decisions in the project. Section 9 covers it.
+The system deliberately **does not** host, cache to disk, or redistribute audio files. It plays a
+third-party preview through a short-lived proxy. The server holds a round's preview bytes in memory
+for a few minutes so it fetches them from Deezer once, not once per player. That buffering lasts about
+as long as the round's token and never touches disk, so it isn't storing audio (§9.3). This is a design
+constraint driven by copyright, and it's one of the more defensible decisions in the project. Section 9
+covers it.
 
 ---
 
@@ -571,6 +574,9 @@ Budget real time for this. On a 308-track deck, expect **30–60 tracks needing 
 
 Deezer preview MP3 URLs. They rotate. Store `deezer_id` only and resolve the preview URL at round start.
 
+Preview audio. The server buffers a round's MP3 in process memory for a few minutes (§9.3) and never
+writes it to the database or disk.
+
 ---
 
 ## 9. Audio and anti-cheat
@@ -585,39 +591,57 @@ party game that's not a theoretical attack — it's the first thing someone will
 
 ```
 Round starts
-  → server resolves Deezer preview URL from deezer_id (API call, ~100ms)
+  → server gets the preview bytes for deezer_id: from memory if prefetched, otherwise it resolves the
+    preview URL (API call, ~100ms) and downloads the MP3 (~480 KB), within one 5 s budget
+  → no bytes (no preview, Deezer failing, circuit open) → no token: the turn starts without audio
   → server generates audioToken = GUID
-  → server caches: audioToken → { previewUrl, roundId, sessionId, expiresAt = now+90s }
+  → server caches: audioToken → { audio bytes, roundId, sessionId, expiresAt = now+90s }
   → broadcasts AudioReady { audioToken }        ← the ONLY thing the client gets
+  → the turn's 45 s start once the audio is ready, so a slow fetch can't shorten the turn
+  → starts a background prefetch of the track at the top of the draw pile, outside the room lock
 
 Client
   → <audio src="/api/audio/{audioToken}">
 
 Server GET /api/audio/{token}
   → look up cache, 404 if missing/expired
-  → stream Deezer response body to the caller, content-type audio/mpeg
-  → never redirect (a 302 leaks the CDN URL in the Network tab)
+  → serve the bytes from memory, content-type audio/mpeg, with Range support
+    (Accept-Ranges: bytes, 206 Partial Content): iOS needs it, and it makes seeking work
+  → never contacts Deezer, never redirects (a 302 leaks the CDN URL in the Network tab), and never
+    forwards an upstream header
 ```
 
 **`Results.Redirect` is the mistake to avoid.** It's the obvious implementation and it defeats the entire
-design. Stream the bytes.
+design. Serve the bytes.
 
 ### 9.3 Caching
 
-`IMemoryCache` with absolute 90s expiry. Also cache `deezer_id → previewUrl` for ~10 minutes to avoid
-re-hitting Deezer when several rooms draw the same track.
+- Audio tokens: `IMemoryCache` with absolute 90s expiry. Each entry holds its round's bytes, so they
+  stay available for exactly as long as the token does.
+- Preview bytes: `deezer_id → MP3`, in a dedicated memory cache with a 5-minute absolute expiry and a
+  64 MB size limit (about 130 previews). Every player, replay and range request for a round, and any
+  room drawing the same track within those minutes, shares one download. Concurrent requests for the
+  same track (a prefetch and an issuance, say) share one download in flight.
+- Preview URLs: `deezer_id → previewUrl` for ~10 minutes, so a re-download doesn't re-hit the API.
+- A circuit breaker wraps the Deezer client. When at least half of 4+ requests within 30 s fail with
+  403, 429, 5xx or a timeout, it opens for 30 s and issuance goes straight to "no audio". It logs once
+  when it opens.
 
 ### 9.4 Cost
 
-~480 KB per round, ~40 rounds per game, so roughly **20 MB per game** of egress through your VPS.
-Negligible at TFG scale. Write the number down; being able to state it is worth more in a defense than
-having optimised it away.
+From Deezer: about **1 × 480 KB per round**, whatever the number of players or replays, so roughly
+20 MB per game. Deezer only sees the server's IP, so this is what its rate limits and bans count.
+
+To clients: ~480 KB per round per player, ~40 rounds per game, so roughly **20 MB per game per player**
+of egress from your VPS. Negligible at TFG scale. Write the number down; being able to state it is worth
+more in a defense than having optimised it away.
 
 ### 9.5 Legal framing for the memoria
 
-Write a short section covering: no audio is stored or redistributed; previews are fetched on demand from
-Deezer's public API; the proxy exists for game integrity, not to circumvent access controls; Spotify is
-used only for metadata under its documented Web API. Cite the relevant terms. This is the kind of
+Write a short section covering: no audio is stored or redistributed (a round's preview is buffered in
+memory for minutes, never written to disk); previews are fetched on demand from Deezer's public API; the
+proxy exists for game integrity, not to circumvent access controls; Spotify is used only for metadata
+under its documented Web API. Cite the relevant terms. This is the kind of
 consideration that reads as professional maturity.
 
 ---

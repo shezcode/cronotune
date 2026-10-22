@@ -16,5 +16,10 @@ Spotify remains useful purely as an offline, single-user curation source.
   access lockdown does not affect the running app, and it can be dropped later without touching runtime.
 - Deezer is a hard runtime dependency for audio. Preview URLs rotate, so only the stable `deezer_id` is
   stored and the URL is resolved per round.
+- Every request reaches Deezer from the server's IP, so its rate limits apply to all rooms together. The
+  server downloads each round's preview once and serves every player, replay and range request from
+  memory (spec.md §9.3), so Deezer traffic grows with rounds, not players × plays. A circuit breaker
+  stops asking for a while after repeated refusals. The buffer lives in process memory for minutes and
+  never on disk, which keeps the "no audio stored" constraint.
 - The anti-cheat design defends against network inspection, not audio recognition (a player could Shazam
   the preview) — an inherent, acknowledged limitation.

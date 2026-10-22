@@ -670,6 +670,11 @@ public sealed class GameCoordinator(
         if (events.Any(gameEvent => gameEvent is TurnStarted))
         {
             events = await WithAudioAsync(session, events, cancellationToken);
+            // The turn's time runs from when it is announced, so a slow preview fetch can't eat into it.
+            var deadline = time.GetUtcNow() + RoundStateMachine.TurnDuration;
+            session.PhaseDeadline = deadline;
+            events = events.Select(gameEvent =>
+                gameEvent is TurnStarted started ? started with { DeadlineUtc = deadline } : gameEvent).ToList();
         }
         var ended = events.OfType<GameEnded>().SingleOrDefault();
         if (ended is not null)
@@ -702,11 +707,14 @@ public sealed class GameCoordinator(
     }
 
     // Called under the room lock: a skip or placement cannot replace the track while its preview is resolving.
+    // Then starts warming the track the next turn will draw (the warm-up itself never holds the lock), so that turn
+    // rarely waits on Deezer. A skip that changes the next track only costs that turn a fetch of its own.
     private async Task<IReadOnlyList<GameEvent>> WithAudioAsync(
         GameSession session, IReadOnlyList<GameEvent> events, CancellationToken cancellationToken)
     {
         var token = await audio.IssueAsync(session.CurrentTrack!.DeezerId, session.RoundId!.Value,
             session.Id, cancellationToken);
+        audio.Prefetch(session.DrawPile!.Peek()?.DeezerId);
         session.CurrentAudioToken = token;
         return token is { } value ? [.. events, new AudioReady(value)] : events;
     }

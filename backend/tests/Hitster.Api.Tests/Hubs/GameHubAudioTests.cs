@@ -38,7 +38,7 @@ public sealed partial class GameHubTests
         using var scope = _factory.Services.CreateScope();
         var audio = scope.ServiceProvider.GetRequiredService<AudioTokenService>();
         var entry = Assert.IsType<AudioTokenEntry>(audio.Find(token));
-        Assert.Equal(PreviewHttpHandler.PreviewUrl, entry.PreviewUrl);
+        Assert.Equal(_previewHttp.Audio, entry.Audio);
         Assert.Equal((await host.Hub.WaitForAsync("TurnStarted")).GetProperty("roundId").GetGuid(), entry.RoundId);
         Assert.Equal(_time.GetUtcNow().AddSeconds(90), entry.ExpiresAt);
         Assert.True(RoomCode.TryParse(code, out var roomCode));
@@ -152,4 +152,68 @@ public sealed partial class GameHubTests
         await slowHost.Hub.WaitForAsync("AudioReady", nth: 2);
     }
 
+    // Mystery first, then a track only a prefetch asks Deezer about.
+    private static DrawPile MysteryThenNext()
+    {
+        var pile = new DrawPile([MysteryTrack()], new Random(0));
+        pile.ReturnToBottom(new Track
+        {
+            SpotifyId = "next-spotify-id",
+            DeezerId = 987654321,
+            Title = "Next Track",
+            Artist = "Next Artist",
+            ReleaseYear = 2000,
+            YearSource = YearSource.Deezer,
+        });
+        return pile;
+    }
+
+    [Fact]
+    public async Task HangingPrefetch_DoesNotHoldTheRoomLock()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _previewHttp.BeforeResponse = async (request, cancellationToken) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/track/987654321")
+            {
+                requested.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+            }
+        };
+        try
+        {
+            var (_, host, _) = await StartedGameAsync(session => session.DrawPile = MysteryThenNext());
+            await requested.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+            await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+
+            await host.Hub.WaitForAsync("TokensChanged").WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task FailedPrefetch_DoesNotStopTheNextTurn()
+    {
+        _previewHttp.BeforeResponse = (request, _) => request.RequestUri!.AbsolutePath == "/track/987654321"
+            ? throw new HttpRequestException("Deezer is down")
+            : Task.CompletedTask;
+        var (_, host, guest) = await StartedGameAsync(session => session.DrawPile = MysteryThenNext());
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+
+        _time.Advance(TimeSpan.FromSeconds(45));
+        await scanner.ScanOnceAsync();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            await hub.WaitForAsync("TurnStarted", nth: 2);
+            Assert.False(hub.HasReceived("GameError"));
+        }
+    }
 }

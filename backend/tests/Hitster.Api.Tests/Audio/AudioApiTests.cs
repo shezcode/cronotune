@@ -1,17 +1,19 @@
 using System.Net;
+using System.Net.Http.Headers;
 using Hitster.Api.Tests.Auth;
 using Hitster.Api.Tests.TestInfrastructure;
 using Hitster.Infrastructure.ExternalServices;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hitster.Api.Tests.Audio;
 
 public sealed class AudioApiTests
 {
+    private readonly PreviewHttpHandler _deezer = new();
+
     [Fact]
-    public async Task ValidToken_StreamsAudioWithoutAuthorizationOrRedirecting()
+    public async Task ValidToken_ServesAudioWithoutAuthorizationOrRedirecting()
     {
         using var factory = CreateFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -23,8 +25,44 @@ public sealed class AudioApiTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Null(response.Headers.Location);
         Assert.Equal("audio/mpeg", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(["bytes"], response.Headers.AcceptRanges);
+        Assert.Equal(6, response.Content.Headers.ContentLength);
         Assert.Equal(new byte[] { 0x49, 0x44, 0x33, 1, 2, 3 }, await response.Content.ReadAsByteArrayAsync());
         Assert.DoesNotContain("dzcdn.net", response.ToString());
+    }
+
+    [Fact]
+    public async Task TwoPlayersAndAReplay_FetchThePreviewFromDeezerOnce()
+    {
+        using var factory = CreateFactory();
+        using var first = factory.CreateClient();
+        using var second = factory.CreateClient();
+        var token = await IssueTokenAsync(factory);
+
+        foreach (var client in new[] { first, second, first })
+        {
+            using var response = await client.GetAsync($"/api/audio/{token}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        Assert.Equal(1, _deezer.AudioRequests);
+    }
+
+    [Fact]
+    public async Task RangeRequest_ReturnsThatSliceAsPartialContent()
+    {
+        _deezer.Audio = Enumerable.Range(0, 1000).Select(index => (byte)index).ToArray();
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        var token = await IssueTokenAsync(factory);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/audio/{token}");
+        request.Headers.Range = new RangeHeaderValue(0, 99);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
+        Assert.Equal("bytes 0-99/1000", response.Content.Headers.ContentRange?.ToString());
+        Assert.Equal(_deezer.Audio[..100], await response.Content.ReadAsByteArrayAsync());
     }
 
     [Fact]
@@ -57,93 +95,114 @@ public sealed class AudioApiTests
         Assert.Equal(HttpStatusCode.NotFound, expired.StatusCode);
     }
 
-    [Fact]
-    public async Task AudioArrivesBeforeUpstreamCompletes()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedDownload_IssuesNoToken(bool connectionFailure)
     {
-        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var factory = CreateFactory(content: () => new GatedAudioContent(finish.Task));
-        using var client = factory.CreateClient();
-        var token = await IssueTokenAsync(factory);
-
-        try
+        if (connectionFailure)
         {
-            using var response = await client.GetAsync($"/api/audio/{token}", HttpCompletionOption.ResponseHeadersRead)
-                .WaitAsync(TimeSpan.FromSeconds(5));
-            using var stream = await response.Content.ReadAsStreamAsync();
-            var prefix = new byte[3];
-            await stream.ReadExactlyAsync(prefix).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Equal(new byte[] { 0x49, 0x44, 0x33 }, prefix);
-
-            finish.SetResult();
-            using var remainder = new MemoryStream();
-            await stream.CopyToAsync(remainder).WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Equal(new byte[] { 1, 2, 3 }, remainder.ToArray());
+            _deezer.BeforeResponse = (request, _) => request.RequestUri!.AbsoluteUri == PreviewHttpHandler.PreviewUrl
+                ? throw new HttpRequestException($"Could not fetch {PreviewHttpHandler.PreviewUrl}")
+                : Task.CompletedTask;
         }
-        finally
+        else
         {
-            finish.TrySetResult();
+            _deezer.AudioStatus = HttpStatusCode.Forbidden;
         }
+        using var factory = CreateFactory();
+
+        Assert.Null(await IssueAsync(factory));
     }
 
     [Fact]
-    public async Task UpstreamConnectionFailure_DoesNotExposeThePreviewUrl()
+    public async Task PrefetchedTrack_IssuesWithoutCallingDeezer()
     {
-        using var factory = CreateFactory(content: () => throw new HttpRequestException(
-            $"Could not fetch {PreviewHttpHandler.PreviewUrl}"));
-        using var client = factory.CreateClient();
-        var token = await IssueTokenAsync(factory);
+        using var factory = CreateFactory();
+        await factory.Services.GetRequiredService<PreviewAudioCache>().PrefetchAsync(123);
+        var requests = _deezer.Requests.Count;
 
-        using var response = await client.GetAsync($"/api/audio/{token}");
-
-        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
-        Assert.Null(response.Headers.Location);
-        Assert.DoesNotContain("dzcdn.net", await response.Content.ReadAsStringAsync());
+        Assert.NotNull(await IssueAsync(factory));
+        Assert.Equal(requests, _deezer.Requests.Count);
+        Assert.Equal(1, _deezer.AudioRequests);
     }
 
-    private static WebApplicationFactory<Program> CreateFactory(
-        TimeProvider? time = null, Func<HttpContent>? content = null) =>
+    [Fact]
+    public async Task FailedPrefetch_DoesNotThrow()
+    {
+        _deezer.AudioStatus = HttpStatusCode.InternalServerError;
+        using var factory = CreateFactory();
+
+        await factory.Services.GetRequiredService<PreviewAudioCache>().PrefetchAsync(123);
+
+        Assert.Equal(1, _deezer.AudioRequests);
+    }
+
+    [Fact]
+    public async Task IssuanceDuringAPrefetch_SharesItsDownload()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _deezer.BeforeResponse = async (request, cancellationToken) =>
+        {
+            if (request.RequestUri!.AbsoluteUri == PreviewHttpHandler.PreviewUrl)
+            {
+                requested.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+            }
+        };
+        using var factory = CreateFactory();
+        var prefetch = factory.Services.GetRequiredService<PreviewAudioCache>().PrefetchAsync(123);
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        var issue = IssueAsync(factory);
+        release.SetResult();
+
+        Assert.NotNull(await issue);
+        await prefetch;
+        Assert.Equal(1, _deezer.AudioRequests);
+    }
+
+    // 0 stands for a request that timed out.
+    [Theory]
+    [InlineData(403)]
+    [InlineData(429)]
+    [InlineData(503)]
+    [InlineData(0)]
+    public async Task OpenCircuit_IssuesNoTokenWithoutCallingDeezer(int failure)
+    {
+        if (failure == 0)
+            _deezer.BeforeResponse = (_, _) => throw new TaskCanceledException("The request timed out.");
+        else
+            _deezer.Status = (HttpStatusCode)failure;
+        using var factory = CreateFactory();
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            Assert.Null(await IssueAsync(factory, deezerId: attempt));
+        }
+        _deezer.Status = HttpStatusCode.OK;
+        _deezer.BeforeResponse = null;
+        var requests = _deezer.Requests.Count;
+
+        Assert.Null(await IssueAsync(factory));
+        Assert.Equal(requests, _deezer.Requests.Count);
+    }
+
+    private WebApplicationFactory<Program> CreateFactory(TimeProvider? time = null) =>
         new AuthApiFactory
         {
             DisableBackgroundServices = true,
-            PreviewHandler = () => new PreviewHttpHandler(),
+            PreviewHandler = () => _deezer,
             Time = time,
-        }.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services
-            .AddHttpClient("AudioProxy")
-            .ConfigurePrimaryHttpMessageHandler(() => new AudioHttpHandler(content))));
+        };
 
-    private static async Task<Guid> IssueTokenAsync(WebApplicationFactory<Program> factory)
+    private static async Task<Guid?> IssueAsync(WebApplicationFactory<Program> factory, long deezerId = 123)
     {
         using var scope = factory.Services.CreateScope();
-        return (await scope.ServiceProvider.GetRequiredService<AudioTokenService>()
-            .IssueAsync(123, Guid.NewGuid(), Guid.NewGuid()))!.Value;
+        return await scope.ServiceProvider.GetRequiredService<AudioTokenService>()
+            .IssueAsync(deezerId, Guid.NewGuid(), Guid.NewGuid());
     }
 
-    private sealed class GatedAudioContent(Task finish) : HttpContent
-    {
-        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
-        {
-            await stream.WriteAsync(new byte[] { 0x49, 0x44, 0x33 });
-            await stream.FlushAsync();
-            await finish;
-            await stream.WriteAsync(new byte[] { 1, 2, 3 });
-        }
-
-        protected override bool TryComputeLength(out long length)
-        {
-            length = 0;
-            return false;
-        }
-    }
-
-    private sealed class AudioHttpHandler(Func<HttpContent>? content) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Assert.Equal(PreviewHttpHandler.PreviewUrl, request.RequestUri?.AbsoluteUri);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = content?.Invoke() ?? new ByteArrayContent([0x49, 0x44, 0x33, 1, 2, 3]),
-            });
-        }
-    }
+    private static async Task<Guid> IssueTokenAsync(WebApplicationFactory<Program> factory) =>
+        (await IssueAsync(factory))!.Value;
 }
