@@ -52,6 +52,19 @@ public class DrawPileTests
     }
 
     [Fact]
+    public void Peek_ShowsTheNextDrawWithoutTakingIt()
+    {
+        var pile = new DrawPile(TracksFrom(1960, 2), new Random(7));
+
+        var next = pile.Peek();
+
+        Assert.Equal(2, pile.Count);
+        Assert.Same(next, pile.Draw());
+        Assert.Same(pile.Peek(), pile.Draw());
+        Assert.Null(pile.Peek());
+    }
+
+    [Fact]
     public void Count_FallsByOnePerDraw()
     {
         var pile = new DrawPile(TracksFrom(1960, 3), new Random(7));

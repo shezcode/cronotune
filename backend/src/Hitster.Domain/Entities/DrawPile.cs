@@ -19,5 +19,8 @@ public class DrawPile
     public Track Draw() =>
         _tracks.TryDequeue(out var track) ? track : throw new InvalidOperationException("The draw pile is empty.");
 
+    // The track the next Draw returns, or null once the pile is empty.
+    public Track? Peek() => _tracks.TryPeek(out var track) ? track : null;
+
     public void ReturnToBottom(Track track) => _tracks.Enqueue(track);
 }

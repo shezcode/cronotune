@@ -8,38 +8,14 @@ namespace Hitster.Api.Controllers;
 [AllowAnonymous]
 [ApiController]
 [Route("api/audio")]
-public sealed class AudioController(AudioTokenService tokens, IHttpClientFactory clients) : ControllerBase
+public sealed class AudioController(AudioTokenService tokens) : ControllerBase
 {
+    // Served from memory, never from Deezer: issuance already fetched the bytes, so no CDN URL, redirect or upstream
+    // header can reach the client. Range support lets iOS play the preview and the player seek.
     [HttpGet("{token:guid}")]
-    public async Task<IActionResult> Get(Guid token, CancellationToken cancellationToken)
+    public IActionResult Get(Guid token)
     {
         var entry = tokens.Find(token);
-        if (entry is null)
-            return NotFound();
-
-        using var client = clients.CreateClient("AudioProxy");
-        HttpResponseMessage upstream;
-        try
-        {
-            upstream = await client.GetAsync(
-                entry.PreviewUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        }
-        catch (Exception exception) when (exception is HttpRequestException
-            || exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-            // Provider errors can contain the preview URL. Keep it out of error responses too.
-            return StatusCode(StatusCodes.Status502BadGateway);
-        }
-
-        using (upstream)
-        {
-            if (!upstream.IsSuccessStatusCode)
-                return StatusCode(StatusCodes.Status502BadGateway);
-
-            // Never forward upstream headers or redirect: either would expose the answer's CDN URL.
-            Response.ContentType = "audio/mpeg";
-            await upstream.Content.CopyToAsync(Response.Body, cancellationToken);
-            return new EmptyResult();
-        }
+        return entry is null ? NotFound() : File(entry.Audio, "audio/mpeg", enableRangeProcessing: true);
     }
 }

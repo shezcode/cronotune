@@ -18,5 +18,13 @@ public sealed class DeezerPreviewResolver(HttpClient http, IMemoryCache cache)
         return track?.Preview;
     }
 
+    // The preview's MP3, or null when the track has none. Goes through the same client as ResolveAsync, so both
+    // Deezer hosts share its circuit breaker.
+    public async Task<byte[]?> DownloadAsync(long deezerId, CancellationToken cancellationToken = default)
+    {
+        var preview = await ResolveAsync(deezerId, cancellationToken);
+        return string.IsNullOrWhiteSpace(preview) ? null : await http.GetByteArrayAsync(preview, cancellationToken);
+    }
+
     private sealed record TrackPreview(string? Preview);
 }

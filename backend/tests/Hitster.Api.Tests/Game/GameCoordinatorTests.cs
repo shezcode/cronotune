@@ -1,8 +1,6 @@
 using Hitster.Api.Tests.TestInfrastructure;
 using Hitster.Application.Abstractions;
 using Hitster.Application.Game;
-using Hitster.Infrastructure.ExternalServices;
-using Microsoft.Extensions.Caching.Memory;
 using Hitster.Domain.Entities;
 using Hitster.Domain.ValueObjects;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,15 +15,14 @@ public sealed class GameCoordinatorTests
     private readonly FakeDecks _decks = new();
     private readonly FakeStoredSessions _storedSessions = new();
     private readonly RecordingPublisher _publisher = new();
+    private readonly FakeAudio _audio = new();
     private readonly GameCoordinator _coordinator;
 
     public GameCoordinatorTests()
     {
         _registry = new GameSessionRegistry(_time);
         _coordinator = new GameCoordinator(
-            _registry, _decks, _storedSessions, new StubResults(), _publisher, new AudioTokenService(
-                new DeezerPreviewResolver(new HttpClient(new PreviewHttpHandler { Preview = null }), new MemoryCache(new MemoryCacheOptions())),
-                new MemoryCache(new MemoryCacheOptions()), _time, NullLogger<AudioTokenService>.Instance), _time, NullLogger<GameCoordinator>.Instance);
+            _registry, _decks, _storedSessions, new StubResults(), _publisher, _audio, _time, NullLogger<GameCoordinator>.Instance);
         _decks.Playable.AddRange(Enumerable.Range(1970, 30).Select(TrackFrom));
     }
 
@@ -993,6 +990,45 @@ public sealed class GameCoordinatorTests
     }
 
     [Fact]
+    public async Task BeginTurn_StartsTheTurnsClockOnceItsAudioIsReady()
+    {
+        var session = await StartedGameAsync();
+        _audio.OnIssue = () => _time.Advance(TimeSpan.FromSeconds(4));
+
+        var started = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.BeginTurnAsync(session.RoomCode)));
+
+        Assert.Equal(_time.GetUtcNow() + RoundStateMachine.TurnDuration, started.DeadlineUtc);
+        Assert.Equal(started.DeadlineUtc, session.PhaseDeadline);
+    }
+
+    [Fact]
+    public async Task BeginTurn_PrefetchesTheNextTrackAfterIssuingThisOne()
+    {
+        var session = await StartedGameAsync();
+
+        await _coordinator.BeginTurnAsync(session.RoomCode);
+
+        Assert.Equal([$"issue {session.CurrentTrack!.DeezerId}", $"prefetch {session.DrawPile!.Peek()!.DeezerId}"],
+            _audio.Calls);
+    }
+
+    [Fact]
+    public async Task Skip_PrefetchesTheTrackAfterTheReplacement()
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        await _coordinator.BeginTurnAsync(session.RoomCode);
+        var active = new[] { host, guest }.Single(seat => seat.SeatId == session.ActivePlayerId);
+        session.FindSeat(active.SeatId)!.AwardToken();
+        _audio.Calls.Clear();
+
+        await _coordinator.UseSkipTokenAsync(active);
+
+        Assert.Equal([$"issue {session.CurrentTrack!.DeezerId}", $"prefetch {session.DrawPile!.Peek()!.DeezerId}"],
+            _audio.Calls);
+    }
+
+    [Fact]
     public async Task EndTurn_WithoutAWinner_PublishesNothingAndPausesBeforeTheNextTurn()
     {
         var session = await StartedGameAsync();
@@ -1118,6 +1154,23 @@ public sealed class GameCoordinatorTests
     }
 
     // ---------------------------------------------------------------- fakes
+
+    // Issues no audio, like a track without a preview, and records what it was asked for.
+    private sealed class FakeAudio : IAudioTokenIssuer
+    {
+        public List<string> Calls { get; } = [];
+
+        public Action? OnIssue { get; set; }
+
+        public Task<Guid?> IssueAsync(long? deezerId, Guid roundId, Guid sessionId, CancellationToken cancellationToken = default)
+        {
+            Calls.Add($"issue {deezerId}");
+            OnIssue?.Invoke();
+            return Task.FromResult<Guid?>(null);
+        }
+
+        public void Prefetch(long? deezerId) => Calls.Add($"prefetch {deezerId}");
+    }
 
     private sealed class RecordingPublisher : IGameEventPublisher
     {
