@@ -1,0 +1,45 @@
+/* Sticks to the bottom of the screen, in the confirm button's place, however far down the timeline is scrolled. */
+:host {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 1;
+  display: block;
+  min-width: 0;
+}
+
+.bar {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-hard);
+  color: var(--ink);
+}
+
+.bar[data-outcome='Correct'] {
+  background: var(--accent-cyan);
+}
+
+.bar[data-outcome='Incorrect'] {
+  background: var(--accent-primary);
+}
+
+p {
+  margin: 0;
+}
+
+.verdict {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+}
+
+.track {
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}

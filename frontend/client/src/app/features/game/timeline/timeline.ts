@@ -100,6 +100,8 @@ type Slot =
           {{ selected() === null ? 'Pick a spot on your timeline' : 'Place card here' }}
         </button>
       }
+      <!-- Whatever the board shows in the confirm button's place once the round resolves. -->
+      <ng-content />
     </div>
   `,
 })

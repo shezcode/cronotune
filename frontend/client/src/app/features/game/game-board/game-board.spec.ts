@@ -220,10 +220,13 @@ describe('GameBoard', () => {
     expect(q('outcome')!.textContent).toContain('Correct');
     expect(el.textContent).toContain('Billie Jean');
     expect(zones()).toHaveLength(0);
+    // Also summed up in the timeline, where the player just placed the card.
+    expect(el.querySelector('app-timeline [data-testid="result-bar"]')!.textContent).toContain('Correct');
 
     // Next turn belongs to the bot: reveal gone, gaps back but not mine to use.
     await turn('bot', 2);
     expect(q('outcome')).toBeNull();
+    expect(q('result-bar')).toBeNull();
     expect(zones().length).toBeGreaterThan(0);
     expect(zones().every((z) => z.disabled)).toBe(true);
     expect(q('confirm')).toBeNull();
