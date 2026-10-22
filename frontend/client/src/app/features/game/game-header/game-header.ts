@@ -12,8 +12,8 @@ import { RouterLink } from '@angular/router';
 import { GameStore } from '../../../state/game.store';
 
 /**
- * The game board's sticky header on one line: the wordmark, the room's status (its code and whose turn it
- * is) and a menu with the rules and leaving the game.
+ * The game board's sticky header on one line: the wordmark, the room's status (whose turn it is, and the
+ * room code from tablet width up) and a menu with the rules and leaving the game.
  */
 @Component({
   selector: 'app-game-header',
