@@ -53,16 +53,22 @@ em {
   display: grid;
   gap: var(--space-5);
   justify-items: start;
+  container-type: inline-size;
 }
 
-/* Poster-sized: each sentence starts a new line and wraps within it when the column is narrow. */
+/*
+ * One sentence per line, never wrapped, as big as the column allows. The longest line,
+ * "BUILD THE TIMELINE." with its highlight padding, is 7.47em wide in Anton, so 13cqi fills
+ * the column with a little slack.
+ */
 h1 {
-  font-size: clamp(var(--display-md), 13vw, var(--display-xl));
+  font-size: min(var(--display-xl), 13cqi);
   line-height: 0.95;
 }
 
 .line {
   display: block;
+  white-space: nowrap;
 }
 
 .keep-together {
@@ -153,8 +159,9 @@ h3 {
 }
 
 @media (min-width: 60rem) {
+  /* The visual caps at 440px; the headline takes the rest. */
   .hero {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
   }
 
   ol {
