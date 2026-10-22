@@ -119,7 +119,7 @@ public sealed class AudioApiTests
     public async Task PrefetchedTrack_IssuesWithoutCallingDeezer()
     {
         using var factory = CreateFactory();
-        await factory.Services.GetRequiredService<PreviewAudioCache>().Prefetch(123);
+        await factory.Services.GetRequiredService<PreviewAudioCache>().PrefetchAsync(123);
         var requests = _deezer.Requests.Count;
 
         Assert.NotNull(await IssueAsync(factory));
@@ -133,21 +133,55 @@ public sealed class AudioApiTests
         _deezer.AudioStatus = HttpStatusCode.InternalServerError;
         using var factory = CreateFactory();
 
-        await factory.Services.GetRequiredService<PreviewAudioCache>().Prefetch(123);
+        await factory.Services.GetRequiredService<PreviewAudioCache>().PrefetchAsync(123);
 
         Assert.Equal(1, _deezer.AudioRequests);
     }
 
     [Fact]
-    public async Task OpenCircuit_IssuesNoTokenWithoutCallingDeezer()
+    public async Task IssuanceDuringAPrefetch_SharesItsDownload()
     {
-        _deezer.Status = HttpStatusCode.TooManyRequests;
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _deezer.BeforeResponse = async (request, cancellationToken) =>
+        {
+            if (request.RequestUri!.AbsoluteUri == PreviewHttpHandler.PreviewUrl)
+            {
+                requested.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+            }
+        };
+        using var factory = CreateFactory();
+        var prefetch = factory.Services.GetRequiredService<PreviewAudioCache>().PrefetchAsync(123);
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        var issue = IssueAsync(factory);
+        release.SetResult();
+
+        Assert.NotNull(await issue);
+        await prefetch;
+        Assert.Equal(1, _deezer.AudioRequests);
+    }
+
+    // 0 stands for a request that timed out.
+    [Theory]
+    [InlineData(403)]
+    [InlineData(429)]
+    [InlineData(503)]
+    [InlineData(0)]
+    public async Task OpenCircuit_IssuesNoTokenWithoutCallingDeezer(int failure)
+    {
+        if (failure == 0)
+            _deezer.BeforeResponse = (_, _) => throw new TaskCanceledException("The request timed out.");
+        else
+            _deezer.Status = (HttpStatusCode)failure;
         using var factory = CreateFactory();
         for (var attempt = 0; attempt < 10; attempt++)
         {
             Assert.Null(await IssueAsync(factory, deezerId: attempt));
         }
         _deezer.Status = HttpStatusCode.OK;
+        _deezer.BeforeResponse = null;
         var requests = _deezer.Requests.Count;
 
         Assert.Null(await IssueAsync(factory));

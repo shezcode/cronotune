@@ -43,7 +43,7 @@ public sealed class AudioTokenService(
     public void Prefetch(long? deezerId)
     {
         if (deezerId is { } id)
-            _ = previews.Prefetch(id);
+            _ = previews.PrefetchAsync(id);
     }
 
     // Reads never extend the absolute lifetime, including when a room plays the preview repeatedly.

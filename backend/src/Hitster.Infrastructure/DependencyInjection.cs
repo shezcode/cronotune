@@ -53,8 +53,10 @@ public static class DependencyInjection
     // while: issuance short-circuits to "no audio" instead of adding to the pressure every round.
     private static HttpCircuitBreakerStrategyOptions DeezerCircuit(ILogger logger) => new()
     {
+        // Downloads run on their own budget, never a caller's token, so a cancellation here is always a timeout.
         ShouldHandle = arguments => ValueTask.FromResult(HttpClientResiliencePredicates.IsTransient(arguments.Outcome)
-            || arguments.Outcome.Result?.StatusCode == HttpStatusCode.Forbidden),
+            || arguments.Outcome.Result?.StatusCode == HttpStatusCode.Forbidden
+            || arguments.Outcome.Exception is OperationCanceledException),
         FailureRatio = 0.5,
         MinimumThroughput = 4,
         SamplingDuration = TimeSpan.FromSeconds(30),

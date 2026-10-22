@@ -216,5 +216,4 @@ public sealed partial class GameHubTests
             Assert.False(hub.HasReceived("GameError"));
         }
     }
-
 }

@@ -32,7 +32,7 @@ lists and metadata — never called at request time, never the source of truth f
 _Avoid_: treating Spotify as a runtime dependency or an audio source.
 
 **Deezer**:
-The runtime audio source. Supplies the 30-second preview stream (proxied) and a release-year vote.
+The runtime audio source. Supplies the 30-second preview (fetched once per Round and served from memory) and a release-year vote.
 
 **MusicBrainz**:
 A build-time-only, open music database. The seeder takes a release-year vote from it: the earliest release
@@ -82,7 +82,7 @@ to skip the current Track. (Spending tokens to challenge another player is defer
 _Avoid_: confusing with an auth token or the Audio token.
 
 **Audio token**:
-An opaque, room-scoped, ~90s credential exchanged for the proxied audio stream. Carries no identifying
+An opaque, room-scoped, ~90s credential exchanged for the Round's preview audio, served from server memory. Carries no identifying
 information about the Track.
 _Avoid_: calling it single-use — it is shared by every player in the room for one Round.
 

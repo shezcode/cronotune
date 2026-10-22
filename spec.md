@@ -49,8 +49,9 @@ Domain vocabulary is fixed in `CONTEXT.md` at the repo root; architectural decis
 The system deliberately **does not** host, cache to disk, or redistribute audio files. It plays a
 third-party preview through a short-lived proxy. The server holds a round's preview bytes in memory
 for a few minutes so it fetches them from Deezer once, not once per player. That buffering lasts about
-as long as the round's token and never touches disk, so it isn't storing audio (§9.3). This is a design constraint driven by copyright, and
-it's one of the more defensible decisions in the project. Section 9 covers it.
+as long as the round's token and never touches disk, so it isn't storing audio (§9.3). This is a design
+constraint driven by copyright, and it's one of the more defensible decisions in the project. Section 9
+covers it.
 
 ---
 
@@ -632,14 +633,15 @@ From Deezer: about **1 × 480 KB per round**, whatever the number of players or 
 20 MB per game. Deezer only sees the server's IP, so this is what its rate limits and bans count.
 
 To clients: ~480 KB per round per player, ~40 rounds per game, so roughly **20 MB per game per player**
-of egress from your VPS. Negligible at TFG scale. Write the number down; being able to state it is worth more in a defense than
-having optimised it away.
+of egress from your VPS. Negligible at TFG scale. Write the number down; being able to state it is worth
+more in a defense than having optimised it away.
 
 ### 9.5 Legal framing for the memoria
 
 Write a short section covering: no audio is stored or redistributed (a round's preview is buffered in
-memory for minutes, never written to disk); previews are fetched on demand from Deezer's public API; the proxy exists for game integrity, not to circumvent access controls; Spotify is
-used only for metadata under its documented Web API. Cite the relevant terms. This is the kind of
+memory for minutes, never written to disk); previews are fetched on demand from Deezer's public API; the
+proxy exists for game integrity, not to circumvent access controls; Spotify is used only for metadata
+under its documented Web API. Cite the relevant terms. This is the kind of
 consideration that reads as professional maturity.
 
 ---

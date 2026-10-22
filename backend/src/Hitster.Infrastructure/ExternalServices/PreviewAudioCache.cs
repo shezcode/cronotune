@@ -37,7 +37,7 @@ public sealed class PreviewAudioCache(IServiceScopeFactory scopes, ILogger<Previ
 
     // Warms the cache off the caller's thread, so a room lock is never held for it, and never throws: a failed or
     // wasted prefetch only means the next issuance downloads for itself. Callers may ignore the returned task.
-    public Task Prefetch(long deezerId) => Task.Run(async () =>
+    public Task PrefetchAsync(long deezerId) => Task.Run(async () =>
     {
         try
         {
@@ -55,6 +55,10 @@ public sealed class PreviewAudioCache(IServiceScopeFactory scopes, ILogger<Previ
     {
         try
         {
+            // A download that finished between GetAsync's cache check and its GetOrAdd already stored the bytes.
+            if (_audio.TryGetValue<byte[]>(deezerId, out var cached))
+                return cached;
+
             using var budget = new CancellationTokenSource(DownloadBudget);
             // A prefetch outlives the hub call that started it, so it can't borrow that call's scope.
             await using var scope = scopes.CreateAsyncScope();

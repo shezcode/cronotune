@@ -670,7 +670,7 @@ public sealed class GameCoordinator(
         if (events.Any(gameEvent => gameEvent is TurnStarted))
         {
             events = await WithAudioAsync(session, events, cancellationToken);
-            // The 45 s run from when the turn is announced, so a slow preview fetch can't eat into them.
+            // The turn's time runs from when it is announced, so a slow preview fetch can't eat into it.
             var deadline = time.GetUtcNow() + RoundStateMachine.TurnDuration;
             session.PhaseDeadline = deadline;
             events = events.Select(gameEvent =>
