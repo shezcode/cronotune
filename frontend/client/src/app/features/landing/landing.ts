@@ -71,11 +71,8 @@ import { HeroTimeline } from './hero-timeline/hero-timeline';
 
       <section class="wrap" aria-labelledby="cta-heading">
         <div class="cta" appPanel tone="primary" size="lg">
-          <h2 id="cta-heading">Your phones are the game board</h2>
-          <p class="lead">
-            One person hosts, everyone else <em>types in the code</em>.
-            <strong>No cards to shuffle, no box to lose.</strong>
-          </p>
+          <h2 id="cta-heading">Get a room going</h2>
+          <p class="lead">Host on one device, share the code, and everyone joins from their own.</p>
           <div class="buttons">
             <a appButton size="lg" routerLink="/play">Host a game</a>
             <a appButton variant="yellow" size="lg" routerLink="/play">Join with a code</a>

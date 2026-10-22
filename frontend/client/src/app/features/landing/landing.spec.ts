@@ -38,7 +38,8 @@ describe('Landing', () => {
   it('uses the game glossary in the copy', async () => {
     const el = await render();
     const text = el.querySelector('main')?.textContent ?? '';
-    expect(text).not.toMatch(/\bsong\b|\bbonus\b|\b10\b/i);
+    // Players may be on a desktop too, so the copy says devices rather than phones.
+    expect(text).not.toMatch(/\bsong\b|\bbonus\b|\b10\b|\bphones?\b/i);
     expect(text).toContain('token');
   });
 });
