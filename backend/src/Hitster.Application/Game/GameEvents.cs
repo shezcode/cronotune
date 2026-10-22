@@ -56,6 +56,8 @@ public sealed record PlayerReadyChanged(Guid PlayerId, bool Ready) : GameEvent(A
 // PlayerId is null when the host's seat left the lobby: the room has no host until the creator joins again.
 public sealed record HostChanged(Guid? PlayerId) : GameEvent(Audience.Room);
 
+public sealed record AudioModeChanged(AudioMode Mode) : GameEvent(Audience.Room);
+
 public sealed record GameStarted(
     IReadOnlyList<SeatSnapshot> Players,
     IReadOnlyList<Guid> TurnOrder,
@@ -91,7 +93,8 @@ public sealed record GameState(
     IReadOnlyDictionary<Guid, int> Tokens,
     IReadOnlyList<PlayerTimeline> Timelines,
     CurrentRoundSnapshot? CurrentRound,
-    Guid? AudioToken) : GameEvent(Audience.Caller);
+    Guid? AudioToken,
+    AudioMode AudioMode) : GameEvent(Audience.Caller);
 
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
@@ -127,4 +130,5 @@ public static class GameErrorCodes
     public const string DeckTooSmall = nameof(DeckTooSmall);
     public const string GameNotOver = nameof(GameNotOver);
     public const string ReturnToLobbyFailed = nameof(ReturnToLobbyFailed);
+    public const string InvalidAudioMode = nameof(InvalidAudioMode);
 }

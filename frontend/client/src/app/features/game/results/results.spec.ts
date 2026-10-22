@@ -23,7 +23,13 @@ async function setup({ amHost = true } = {}) {
     ],
   });
   const store = TestBed.inject(GameStore);
-  store.applyJoin({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [] });
+  store.applyJoin({
+    sessionId: 's',
+    playerId: 'me',
+    hostPlayerId: 'me',
+    players: [],
+    audioMode: 'AllDevices',
+  });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
   emit('GameStarted', {

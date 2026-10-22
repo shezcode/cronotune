@@ -77,6 +77,12 @@ An opaque, room-scoped, ~90s credential exchanged for the proxied audio stream. 
 information about the Track.
 _Avoid_: calling it single-use — it is shared by every player in the room for one Round.
 
+**Audio mode**:
+A room setting the host chooses in the Lobby, locked once the game starts: which devices play a Round's
+preview. `AllDevices` (the default) suits a group playing apart; `ActivePlayerOnly` plays it only on the
+active player's device, so a group in one room hears one copy, from whoever's turn it is. Clients enforce
+it; `AudioReady` still reaches the whole room, since the Audio token reveals nothing.
+
 ## State & identity
 
 **Live truth**:

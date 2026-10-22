@@ -94,7 +94,9 @@ export class GameBoard implements OnInit {
   private readonly toasts = inject(ToastService);
 
   protected readonly playing = computed(
-    () => this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked',
+    () =>
+      (this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked') &&
+      this.store.playsAudioHere(),
   );
   /** A placement is in flight: block a second SubmitPlacement until the server answers or the turn moves on. */
   protected readonly placing = linkedSignal<unknown, boolean>({

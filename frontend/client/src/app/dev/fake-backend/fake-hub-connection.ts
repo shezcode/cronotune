@@ -1,5 +1,5 @@
 import { HubConnectionLike } from '../../core/realtime/hub-connection';
-import { HubMethod, SubmitGuessArgs, SubmitPlacementArgs } from '../../core/api/contract';
+import { HubMethod, SetAudioModeArgs, SubmitGuessArgs, SubmitPlacementArgs } from '../../core/api/contract';
 import { FakeGameServer, seatIdOf } from './fake-game-server';
 
 /** Plugs `FakeGameServer` into `SignalrService` through `HUB_CONNECTION_FACTORY`. */
@@ -41,6 +41,9 @@ export class FakeServerHubConnection implements HubConnectionLike {
         break;
       case HubMethod.SetReady:
         this.server.setReady(me, (arg as { ready: boolean }).ready);
+        break;
+      case HubMethod.SetAudioMode:
+        this.server.setAudioMode(me, (arg as SetAudioModeArgs).mode);
         break;
       case HubMethod.StartGame:
         this.server.startGame(me);
