@@ -1,0 +1,14 @@
+{
+  "name": "Hitster",
+  "short_name": "Hitster",
+  "description": "You swore it came out in '98. It didn't.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff6e5",
+  "theme_color": "#ffe14d",
+  "icons": [
+    { "src": "favicon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
