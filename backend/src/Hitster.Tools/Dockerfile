@@ -13,11 +13,12 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Project files first so NuGet restore is cached (same layout as src/Hitster.Api/Dockerfile).
-COPY src/Hitster.Domain/*.csproj          src/Hitster.Domain/
-COPY src/Hitster.Application/*.csproj     src/Hitster.Application/
-COPY src/Hitster.Infrastructure/*.csproj  src/Hitster.Infrastructure/
-COPY src/Hitster.Tools/*.csproj           src/Hitster.Tools/
-RUN dotnet restore src/Hitster.Tools/Hitster.Tools.csproj
+COPY Directory.Build.props                                                              ./
+COPY src/Hitster.Domain/*.csproj src/Hitster.Domain/packages.lock.json                  src/Hitster.Domain/
+COPY src/Hitster.Application/*.csproj src/Hitster.Application/packages.lock.json        src/Hitster.Application/
+COPY src/Hitster.Infrastructure/*.csproj src/Hitster.Infrastructure/packages.lock.json  src/Hitster.Infrastructure/
+COPY src/Hitster.Tools/*.csproj src/Hitster.Tools/packages.lock.json                    src/Hitster.Tools/
+RUN dotnet restore src/Hitster.Tools/Hitster.Tools.csproj --locked-mode
 
 COPY src/ src/
 RUN dotnet publish src/Hitster.Tools/Hitster.Tools.csproj \

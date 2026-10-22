@@ -26,7 +26,7 @@ listens, which is after migrating.
 On the VPS (`willy`), once:
 
 1. **Images.** CI pushes `hitster-api`, `hitster-client` and `hitster-seeder` to GHCR only for a `v*` tag, so push
-   one from your machine: `git tag v0.1.0 && git push origin v0.1.0`, then wait for the "Build and push images" job.
+   one from your machine: `git tag v0.1.0 && git push origin v0.1.0`, then wait for the three "Build and push image" jobs.
    New GHCR packages are private: either make each one public (GitHub → Packages → package settings), or on the VPS run
    `docker login ghcr.io -u shezcode` with a classic token that has only `read:packages`.
 2. **Directory and settings.** `mkdir -p /srv/hitster`, copy `.env.example` there as `.env` and fill it in.
