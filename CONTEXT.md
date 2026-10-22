@@ -45,8 +45,13 @@ song was published, as its Wikipedia article gives it.
 ## Play
 
 **Turn**:
-One active player's go. It has one round id and one 45 s deadline. A skip draws a second Track within the
-same Turn without extending the deadline.
+One active player's go. It has one round id and one deadline, set by the room's Turn duration. A skip draws a
+second Track within the same Turn without extending the deadline.
+
+**Turn duration**:
+How long the active player has to place the Track before it is placed for them. A Room setting; the host
+picks it from a short list of presets in the Lobby (30, 45, 60 or 90 s; 45 s by default).
+_Avoid_: "round length" or "round time" — the clock belongs to the Turn, and a Round has none.
 
 **Round**:
 A Turn's Track, placed by the active player and resolved. A skipped Track is returned to the bottom of the
@@ -60,6 +65,9 @@ bottom.
 
 **Timeline**:
 A player's ordered, owned Cards. Its length is the win condition.
+
+**Target cards**:
+How many Cards a Timeline must hold to win. A Room setting the host picks in the Lobby.
 
 **Card**:
 A Track a player owns on their Timeline. A player earns a Card by placing a Track correctly.
@@ -83,6 +91,11 @@ A room setting the host chooses in the Lobby, locked once the game starts: which
 preview. `AllDevices` (the default) suits a group playing apart; `ActivePlayerOnly` plays it only on the
 active player's device, so a group in one room hears one copy, from whoever's turn it is. Clients enforce
 it; `AudioReady` still reaches the whole room, since the Audio token reveals nothing.
+
+**Room settings**:
+The choices the host makes in the Lobby that shape a game: Deck, Audio mode, Turn duration and Target cards.
+Only the Host can change them, only in the Lobby; every player sees the current values, read-only, and they
+are locked once the game starts. They carry over when the room returns to the Lobby for the next game.
 
 ## State & identity
 
