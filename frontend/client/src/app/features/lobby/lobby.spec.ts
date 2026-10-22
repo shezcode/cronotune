@@ -59,6 +59,9 @@ async function setup(
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
     connect: vi.fn().mockResolvedValue(undefined),
     joinRoom: vi.fn().mockResolvedValue(undefined),
+    isInRoom: vi.fn(() => false),
+    room: vi.fn((): string | null => null),
+    disconnect: vi.fn().mockResolvedValue(undefined),
     leaveRoom: vi.fn().mockResolvedValue(undefined),
     setReady: vi.fn().mockResolvedValue(undefined),
     startGame: vi.fn().mockResolvedValue(undefined),
@@ -268,6 +271,24 @@ describe('Lobby', () => {
     });
   });
 
+  it('shows "you left the room" with a way home when the seat is gone and joining again fails', async () => {
+    const { el, hub, rooms, store, navigate, emit, settle } = await setup();
+    hub.room.mockReturnValue('ABC123');
+    rooms.join.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+
+    emit('GameError', { code: 'NoSuchSeat', message: 'Join the room before connecting to it.' });
+    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
+
+    expect(el.querySelector('[data-testid="seat-lost"]')?.textContent).toContain('disconnected');
+    expect(el.querySelector('[data-testid="start"]')).toBeNull();
+    expect(el.querySelector('[data-testid="player"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid="home"]')!.click();
+    await settle();
+    expect(store.myPlayerId()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
   it('navigates to /game/:roomCode when GameStarted arrives', async () => {
     const { emit, navigate, settle } = await setup();
     emit('GameStarted', {
@@ -408,18 +429,28 @@ describe('Lobby', () => {
 
   it('shows an error when the hub cannot be reached', async () => {
     TestBed.resetTestingModule();
-    const hub = { on: () => new Subject(), connect: vi.fn().mockRejectedValue(new Error('down')), joinRoom: vi.fn() };
+    const hub = {
+      on: () => new Subject(),
+      connect: vi.fn().mockRejectedValue(new Error('down')),
+      joinRoom: vi.fn(),
+      isInRoom: () => false,
+    };
     TestBed.configureTestingModule({
       imports: [Lobby],
       providers: [
         provideRouter([]),
-        { provide: RoomsApi, useValue: { join: vi.fn().mockResolvedValue(joined('me')) } },
+        {
+          provide: RoomsApi,
+          useValue: { join: vi.fn().mockResolvedValue(joined('me')), decks: vi.fn().mockResolvedValue(DECKS) },
+        },
         { provide: SignalrService, useValue: hub },
         { provide: AudioUnlockService, useValue: { unlocked: signal(false), unlock: vi.fn() } },
       ],
     });
     const fixture = TestBed.createComponent(Lobby);
     fixture.componentRef.setInput('roomCode', 'ABC123');
+    // The failure lands a few promise turns after the first render.
+    await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('connect');

@@ -1,0 +1,96 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { DestroyRef, inject, Service, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { GameErrorCode, RoomCode } from '../core/api/contract';
+import { RoomsApi } from '../core/api/rooms.api';
+import { SignalrService } from '../core/realtime/signalr.service';
+import { ToastService } from '../shared/ui/toast/toast.service';
+import { GameStore } from './game.store';
+
+export interface JoinOptions {
+  /** Joining a room from the home screen: forget whatever room the store held and join over REST. */
+  fresh?: boolean;
+}
+
+/**
+ * Taking a seat in a room: the REST join (idempotent on identity, and the only place the client learns its
+ * seat id), then `hub.connect` and `JoinRoom` (spec §6, §7.6). Play, the lobby and the game board all come
+ * through `join`, and so does the lobby's recovery when the server no longer has the seat.
+ */
+@Service()
+export class RoomSession {
+  private readonly rooms = inject(RoomsApi);
+  private readonly hub = inject(SignalrService);
+  private readonly store = inject(GameStore);
+  private readonly toasts = inject(ToastService);
+
+  private recovering = false;
+  private refusedWhileRecovering = false;
+
+  private readonly _seatLost = signal(false);
+  /** The seat is gone for good and joining again failed (the room is gone or full). Cleared by the next join. */
+  readonly seatLost = this._seatLost.asReadonly();
+
+  constructor() {
+    this.hub
+      .on('GameError')
+      .pipe(
+        filter((e) => e.code === GameErrorCode.NoSuchSeat),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe(() => void this.recover());
+  }
+
+  async join(code: RoomCode, { fresh = false }: JoinOptions = {}): Promise<void> {
+    this._seatLost.set(false);
+    // Already seated and attached here, as when play hands over to the lobby or the lobby to the game.
+    const seated = !fresh && this.store.myPlayerId() !== null;
+    if (seated && this.hub.isInRoom(code)) return;
+    if (!seated) {
+      const joined = await this.rooms.join(code);
+      if (fresh) this.store.reset();
+      this.store.applyJoin(joined);
+    }
+    await this.hub.connect();
+    await this.hub.joinRoom(code);
+  }
+
+  /**
+   * A lobby `JoinRoom` (a reconnect's, or any call's) answered `NoSuchSeat`: the grace window ran out, or the
+   * room is gone. Join again over REST and attach to the seat it gives, or say the seat is lost. Never a
+   * silent stale lobby (spec §7.6). In a game the board handles its own seat.
+   */
+  private async recover(): Promise<void> {
+    if (this.recovering) {
+      this.refusedWhileRecovering = true;
+      return;
+    }
+    const code = this.hub.room();
+    if (!code || this.store.gameStarted()) return;
+    this.recovering = true;
+    this.refusedWhileRecovering = false;
+    try {
+      this.store.applyJoin(await this.rooms.join(code));
+      await this.hub.joinRoom(code);
+      if (this.refusedWhileRecovering) {
+        this.markSeatLost();
+      } else {
+        this.toasts.show('You were disconnected and rejoined the room.', { kind: 'notice' });
+      }
+    } catch (e) {
+      if (e instanceof HttpErrorResponse && (e.status === 404 || e.status === 409)) {
+        this.markSeatLost();
+      } else {
+        this.toasts.show('Could not rejoin the room. Refresh to try again.', { kind: 'error' });
+      }
+    } finally {
+      this.recovering = false;
+    }
+  }
+
+  private markSeatLost(): void {
+    this._seatLost.set(true);
+    void this.hub.disconnect();
+  }
+}

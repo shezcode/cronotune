@@ -91,6 +91,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
                 : null,
             state.AudioToken,
             AudioMode = state.AudioMode.ToString(),
+            state.DeckId,
         },
         ReturnedToLobby => new { },
         GameError error => new { error.Code, error.Message },

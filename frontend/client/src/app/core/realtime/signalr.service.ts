@@ -59,6 +59,16 @@ export class SignalrService {
     this.state.set('disconnected');
   }
 
+  /** The room this tab means to be in: set by `joinRoom`, cleared by leaving, disconnecting or a takeover. */
+  room(): RoomCode | null {
+    return this.currentRoom;
+  }
+
+  /** Connected, and `JoinRoom` was sent for this room. */
+  isInRoom(roomCode: RoomCode): boolean {
+    return this.connection !== null && this.currentRoom === roomCode;
+  }
+
   joinRoom(roomCode: RoomCode): Promise<void> {
     this.currentRoom = roomCode;
     return this.send(HubMethod.JoinRoom, { roomCode });
@@ -129,7 +139,8 @@ export class SignalrService {
     connection.onreconnecting(() => this.state.set('reconnecting'));
     connection.onreconnected(() => {
       this.state.set('connected');
-      // Reclaims the seat and triggers the GameState snapshot (spec §7.6).
+      // Reclaims the seat and triggers the GameState snapshot (spec §7.6). If the seat is gone the answer is
+      // NoSuchSeat, which RoomSession recovers from.
       if (this.currentRoom) {
         this.send(HubMethod.JoinRoom, { roomCode: this.currentRoom }).catch(() => undefined);
       }

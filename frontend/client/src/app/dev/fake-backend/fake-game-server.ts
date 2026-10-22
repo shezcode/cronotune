@@ -240,8 +240,8 @@ export class FakeGameServer {
 
   detach(): void {
     this.sink = null;
-    // Like the server: in a game a dropped connection only marks the seat disconnected (nobody is left to tell).
-    const me = this.room?.started ? this.room.players.find((p) => p.playerId === this.humanId) : undefined;
+    // Like the server: a dropped connection only marks the seat disconnected (nobody is left to tell).
+    const me = this.room?.players.find((p) => p.playerId === this.humanId);
     if (me) me.isConnected = false;
   }
 
@@ -254,12 +254,12 @@ export class FakeGameServer {
     const wasConnected = me.isConnected;
     me.isConnected = true;
     this.humanId = playerId;
-    if (room.started) {
-      // In a game the server announces a returning seat, then rebuilds the caller's board (spec §7.6).
-      if (!wasConnected) this.emit('PlayerConnectionChanged', { playerId, isConnected: true });
-      return this.sendSnapshot();
+    // The server announces a returning seat, then rebuilds the caller's lobby or board (spec §7.6).
+    if (!room.started) {
+      this.emit('PlayerJoined', { playerId, displayName: me.displayName, turnOrder: me.turnOrder });
     }
-    this.emit('PlayerJoined', { playerId, displayName: me.displayName, turnOrder: me.turnOrder });
+    if (!wasConnected) this.emit('PlayerConnectionChanged', { playerId, isConnected: true });
+    this.sendSnapshot();
   }
 
   leaveHub(playerId: PlayerId): void {
@@ -575,7 +575,9 @@ export class FakeGameServer {
       turnOrder: order.map((p) => p.playerId),
       hostPlayerId: this.room!.hostPlayerId,
       tokens: Object.fromEntries(order.map((p) => [p.playerId, this.tokens.get(p.playerId) ?? 0])),
-      timelines: order.map((p) => ({ playerId: p.playerId, cards: this.timelines.get(p.playerId) ?? [] })),
+      timelines: this.room!.started
+        ? order.map((p) => ({ playerId: p.playerId, cards: this.timelines.get(p.playerId) ?? [] }))
+        : [],
       currentRound: round && {
         activePlayerId: round.activePlayerId,
         roundNumber: round.roundNumber,
@@ -583,6 +585,7 @@ export class FakeGameServer {
       },
       audioToken: round?.audioToken ?? null,
       audioMode: this.room!.audioMode,
+      deckId: this.room!.deckId,
     });
   }
 

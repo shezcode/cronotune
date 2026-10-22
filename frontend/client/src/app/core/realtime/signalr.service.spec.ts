@@ -133,6 +133,21 @@ describe('SignalrService', () => {
     expect(connection.invocations).toEqual([{ method: 'JoinRoom', args: [{ roomCode: 'ABC123' }] }]);
   });
 
+  it('knows the room it joined until it leaves, and is only in it while connected', async () => {
+    const { service } = setup();
+    expect(service.room()).toBeNull();
+    await service.connect();
+    await service.joinRoom('ABC123');
+
+    expect(service.room()).toBe('ABC123');
+    expect(service.isInRoom('ABC123')).toBe(true);
+    expect(service.isInRoom('XYZ789')).toBe(false);
+
+    await service.leaveRoom();
+    expect(service.room()).toBeNull();
+    expect(service.isInRoom('ABC123')).toBe(false);
+  });
+
   it('does not rejoin after leaving the room', async () => {
     const { service, connection } = setup();
     await service.connect();

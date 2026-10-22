@@ -7,6 +7,7 @@ import { RoomsApi } from '../../../core/api/rooms.api';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { SubmitGuessArgs, YearInterval } from '../../../core/api/contract';
 import { GameStore } from '../../../state/game.store';
+import { RoomSession } from '../../../state/room-session';
 import { Countdown } from '../../../shared/ui/countdown/countdown';
 import { AudioPlayer } from '../audio-player/audio-player';
 import { GameHeader } from '../game-header/game-header';
@@ -99,6 +100,7 @@ export class GameBoard implements OnInit {
   protected readonly store = inject(GameStore);
   private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
+  private readonly session = inject(RoomSession);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
 
@@ -187,9 +189,7 @@ export class GameBoard implements OnInit {
   private async rejoin(): Promise<void> {
     try {
       // The store learns my seat id only from the REST join response; JoinRoom is idempotent on it.
-      if (!this.store.myPlayerId()) this.store.applyJoin(await this.rooms.join(this.roomCode()));
-      await this.hub.connect();
-      await this.hub.joinRoom(this.roomCode());
+      await this.session.join(this.roomCode());
     } catch {
       this.toasts.show('Could not connect to the game server.', { kind: 'error' });
     }

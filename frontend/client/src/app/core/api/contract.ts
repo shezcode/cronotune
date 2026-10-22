@@ -233,8 +233,8 @@ export interface PlayerJoinedEvent {
   turnOrder: number;
 }
 /**
- * Settled at Gate D. Sent to the room when a seat is removed for good: a lobby leave or disconnect, or (in a
- * game) its 2-minute reconnect grace running out. The timeline and tokens go with the seat. In a game, when it
+ * Settled at Gate D. Sent to the room when a seat is removed for good: a lobby leave, or its 2-minute reconnect
+ * grace running out (in the lobby as in a game). The timeline and tokens go with the seat. In a game, when it
  * was the active player's seat the server sends no `RoundResolved`: it drops the track and waits for the next
  * `TurnStarted`, unless fewer than two seats stay connected, in which case `GameEnded` (abandoned) follows in
  * the same batch. A host's departure is followed in the same batch by `HostChanged`.
@@ -369,9 +369,11 @@ export interface CurrentRound {
   deadlineUtc: string;
 }
 /**
- * Settled at Gate D, sent to the reconnecting caller only, after `PlayerConnectionChanged` (and any
- * `HostChanged`). Sent for any non-lobby phase, finished or abandoned games included: the snapshot has no
- * phase, so a seat that rejoins an ended game sees no current round. Never carries the current track.
+ * Settled at Gate D, sent to the (re)joining caller only, after `PlayerConnectionChanged` (and any
+ * `HostChanged`). Sent in every phase, finished or abandoned games included: the snapshot has no phase, so a
+ * seat that rejoins an ended game sees no current round. In the lobby `timelines` is empty and
+ * `currentRound` null; a game always deals every seat a starting card, so empty timelines mean the lobby
+ * (spec §7.6). Never carries the current track.
  */
 export interface GameStateEvent {
   players: PlayerDto[];
@@ -386,6 +388,8 @@ export interface GameStateEvent {
   /** The in-flight round's token, the same GUID `AudioReady` sent; absent (null) when none is live. */
   audioToken?: string | null;
   audioMode: AudioMode;
+  /** The room's deck, so a returning lobby seat sees a `DeckChanged` it missed. */
+  deckId: string;
 }
 /**
  * To the room once the host takes a finished (or abandoned) game back to the lobby. The room is a fresh lobby

@@ -194,13 +194,45 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     }
 
     [Fact]
-    public async Task ClosingTheConnection_InTheLobby_RemovesTheSeat()
+    public async Task ClosingTheConnection_InTheLobby_KeepsTheSeatUntilTheGraceWindowExpires()
     {
-        var (_, _, host, guest) = await LobbyAsync();
+        var (code, _, host, guest) = await LobbyAsync();
 
         await guest.Hub.DisposeAsync();
 
+        await host.Hub.WaitForAsync("PlayerConnectionChanged", payload =>
+            About(guest.PlayerId)(payload) && !payload.GetProperty("isConnected").GetBoolean());
+        var lobby = await host.Guest.Http.GetFromJsonAsync<JsonElement>($"/api/rooms/{code}");
+        Assert.Contains(lobby.GetProperty("players").EnumerateArray().ToList(), player => About(guest.PlayerId)(player));
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(DeadlineDecision.ReconnectGraceWindow - TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+        Assert.False(host.Hub.HasReceived("PlayerLeft"));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
         await host.Hub.WaitForAsync("PlayerLeft", About(guest.PlayerId));
+    }
+
+    [Fact]
+    public async Task JoinRoom_InTheLobby_SendsTheCallerTheLobbyState()
+    {
+        var (code, _, host, guest) = await LobbyAsync();
+        await guest.Hub.DisposeAsync();
+        await host.Hub.InvokeAsync("SetAudioMode", new { mode = "ActivePlayerOnly" });
+        await host.Hub.WaitForAsync("AudioModeChanged");
+        var returning = await ConnectAsync(guest.Guest);
+
+        await returning.InvokeAsync("JoinRoom", new { roomCode = code });
+
+        var state = await returning.WaitForAsync("GameState");
+        var room = await host.Guest.Http.GetFromJsonAsync<JsonElement>($"/api/rooms/{code}");
+        Assert.Equal(room.GetProperty("deck").GetProperty("id").GetGuid(), state.GetProperty("deckId").GetGuid());
+        Assert.Equal("ActivePlayerOnly", state.GetProperty("audioMode").GetString());
+        Assert.Equal(host.PlayerId, state.GetProperty("hostPlayerId").GetGuid());
+        Assert.Equal(new[] { host.PlayerId, guest.PlayerId },
+            state.GetProperty("players").EnumerateArray().Select(player => player.GetProperty("playerId").GetGuid()));
+        Assert.Empty(state.GetProperty("timelines").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, state.GetProperty("currentRound").ValueKind);
     }
 
     [Fact]
