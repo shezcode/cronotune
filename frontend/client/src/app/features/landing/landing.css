@@ -24,6 +24,18 @@ p {
   margin: 0;
 }
 
+strong {
+  font-weight: var(--font-weight-bold);
+}
+
+/* Emphasis is a thick underline, not italics. */
+em {
+  font-style: normal;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.2em;
+}
+
 .lead {
   font-size: var(--text-lg);
   max-width: 34ch;
@@ -41,11 +53,30 @@ p {
   display: grid;
   gap: var(--space-5);
   justify-items: start;
+  container-type: inline-size;
 }
 
+/* Each line stays whole, so the headline scales with its column instead of wrapping. */
 h1 {
-  font-size: clamp(var(--display-md), 13vw, var(--display-xl));
-  line-height: 0.95;
+  font-size: min(var(--display-xl), 10cqi);
+  line-height: 1.05;
+  display: grid;
+  gap: 0.08em;
+}
+
+.line {
+  white-space: nowrap;
+}
+
+/* A highlighter stroke across the lower half of the word. */
+.mark {
+  --mark: var(--accent-yellow);
+  padding: 0 0.04em;
+  background: linear-gradient(transparent 58%, var(--mark) 58% 92%, transparent 92%);
+}
+
+.mark.timeline {
+  --mark: var(--accent-primary);
 }
 
 .buttons {
