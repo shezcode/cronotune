@@ -131,8 +131,8 @@ export class GameStore {
   readonly amHost = computed(() => this.host() !== null && this.host() === this.myPlayerId());
   readonly readyCount = computed(() => this._players().filter((p) => p.isConnected && p.isReady).length);
   /**
-   * The host may start: at least two seats, every one connected and ready. The server's own rule
-   * (spec §7.1), mirrored so the Start button is not offered for a start it would refuse.
+   * The room is ready to start: at least two seats, every one connected and ready. The server's own rule
+   * (spec §7.1), mirrored so the host is not offered a start it would refuse. Says nothing about who is host.
    */
   readonly canStart = computed(
     () => this._players().length >= MIN_PLAYERS && this.readyCount() === this._players().length,
