@@ -82,6 +82,10 @@ export class SignalrService {
     return this.send(HubMethod.SetAudioMode, { mode });
   }
 
+  setDeck(deckId: string): Promise<void> {
+    return this.send(HubMethod.SetDeck, { deckId });
+  }
+
   startGame(): Promise<void> {
     return this.send(HubMethod.StartGame);
   }

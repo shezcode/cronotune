@@ -143,9 +143,9 @@ Done when one Vitest test drives a whole fake game through the store to `GameEnd
 
 Run the prompt as written, with these amendments:
 
-- `POST /api/rooms` needs a `deckId`, so the deck choice lives here, not in the lobby (despite §10.2's
-  "deck picker" under lobby): load `GET /api/decks`, preselect the first English deck, and send
-  `targetCards: 10`.
+- `POST /api/rooms` sends only `targetCards: 10`: the room starts on the default deck and the host picks
+  the deck in the lobby (`SetDeck`), as §10.2 has it. (The deck picker first lived here, while `deckId` was
+  required.)
 - `POST /api/rooms` returns no `playerId`, so the creator then joins with `POST /api/rooms/{code}/join`
   like everyone else.
 - The manual click-through against the real backend moves to Gate A. Click through against F2 instead.

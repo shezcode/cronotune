@@ -123,6 +123,35 @@ public sealed class RoomCreationTests : IClassFixture<TestDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task Create_WithoutADeck_UsesTheFirstActiveEnglishDeckByName()
+    {
+        await AuthorizeAsync();
+        await AddDeckAsync();
+        await using var context = _database.CreateDbContext();
+        var decks = new[] { "B English", "A English", "A Draft English" }.Select(name => new Deck
+        {
+            Name = name,
+            Region = Region.EN,
+            SourcePlaylistId = Guid.NewGuid().ToString("N"),
+            IsActive = name != "A Draft English",
+        }).ToList();
+        context.Decks.AddRange(decks);
+        await context.SaveChangesAsync();
+        var expected = await context.Decks
+            .Where(deck => deck.IsActive && deck.Region == Region.EN)
+            .OrderBy(deck => deck.Name).Select(deck => deck.Id).FirstAsync();
+
+        var response = await _client.PostAsJsonAsync("/api/rooms", new { targetCards = 10 });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(expected, await context.GameSessions
+            .Where(session => session.Id == body.GetProperty("sessionId").GetGuid())
+            .Select(session => session.DeckId)
+            .SingleAsync());
+    }
+
+    [Fact]
     public async Task Create_WithAnUnknownOrInactiveDeck_ReturnsNotFound()
     {
         await AuthorizeAsync();

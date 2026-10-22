@@ -9,7 +9,19 @@ import { SignalrService } from '../../core/realtime/signalr.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { HubEvent, HubEventMap, HubEventName, JoinRoomResponse, PlayerDto } from '../../core/api/contract';
+import {
+  DeckDto,
+  HubEvent,
+  HubEventMap,
+  HubEventName,
+  JoinRoomResponse,
+  PlayerDto,
+} from '../../core/api/contract';
+
+const DECKS: DeckDto[] = [
+  { id: 'deck-es', name: 'Hitster España', region: 'ES', trackCount: 300 },
+  { id: 'deck-en', name: 'Hitster English', region: 'EN', trackCount: 300 },
+];
 
 const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> = {}): PlayerDto => ({
   playerId,
@@ -26,6 +38,7 @@ const joined = (playerId: string, extra: Partial<JoinRoomResponse> = {}): JoinRo
   hostPlayerId: 'me',
   players: [],
   audioMode: 'AllDevices',
+  deckId: 'deck-en',
   ...extra,
 });
 
@@ -49,8 +62,9 @@ async function setup(
     setReady: vi.fn().mockResolvedValue(undefined),
     startGame: vi.fn().mockResolvedValue(undefined),
     setAudioMode: vi.fn().mockResolvedValue(undefined),
+    setDeck: vi.fn().mockResolvedValue(undefined),
   };
-  const rooms = { join: vi.fn(join) };
+  const rooms = { join: vi.fn(join), decks: vi.fn().mockResolvedValue(DECKS) };
   const audio = { unlocked: signal(false), unlock: vi.fn().mockResolvedValue(undefined) };
   TestBed.configureTestingModule({
     imports: [Lobby],
@@ -310,6 +324,56 @@ describe('Lobby', () => {
       emit('AudioModeChanged', { mode: 'ActivePlayerOnly' });
       await settle();
       expect(shown()).toContain("only the device of the player whose turn it is");
+    });
+  });
+
+  describe('deck', () => {
+    const picker = (el: HTMLElement) => el.querySelector<HTMLSelectElement>('select[data-testid="deck"]');
+
+    it('lets the host pick it from the decks on offer, and shows what the server holds', async () => {
+      const { store, el, hub, emit, settle } = await setup();
+      seat(store, [player('me', 0, { isReady: true })], 'me');
+      await settle();
+      expect([...picker(el)!.options].map((o) => o.textContent?.trim())).toEqual([
+        'Hitster España (ES)',
+        'Hitster English (EN)',
+      ]);
+      expect(picker(el)!.value).toBe('deck-en');
+
+      picker(el)!.value = 'deck-es';
+      picker(el)!.dispatchEvent(new Event('change'));
+      expect(hub.setDeck).toHaveBeenCalledWith('deck-es');
+      await settle();
+      // Nothing changes until the server says so.
+      expect(picker(el)!.value).toBe('deck-en');
+
+      emit('DeckChanged', { deckId: 'deck-es' });
+      await settle();
+      expect(picker(el)!.value).toBe('deck-es');
+    });
+
+    it('shows a guest the current deck without letting them change it', async () => {
+      const { store, el, emit, settle } = await setup('ann');
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
+      await settle();
+      const shown = () => el.querySelector('[data-testid="deck"]')!.textContent;
+      expect(picker(el)).toBeNull();
+      expect(shown()).toContain('Hitster English');
+
+      emit('DeckChanged', { deckId: 'deck-es' });
+      await settle();
+      expect(shown()).toContain('Hitster España');
+    });
+
+    it('says so when the decks cannot be loaded', async () => {
+      TestBed.overrideProvider(RoomsApi, {
+        useValue: {
+          join: vi.fn().mockResolvedValue(joined('me')),
+          decks: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 0 })),
+        },
+      });
+      const { el } = await setup();
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Could not load the decks');
     });
   });
 
