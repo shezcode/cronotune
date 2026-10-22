@@ -73,12 +73,17 @@ const HOLD = 3500;
 const EXIT = 500;
 const SCORES_IN = 900;
 
-type Segment = 'place' | 'exit' | 'scores' | 'final';
+// Then loop: hold the final scoreboard, fade it out, and rewind the Cards while they are hidden.
+const FINAL_HOLD = 3500;
+const RESET = 700;
+
+type Segment = 'place' | 'exit' | 'scores' | 'final' | 'reset';
 
 /**
  * The landing hero's decorative story of one turn: a Mystery Track is placed on a Timeline, comes
- * up correct, and wins the game. It plays once and then holds on the final scoreboard. Under
- * `prefers-reduced-motion` it skips straight to the reveal and swaps to the scores without motion.
+ * up correct, and wins the game. It loops forever, holding on the final scoreboard before each
+ * restart. Under `prefers-reduced-motion` it plays no motion: it starts on the reveal, swaps to the
+ * scores and stays there.
  */
 @Component({
   selector: 'app-hero-timeline',
@@ -159,7 +164,8 @@ export class HeroTimeline {
   });
 
   protected readonly scores = computed(() => {
-    const final = this.segment() === 'final';
+    // 'reset' keeps the final scores while they fade out, so they do not flicker back to 9/10.
+    const final = this.segment() === 'final' || this.segment() === 'reset';
     return SCORES.map((p, i) => {
       const count = final ? p.to : p.from;
       return {
@@ -198,8 +204,21 @@ export class HeroTimeline {
       this.segment.set('exit');
       this.later(EXIT, () => {
         this.segment.set('scores');
-        this.later(SCORES_IN, () => this.segment.set('final'));
+        this.later(SCORES_IN, () => {
+          this.segment.set('final');
+          this.later(FINAL_HOLD, () => this.restart());
+        });
       });
+    });
+  }
+
+  private restart(): void {
+    // The scores fade out and the Cards, still hidden, slide back to their start before fading in.
+    this.segment.set('reset');
+    this.phaseIndex.set(0);
+    this.later(RESET, () => {
+      this.segment.set('place');
+      this.step();
     });
   }
 

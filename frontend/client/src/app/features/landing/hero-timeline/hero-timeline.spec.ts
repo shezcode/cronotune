@@ -5,6 +5,8 @@ import { HeroTimeline } from './hero-timeline';
 const REVEAL_AT = 3800;
 const SCORES_AT = REVEAL_AT + 3500 + 500;
 const FINAL_AT = SCORES_AT + 900;
+const FINAL_HOLD = 3500;
+const RESET = 700;
 
 describe('HeroTimeline', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -58,6 +60,27 @@ describe('HeroTimeline', () => {
     expect(you(el).textContent).toContain('10/10');
     expect(you(el).querySelectorAll('.pips .filled')).toHaveLength(10);
     expect(you(el).classList).toContain('won');
+    expect(el.querySelector('.stamp.win')?.classList).toContain('shown');
+  });
+
+  it('loops: after the final scores it rewinds to the hidden Mystery Track and plays again', () => {
+    const { el, at } = render();
+    at(FINAL_AT);
+    expect(you(el).textContent).toContain('10/10');
+
+    at(FINAL_HOLD);
+    expect(el.querySelector('.scores')?.classList).not.toContain('shown');
+    expect(you(el).textContent).toContain('10/10');
+
+    at(RESET);
+    expect(el.querySelector('.cards')?.classList).not.toContain('gone');
+    expect(mystery(el).textContent).toContain('Mystery track');
+
+    at(REVEAL_AT);
+    expect(mystery(el).textContent).toContain('Billie Jean');
+
+    at(SCORES_AT - REVEAL_AT + 900);
+    expect(you(el).textContent).toContain('10/10');
     expect(el.querySelector('.stamp.win')?.classList).toContain('shown');
   });
 

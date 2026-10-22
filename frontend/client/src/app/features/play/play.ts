@@ -59,7 +59,7 @@ const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
           <button
             type="button"
             appButton
-            variant="primary"
+            variant="yellow"
             size="lg"
             class="action"
             data-testid="create-room"
