@@ -122,6 +122,16 @@ A Seat joined over REST counts as disconnected until its owner attaches over the
 Lobby is removed. Once a game is over, its Host can return the room to the Lobby: the players still there get
 fresh Seats (new Player ids) for the next game, under the same room code.
 
+**Room code**:
+The short code that names a room. Players join by entering it, and it stays the same across games played
+in the same room.
+
+**Invite**:
+The message the Host copies from the Lobby to bring players in: the Room code plus a link that opens the
+join screen with that code already filled in. It does not seat anyone by itself; the recipient still
+chooses to join.
+_Avoid_: "share link" — the code is part of the message, for players who type it in on another device.
+
 **Host**:
 The Seat of the identity that created the room. It alone may start the game. If that identity has not
 joined, the room has no host. When the host disconnects (or leaves the Lobby), the role passes to the
