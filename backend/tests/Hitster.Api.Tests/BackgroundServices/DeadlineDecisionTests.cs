@@ -34,12 +34,21 @@ public sealed class DeadlineDecisionTests
     }
 
     [Theory]
-    [InlineData(GamePhase.Ended)]
     [InlineData(GamePhase.BetweenTurns)]
     [InlineData(GamePhase.AwaitingPlacement)]
-    public void MissingDeadlineOrEndedPhase_DoesNothing(GamePhase phase)
+    public void MissingDeadline_DoesNothing(GamePhase phase)
     {
         Assert.Equal(DeadlineAction.None, DeadlineDecision.Evaluate(phase, null, Now.AddHours(-1), Now));
+    }
+
+    [Theory]
+    [InlineData(GamePhase.Ended, 1799, DeadlineAction.None)]
+    [InlineData(GamePhase.Ended, 1800, DeadlineAction.EvictOver)]
+    [InlineData(GamePhase.Abandoned, 1799, DeadlineAction.None)]
+    [InlineData(GamePhase.Abandoned, 1800, DeadlineAction.EvictOver)]
+    public void EndedOrAbandonedRoom_IsEvictedAfterThirtyIdleMinutes(GamePhase phase, int idleSeconds, DeadlineAction expected)
+    {
+        Assert.Equal(expected, DeadlineDecision.Evaluate(phase, null, Now.AddSeconds(-idleSeconds), Now));
     }
     [Theory]
     [InlineData(59, false)]
