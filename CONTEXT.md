@@ -105,7 +105,8 @@ data that outlives a session.
 A player's place in a game, keyed by their durable identity (`user_id` or `guest_id`). A returning
 player reclaims their Seat — same timeline, tokens, and turn order — by re-presenting the same identity;
 `JoinRoom` is idempotent on it. A Seat survives a disconnect only within the live server process and only
-until the reconnect grace window expires.
+until the reconnect grace window expires, in the Lobby as in a game. Leaving on purpose gives up the Seat at
+once.
 
 **Identity id**:
 A durable `user_id` or `guest_id`: the `sub` claim of the caller's token. It names a person across rooms.
@@ -135,8 +136,10 @@ _Avoid_: "share link" — the code is part of the message, for players who type 
 **Host**:
 The Seat of the identity that created the room. It alone may start the game. If that identity has not
 joined, the room has no host. When the host disconnects (or leaves the Lobby), the role passes to the
-connected Seat with the lowest turn order, and stays there if the old host returns. With nobody connected a
-Lobby host is left without one; an in-game host keeps the role until they return or another player connects.
+connected Seat with the lowest turn order, and stays there if the old host returns. A Lobby host who merely
+disconnects keeps the role for the reconnect grace window; it passes only if the window expires or they leave.
+With nobody connected a Lobby host is left without one; an in-game host keeps the role until they return or
+another player connects.
 
 **Guest**:
 An anonymous player identified by a short-lived guest token and a server-generated English display name

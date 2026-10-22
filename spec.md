@@ -383,7 +383,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
-| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode }` | reconnecting caller only |
+| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId }` — in the lobby `timelines` and `currentRound` are empty | reconnecting caller only |
 | `ReturnedToLobby` | `{}` — every seat id is now stale: a client joins again over REST (idempotent on identity) for its new seat, then sends `JoinRoom` | room |
 | `GameError` | `{ code, message }` | caller |
 
@@ -448,7 +448,10 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
 
 ### 7.6 Disconnects and reconnection
 
-- Disconnect during lobby: player removed.
+- Disconnect during lobby: the seat is kept for the same **2-minute reconnect grace window** as in a game, shown
+  to the room as disconnected (`PlayerConnectionChanged`), keeping its turn order and ready flag. If the window
+  expires the player is removed (`PlayerLeft`). A deliberate `LeaveRoom` still removes the seat at once. When
+  every seat is gone the lobby is abandoned. A disconnected seat blocks `StartGame` (`PlayersNotReady`).
 - Disconnect during game: player marked `is_connected = false`, keeps their seat, timeline, tokens, and
   turn order. Their turns auto-skip after the placement timeout. **[DECIDED]** A **2-minute reconnect
   grace window** runs; if it expires the player is removed **and their timeline is dropped** (no card
@@ -459,6 +462,12 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   the server re-attaches the connection to that existing seat, sets `is_connected = true`, and cancels the
   removal timer — rather than creating a new player. The client persists its token (guest JWT in
   `localStorage`, §3.1) so a refresh or screen-lock reclaims the seat.
+- **[DECIDED] Lobby recovery.** On `JoinRoom` the lobby also sends the caller a `GameState` snapshot (with the
+  room's `deckId`), so a returning player applies the roster, ready flags, host, deck and audio mode they
+  missed. A client whose `JoinRoom` answers `NoSuchSeat` (grace expired, or the room is gone) redoes the REST
+  join and tells the player it rejoined; if that fails (room gone, or full) it shows a "you left the room"
+  state with a way home, never a silent stale lobby. The REST join, connect and `JoinRoom` sequence lives in
+  one client place that lobby, game and play all call.
 - On reconnect the server sends the returning caller a **`GameState`** snapshot (§7.2) so their board
   resyncs immediately — including the in-flight `audioToken` if a round is mid-flight, but never the
   current track's identity.
@@ -466,8 +475,10 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   only join a *different* room. Reconnection also does not survive a server restart — state is in-memory
   (§7.4, ADR-0001).
 - Host disconnect: host role transfers to the lowest `turn_order` connected player, announced by `HostChanged
-  { playerId }`. **[DECIDED]** The old host does not reclaim it on return. In the lobby the departing seat is
-  removed first and the new host is marked ready. With no connected player, a lobby is left without a host
+  { playerId }`. **[DECIDED]** The old host does not reclaim it on return. **[DECIDED]** The one exception is
+  the lobby: a host who disconnects there keeps the role through the grace window, so a locked phone doesn't cost
+  them the Start button. If the window expires the seat is removed first, the role passes on, and the new host is
+  marked ready. With no connected player, a lobby is left without a host
   (`HostChanged { playerId: null }`) and an in-game host keeps the role until another player connects (it then passes to them) or the host
   returns. Once the game has ended the role still passes on disconnect, so someone on the results can take
   the room back to the lobby. The audit row's `host_player_id` stays the host at game start.
