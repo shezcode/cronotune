@@ -116,6 +116,44 @@ describe('Timeline', () => {
     expect(host.placements).toEqual([]);
   });
 
+  it('keeps showing every card once when one is placed before them under page translation (#49)', async () => {
+    const { fixture, host, el } = await setup();
+    host.cards.set([card(1990)]);
+    await fixture.whenStable();
+    // Google Translate swaps each text node for a translated copy wrapped in <font>, detaching the
+    // node Angular holds; any later in-place text update then lands off screen.
+    for (const c of el.querySelectorAll('[data-testid="card"]')) {
+      const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      const texts: Text[] = [];
+      while (walker.nextNode()) texts.push(walker.currentNode as Text);
+      for (const text of texts) {
+        const font = document.createElement('font');
+        font.textContent = text.data;
+        text.replaceWith(font);
+      }
+    }
+
+    host.cards.set([card(1980), card(1990)]);
+    await fixture.whenStable();
+
+    const shown = [...el.querySelectorAll('[data-testid="card"] strong')].map((s) => s.textContent);
+    expect(shown).toEqual(['1980', '1990']);
+  });
+
+  it('shows a card held twice twice', async () => {
+    const { fixture, host, el } = await setup();
+    host.cards.set([card(1990), card(1990)]);
+    await fixture.whenStable();
+    expect(el.querySelectorAll('[data-testid="card"]')).toHaveLength(2);
+  });
+
+  it('opts the cards out of page translation', async () => {
+    const { el } = await setup();
+    for (const c of el.querySelectorAll('[data-testid="card"]')) {
+      expect(c.closest('[translate="no"]')).not.toBeNull();
+    }
+  });
+
   it('clears the selection when the timeline changes', async () => {
     const { fixture, host, zones, confirm } = await setup();
     zones()[1].click();
