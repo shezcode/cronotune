@@ -7,9 +7,14 @@ on:
   pull_request:
     branches: [main]
 
+# Least privilege by default; only the publish job widens it, to push to the registry.
+permissions:
+  contents: read
+
 env:
   REGISTRY: ghcr.io
 
+# Actions are pinned to commit SHAs (tag in the trailing comment); .github/dependabot.yml keeps them current.
 jobs:
   backend:
     name: Backend build and test
@@ -35,14 +40,19 @@ jobs:
     env:
       ConnectionStrings__Default: "Host=localhost;Port=5432;Database=hitster;Username=hitster;Password=ci_only_throwaway"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           # Matches the sdk:10.0 build stage in src/Hitster.Api/Dockerfile.
           dotnet-version: '10.0.x'
+          # Keyed on the lock files that backend/Directory.Build.props turns on.
+          cache: true
+          cache-dependency-path: backend/**/packages.lock.json
 
-      - run: dotnet restore HitsterOnline.slnx
+      - run: dotnet restore HitsterOnline.slnx --locked-mode
       - run: dotnet build HitsterOnline.slnx --no-restore -c Release
       - run: dotnet test HitsterOnline.slnx --no-build -c Release --verbosity normal
 
@@ -53,9 +63,11 @@ jobs:
       run:
         working-directory: frontend/client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -67,52 +79,73 @@ jobs:
       - run: npm run test -- --watch=false
       - run: npm run build -- --configuration production
 
+  # Builds every image without pushing, so a broken Dockerfile, .dockerignore or nginx.conf fails the PR,
+  # not the release. It also fills the layer cache the publish job reads.
   images:
-    name: Build and push images
+    name: Build image (${{ matrix.image }})
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: &images
+          - image: hitster-api
+            context: backend
+            file: backend/src/Hitster.Api/Dockerfile
+          - image: hitster-seeder
+            context: backend
+            file: backend/src/Hitster.Tools/Dockerfile
+          - image: hitster-client
+            context: frontend/client
+            file: frontend/client/Dockerfile
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  publish:
+    name: Build and push image (${{ matrix.image }})
     needs: [backend, frontend]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include: *images
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push API
-        uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          context: backend
-          file: backend/src/Hitster.Api/Dockerfile
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           push: true
+          cache-from: type=gha,scope=${{ matrix.image }}
           tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-api:${{ github.ref_name }}
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-api:latest
-
-      - name: Build and push seeder
-        uses: docker/build-push-action@v6
-        with:
-          context: backend
-          file: backend/src/Hitster.Tools/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-seeder:${{ github.ref_name }}
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-seeder:latest
-
-      - name: Build and push client
-        uses: docker/build-push-action@v6
-        with:
-          context: frontend/client
-          file: frontend/client/Dockerfile
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-client:${{ github.ref_name }}
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/hitster-client:latest
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}:${{ github.ref_name }}
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.image }}:latest
 
 # NOTE: there is no deploy job here on purpose.
 # SSH to the VPS is restricted to your tailnet, and GitHub's runners are not on

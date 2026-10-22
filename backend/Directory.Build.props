@@ -1,0 +1,8 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- packages.lock.json pins the full dependency graph; CI restores in locked mode and keys its NuGet cache on it. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+</Project>
