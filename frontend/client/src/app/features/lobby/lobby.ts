@@ -8,7 +8,6 @@ import { Input } from '../../shared/ui/input/input';
 import { Panel } from '../../shared/ui/panel/panel';
 import { AudioMode, DeckDto } from '../../core/api/contract';
 import { RoomsApi } from '../../core/api/rooms.api';
-import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
@@ -169,7 +168,6 @@ export class Lobby implements OnInit {
   readonly roomCode = input.required<string>();
 
   protected readonly store = inject(GameStore);
-  protected readonly audio = inject(AudioUnlockService);
   protected readonly auth = inject(AuthService);
   protected readonly session = inject(RoomSession);
   private readonly rooms = inject(RoomsApi);
@@ -230,7 +228,6 @@ export class Lobby implements OnInit {
   }
 
   protected toggleReady(): Promise<void> {
-    void this.audio.unlock();
     return this.call(() => this.hub.setReady(!this.amReady()));
   }
 
@@ -247,7 +244,6 @@ export class Lobby implements OnInit {
   }
 
   protected start(): Promise<void> {
-    void this.audio.unlock();
     return this.call(() => this.hub.startGame());
   }
 

@@ -70,23 +70,6 @@
   line-height: 1;
 }
 
-.code {
-  flex: none;
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  padding: 0 var(--space-2);
-  background: var(--accent-yellow);
-  border-right: var(--border);
-}
-
-.code .value {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  line-height: 1;
-  letter-spacing: 0.12em;
-}
-
 .turn {
   flex: 1;
   min-width: 0;

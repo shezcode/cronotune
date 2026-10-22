@@ -18,8 +18,10 @@ app-playback-progress {
   min-width: 0;
 }
 
-.tap {
+.hint {
   width: 100%;
+  margin: 0;
+  font-weight: var(--font-weight-bold);
 }
 
 .unavailable {

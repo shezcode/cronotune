@@ -38,7 +38,7 @@ const RESULTS_DELAY_MS = 3000;
   ],
   styleUrl: './game-board.css',
   template: `
-    <app-game-header [roomCode]="roomCode()" (leave)="leave()" />
+    <app-game-header (leave)="leave()" />
     <main class="board">
       <h1>Round {{ store.roundState()?.roundNumber ?? '–' }}</h1>
 
