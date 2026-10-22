@@ -59,6 +59,7 @@ export class GameStore {
   private readonly _round = signal<RoundState | null>(null);
   private readonly _audioToken = signal<string | null>(null);
   private readonly _audioMode = signal<AudioMode>('AllDevices');
+  private readonly _deckId = signal<string | null>(null);
   private readonly _skipped = signal(false);
   private readonly _guessSubmitted = signal(false);
   private readonly _placement = signal<PlacementLockedEvent | null>(null);
@@ -74,6 +75,8 @@ export class GameStore {
   readonly roundState = this._round.asReadonly();
   readonly audioToken = this._audioToken.asReadonly();
   readonly audioMode = this._audioMode.asReadonly();
+  /** The deck the room's next game draws from: a lobby setting of the host's, like the audio mode. */
+  readonly deckId = this._deckId.asReadonly();
   readonly skippedThisTurn = this._skipped.asReadonly();
   /** I already guessed this track. The server takes one per track and a snapshot does not say (Gate D). */
   readonly guessSubmitted = this._guessSubmitted.asReadonly();
@@ -142,6 +145,7 @@ export class GameStore {
     on(this.hub.on('PlayerLeft'), (e) => this.removeSeat(e.playerId));
     on(this.hub.on('HostChanged'), (e) => this._hostPlayerId.set(e.playerId));
     on(this.hub.on('AudioModeChanged'), (e) => this._audioMode.set(e.mode));
+    on(this.hub.on('DeckChanged'), (e) => this._deckId.set(e.deckId));
     on(this.hub.on('PlayerConnectionChanged'), (e) =>
       this.patchPlayer(e.playerId, { isConnected: e.isConnected }),
     );
@@ -242,14 +246,15 @@ export class GameStore {
   }
 
   /**
-   * Seeds my seat, the roster, the host and the audio mode from the REST join response before hub events
-   * take over.
+   * Seeds my seat, the roster, the host, the audio mode and the deck from the REST join response before hub
+   * events take over.
    */
   applyJoin(joined: JoinRoomResponse): void {
     this._mySeatId.set(joined.playerId);
     this._players.set(byTurnOrder(joined.players));
     this._hostPlayerId.set(joined.hostPlayerId);
     this._audioMode.set(joined.audioMode);
+    this._deckId.set(joined.deckId);
   }
 
   /** I just sent a guess; the server takes one per track and never says whether it was right until the reveal. */
@@ -286,6 +291,7 @@ export class GameStore {
     this._round.set(null);
     this._audioToken.set(null);
     this._audioMode.set('AllDevices');
+    this._deckId.set(null);
     this.clearTurnMemory();
     this._placement.set(null);
     this._reveal.set(null);

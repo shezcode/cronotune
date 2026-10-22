@@ -158,6 +158,36 @@ public sealed class GameCoordinator(
             return Task.FromResult<IReadOnlyList<GameEvent>>([new AudioModeChanged(mode)]);
         }, cancellationToken);
 
+    // A lobby setting of the host's, like the audio mode: only a deck on offer (active) can be chosen. Whether it is
+    // big enough for the room is StartGame's call (DeckTooSmall), since the room can still grow.
+    public Task<IReadOnlyList<GameEvent>> SetDeckAsync(
+        SeatConnection caller, Guid deckId, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, async (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return [AlreadyStarted];
+            }
+
+            if (seat.Id != session.HostSeatId)
+            {
+                return [new GameError(GameErrorCodes.NotHost, "Only the host can change the deck.")];
+            }
+
+            if (session.DeckId == deckId)
+            {
+                return NoEvents;
+            }
+
+            if (await decks.GetByIdAsync(deckId, cancellationToken) is not { IsActive: true })
+            {
+                return [new GameError(GameErrorCodes.InvalidDeck, "Choose one of the decks on offer.")];
+            }
+
+            session.DeckId = deckId;
+            return [new DeckChanged(deckId)];
+        }, cancellationToken);
+
     // Lobby only: during a game a seat is kept until the reconnect grace window ends (chunk 9).
     public async Task<LeaveRoomResult> LeaveRoomAsync(SeatConnection caller, CancellationToken cancellationToken = default)
     {

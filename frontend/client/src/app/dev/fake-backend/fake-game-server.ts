@@ -168,7 +168,12 @@ export class FakeGameServer {
     this.refreshTokens.delete(refreshToken);
   }
 
-  createRoom(deckId: string, targetCards: number): { roomCode: RoomCode; sessionId: string } {
+  /** Without a deck, the default: the first `EN` one by name, like the server. */
+  createRoom(
+    deckId: string | undefined,
+    targetCards: number,
+  ): { roomCode: RoomCode; sessionId: string } {
+    deckId ??= (FAKE_DECKS.find((d) => d.region === 'EN') ?? FAKE_DECKS[0]).id;
     if (!FAKE_DECKS.some((d) => d.id === deckId)) throw new FakeHttpError(404, 'Unknown deck');
     this.dispose();
     this.room = {
@@ -208,6 +213,7 @@ export class FakeGameServer {
       hostPlayerId: room.hostPlayerId,
       players: this.sortedPlayers(),
       audioMode: room.audioMode,
+      deckId: room.deckId,
     };
   }
 
@@ -302,6 +308,21 @@ export class FakeGameServer {
     if (room.audioMode === mode) return;
     room.audioMode = mode;
     this.emit('AudioModeChanged', { mode });
+  }
+
+  setDeck(playerId: PlayerId, deckId: string): void {
+    const room = this.room;
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (room.started) return this.alreadyStarted();
+    if (room.hostPlayerId !== playerId) {
+      return this.error(GameErrorCode.NotHost, 'Only the host can change the deck.');
+    }
+    if (room.deckId === deckId) return;
+    if (!FAKE_DECKS.some((d) => d.id === deckId)) {
+      return this.error(GameErrorCode.InvalidDeck, 'Choose one of the decks on offer.');
+    }
+    room.deckId = deckId;
+    this.emit('DeckChanged', { deckId });
   }
 
   startGame(playerId: PlayerId): void {

@@ -58,6 +58,8 @@ public sealed record HostChanged(Guid? PlayerId) : GameEvent(Audience.Room);
 
 public sealed record AudioModeChanged(AudioMode Mode) : GameEvent(Audience.Room);
 
+public sealed record DeckChanged(Guid DeckId) : GameEvent(Audience.Room);
+
 public sealed record GameStarted(
     IReadOnlyList<SeatSnapshot> Players,
     IReadOnlyList<Guid> TurnOrder,
@@ -131,4 +133,5 @@ public static class GameErrorCodes
     public const string GameNotOver = nameof(GameNotOver);
     public const string ReturnToLobbyFailed = nameof(ReturnToLobbyFailed);
     public const string InvalidAudioMode = nameof(InvalidAudioMode);
+    public const string InvalidDeck = nameof(InvalidDeck);
 }

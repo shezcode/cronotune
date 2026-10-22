@@ -21,7 +21,8 @@ public sealed class RoomsController(
 
     public sealed record CreateRoomRequest
     {
-        public Guid DeckId { get; init; }
+        // Omitted, the room starts on the default deck; the host can change it in the lobby.
+        public Guid? DeckId { get; init; }
 
         public int TargetCards { get; init; } = DefaultTargetCards;
     }
@@ -35,7 +36,7 @@ public sealed class RoomsController(
     }
 
     public sealed record JoinRoomResponse(
-        Guid SessionId, Guid PlayerId, Guid? HostPlayerId, IReadOnlyList<PlayerDto> Players, string AudioMode);
+        Guid SessionId, Guid PlayerId, Guid? HostPlayerId, IReadOnlyList<PlayerDto> Players, string AudioMode, Guid DeckId);
 
     public sealed record LobbyDeckDto(Guid Id, string Name, string Region);
 
@@ -86,6 +87,10 @@ public sealed class RoomsController(
             lobby.Players);
     }
 
+    // spec.md §4.1: the first English deck by name, or the first deck of any region when there is no English one.
+    private static Deck? DefaultDeck(IReadOnlyList<Deck> activeByName) =>
+        activeByName.FirstOrDefault(deck => deck.Region == Region.EN) ?? activeByName.FirstOrDefault();
+
     private static IReadOnlyList<PlayerDto> Roster(GameSession session) =>
         [.. session.Players.Select(PlayerDto.From)];
 
@@ -128,7 +133,8 @@ public sealed class RoomsController(
         // Seating and the response share one hold of the room's lock, so the roster is the one the seat joined.
         var joined = await liveSessions.WithSessionAsync(roomCode, session =>
             Task.FromResult(session.TrySeat(identityId, isGuest, displayName, out var seat)
-                ? new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session), session.AudioMode.ToString())
+                ? new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session), session.AudioMode.ToString(),
+                    session.DeckId)
                 : null), cancellationToken);
         if (!joined.Found)
         {
@@ -149,7 +155,9 @@ public sealed class RoomsController(
             return ValidationProblem(ModelState);
         }
 
-        var deck = await decks.GetByIdAsync(request.DeckId, cancellationToken);
+        var deck = request.DeckId is { } deckId
+            ? await decks.GetByIdAsync(deckId, cancellationToken)
+            : DefaultDeck(await decks.GetActiveDecksAsync(cancellationToken));
         if (deck is not { IsActive: true })
         {
             return NotFound();

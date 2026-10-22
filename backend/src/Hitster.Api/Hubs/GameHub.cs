@@ -22,6 +22,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public sealed record SetAudioModeRequest(string? Mode);
 
+    public sealed record SetDeckRequest(Guid? DeckId);
+
     public sealed record SubmitGuessRequest(string? Title, string? Artist);
 
     public sealed record SubmitPlacementRequest(int? LowerBoundYear, int? UpperBoundYear);
@@ -76,6 +78,11 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
         Enum.TryParse<AudioMode>(request?.Mode, out var mode) && Enum.GetName(mode) == request!.Mode
             ? AsAttachedSeatAsync(seat => coordinator.SetAudioModeAsync(seat, mode))
             : TellCallerAsync(new GameError(GameErrorCodes.InvalidAudioMode, "Choose AllDevices or ActivePlayerOnly."));
+
+    public Task SetDeck(SetDeckRequest? request) =>
+        request?.DeckId is { } deckId
+            ? AsAttachedSeatAsync(seat => coordinator.SetDeckAsync(seat, deckId))
+            : TellCallerAsync(new GameError(GameErrorCodes.InvalidDeck, "Choose one of the decks on offer."));
 
     public Task SubmitGuess(SubmitGuessRequest? request)
     {

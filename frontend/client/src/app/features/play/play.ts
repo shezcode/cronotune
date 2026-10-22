@@ -1,22 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import {
-  form,
-  FormField,
-  FormRoot,
-  required,
-  TreeValidationResult,
-  validate,
-} from '@angular/forms/signals';
+import { form, FormField, FormRoot, TreeValidationResult, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
-import { DeckDto, RoomCode } from '../../core/api/contract';
+import { RoomCode } from '../../core/api/contract';
 import { GameStore } from '../../state/game.store';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Button } from '../../shared/ui/button/button';
-import { Input } from '../../shared/ui/input/input';
 import { ROOM_CODE_LENGTH, ROOM_NOT_FOUND, RoomCodeInput } from './room-code-input';
 
 const TARGET_CARDS = 10;
@@ -26,45 +18,39 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 /** /play: split screen with "host a game" on one side and "join by code" on the other. */
 @Component({
   selector: 'app-play',
-  imports: [SiteHeader, SiteFooter, FormRoot, FormField, RoomCodeInput, Button, Input],
+  imports: [SiteHeader, SiteFooter, FormRoot, FormField, RoomCodeInput, Button],
   styleUrl: './play.css',
   template: `
     <app-site-header />
     <main class="split">
       <section class="panel host" aria-labelledby="host-heading">
-        <form class="panel-body" [formRoot]="hostForm">
+        <div class="panel-body">
           <div class="intro">
             <span class="eyebrow">Start a new room</span>
             <h1 id="host-heading">Host a game</h1>
-            <p>You get a room code to share. Everyone joins from their own phone.</p>
+            <p>
+              You get a room code to share and pick the deck in the lobby. Everyone joins from their
+              own phone.
+            </p>
           </div>
-
-          <label class="field">
-            Deck
-            <select appInput data-testid="deck" [formField]="hostForm.deckId">
-              @for (deck of decks(); track deck.id) {
-                <option [value]="deck.id">{{ deck.name }} ({{ deck.region }})</option>
-              }
-            </select>
-          </label>
 
           @if (hostError()) {
             <p class="alert" role="alert">✕ {{ hostError() }}</p>
           }
 
           <button
-            type="submit"
+            type="button"
             appButton
             variant="primary"
             size="lg"
             class="action"
             data-testid="create-room"
-            [notReady]="hostForm().invalid()"
-            [disabled]="busy() || hostForm().invalid()"
+            [disabled]="busy()"
+            (click)="create()"
           >
-            {{ hostLabel() }}
+            {{ creating() ? 'Creating room…' : 'Create room' }}
           </button>
-        </form>
+        </div>
       </section>
 
       <section class="panel join" aria-labelledby="join-heading">
@@ -109,15 +95,8 @@ export class Play {
   private readonly router = inject(Router);
 
   protected readonly codeLength = ROOM_CODE_LENGTH;
-  protected readonly decks = signal<DeckDto[]>([]);
+  protected readonly creating = signal(false);
 
-  protected readonly hostForm = form(
-    signal({ deckId: '' }),
-    (path) => {
-      required(path.deckId);
-    },
-    { submission: { action: (host) => this.create(host.deckId().value()) } },
-  );
   protected readonly joinForm = form(
     signal({ code: '' }),
     (path) => {
@@ -135,9 +114,7 @@ export class Play {
     computation: () => null,
   });
 
-  protected readonly busy = computed(
-    () => this.hostForm().submitting() || this.joinForm().submitting(),
-  );
+  protected readonly busy = computed(() => this.creating() || this.joinForm().submitting());
   protected readonly codeComplete = computed(
     () =>
       !this.joinForm
@@ -152,30 +129,25 @@ export class Play {
         .errors()
         .find((e) => e.kind === ROOM_NOT_FOUND)?.message ?? this.joinError(),
   );
-  protected readonly hostLabel = computed(() => {
-    if (this.hostForm().submitting()) return 'Creating room…';
-    return this.hostForm().invalid() ? 'Loading decks…' : 'Create room';
-  });
   protected readonly joinLabel = computed(() => {
     if (this.joinForm().submitting()) return 'Joining…';
     return this.codeComplete() ? 'Join room' : 'Enter the room code';
   });
 
-  constructor() {
-    void this.loadDecks();
-  }
-
-  private async create(deckId: string): Promise<TreeValidationResult> {
+  protected async create(): Promise<void> {
     this.hostError.set(null);
+    this.creating.set(true);
     try {
       await this.auth.ensureSession();
-      const { roomCode } = await this.rooms.createRoom({ deckId, targetCards: TARGET_CARDS });
+      // The room starts on the default deck; the host can change it in the lobby.
+      const { roomCode } = await this.rooms.createRoom({ targetCards: TARGET_CARDS });
       // POST /api/rooms returns no playerId, so the creator joins like everyone else.
       await this.enter(roomCode);
     } catch {
       this.hostError.set(SOMETHING_WENT_WRONG);
+    } finally {
+      this.creating.set(false);
     }
-    return null;
   }
 
   private async join(code: RoomCode): Promise<TreeValidationResult> {
@@ -202,17 +174,5 @@ export class Play {
     this.store.reset();
     this.store.applyJoin(joined);
     await this.router.navigate(['/lobby', roomCode]);
-  }
-
-  private async loadDecks(): Promise<void> {
-    try {
-      await this.auth.ensureSession();
-      const decks = await this.rooms.decks();
-      this.decks.set(decks);
-      const preferred = decks.find((d) => d.region === 'EN') ?? decks[0];
-      if (preferred) this.hostForm.deckId().value.set(preferred.id);
-    } catch {
-      this.hostError.set('Could not load the decks. Is the server running?');
-    }
   }
 }

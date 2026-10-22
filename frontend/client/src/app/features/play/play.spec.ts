@@ -6,26 +6,21 @@ import { Play } from './play';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { GameStore } from '../../state/game.store';
-import { DeckDto, JoinRoomResponse } from '../../core/api/contract';
-
-const DECKS: DeckDto[] = [
-  { id: 'deck-es', name: 'España', region: 'ES', trackCount: 10 },
-  { id: 'deck-en', name: 'English', region: 'EN', trackCount: 10 },
-  { id: 'deck-en2', name: 'English 2', region: 'EN', trackCount: 10 },
-];
+import { JoinRoomResponse } from '../../core/api/contract';
 
 const JOINED: JoinRoomResponse = {
   sessionId: 's',
   playerId: 'p1',
   hostPlayerId: 'p1',
   audioMode: 'AllDevices',
+  deckId: 'deck-en',
   players: [{ playerId: 'p1', displayName: 'Me', turnOrder: 0, isConnected: true, isReady: false }],
 };
 
 async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
   const auth = { ensureSession: vi.fn().mockResolvedValue(undefined), isRegistered: signal(false) };
   const api = {
-    decks: vi.fn().mockResolvedValue(DECKS),
+    decks: vi.fn(),
     createRoom: vi.fn().mockResolvedValue({ roomCode: 'ABC123', sessionId: 's' }),
     join: vi.fn().mockResolvedValue(JOINED),
     ...overrides,
@@ -74,39 +69,23 @@ describe('Play', () => {
     expect(el.querySelector('[data-testid="join-code"]')).not.toBeNull();
   });
 
-  it('bootstraps a guest, loads the decks and preselects the first English one', async () => {
-    const { el, auth, api } = await setup();
-    expect(auth.ensureSession).toHaveBeenCalled();
-    expect(api.decks).toHaveBeenCalled();
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="deck"]')!;
-    expect(select.value).toBe('deck-en');
-    expect(select.options).toHaveLength(3);
+  it('offers no deck choice: the host picks the deck in the lobby', async () => {
+    const { el, api } = await setup();
+    expect(el.querySelector('[data-testid="deck"]')).toBeNull();
+    expect(api.decks).not.toHaveBeenCalled();
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="create-room"]')!.disabled).toBe(false);
   });
 
-  it('create room: ensures a session, POSTs the room, joins it, and navigates to the lobby', async () => {
+  it('create room: ensures a session, POSTs the room on the default deck, joins it, and navigates to the lobby', async () => {
     const { auth, api, store, navigate, click } = await setup();
 
     await click('[data-testid="create-room"]');
 
     expect(auth.ensureSession).toHaveBeenCalled();
-    expect(api.createRoom).toHaveBeenCalledWith({ deckId: 'deck-en', targetCards: 10 });
+    expect(api.createRoom).toHaveBeenCalledWith({ targetCards: 10 });
     expect(api.join).toHaveBeenCalledWith('ABC123');
     expect(store.applyJoin).toHaveBeenCalledWith(JOINED);
     expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC123']);
-  });
-
-  it('create room uses the deck the user picked', async () => {
-    const { api, click, el, fixture } = await setup();
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="deck"]')!;
-    select.value = 'deck-es';
-    // A browser fires both when the user picks an option.
-    select.dispatchEvent(new Event('input'));
-    select.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
-
-    await click('[data-testid="create-room"]');
-
-    expect(api.createRoom).toHaveBeenCalledWith({ deckId: 'deck-es', targetCards: 10 });
   });
 
   it('join by code: POSTs the join with the uppercased code and navigates to the lobby', async () => {
@@ -229,15 +208,6 @@ describe('Play', () => {
 
     finish();
     await fixture.whenStable();
-  });
-
-  it('cannot create a room until the decks have loaded, and says why when they fail', async () => {
-    const { el } = await setup({ decks: vi.fn().mockRejectedValue(new HttpErrorResponse({ status: 0 })) });
-
-    const create = el.querySelector<HTMLButtonElement>('[data-testid="create-room"]')!;
-    expect(create.disabled).toBe(true);
-    expect(create.textContent).toContain('Loading decks…');
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Could not load the decks');
   });
 
   it('shows a generic error when creating a room fails', async () => {
