@@ -20,6 +20,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public sealed record SetReadyRequest(bool Ready);
 
+    public sealed record SetAudioModeRequest(string? Mode);
+
     public sealed record SubmitGuessRequest(string? Title, string? Artist);
 
     public sealed record SubmitPlacementRequest(int? LowerBoundYear, int? UpperBoundYear);
@@ -68,6 +70,12 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public Task SetReady(SetReadyRequest request) =>
         AsAttachedSeatAsync(seat => coordinator.SetReadyAsync(seat, request.Ready));
+
+    // The mode travels as its name, like every enum on the wire; a number or an unknown name is refused.
+    public Task SetAudioMode(SetAudioModeRequest? request) =>
+        Enum.TryParse<AudioMode>(request?.Mode, out var mode) && Enum.GetName(mode) == request!.Mode
+            ? AsAttachedSeatAsync(seat => coordinator.SetAudioModeAsync(seat, mode))
+            : TellCallerAsync(new GameError(GameErrorCodes.InvalidAudioMode, "Choose AllDevices or ActivePlayerOnly."));
 
     public Task SubmitGuess(SubmitGuessRequest? request)
     {

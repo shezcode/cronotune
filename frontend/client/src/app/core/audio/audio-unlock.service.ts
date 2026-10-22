@@ -6,7 +6,8 @@ const SILENT_WAV =
 
 /**
  * Spec §10.5's "tap to start" gate: browsers block autoplay until the user has interacted, so the
- * lobby asks for a tap before round one. Call `unlock()` from a click handler.
+ * lobby's ready and start buttons count as that tap before round one. Call `unlock()` from a click
+ * handler; the player's own "Tap to start the music" covers a browser that still refuses.
  */
 @Service()
 export class AudioUnlockService {
@@ -18,7 +19,7 @@ export class AudioUnlockService {
       await new Audio(SILENT_WAV).play();
       this._unlocked.set(true);
     } catch {
-      // still blocked; the lobby keeps showing the gate and the player falls back to its own tap
+      // still blocked; the player falls back to its own tap
     }
   }
 }

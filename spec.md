@@ -281,8 +281,8 @@ Never expose deck track listings to clients. That's the answer key.
 
 ```
 POST   /api/rooms                   { deckId, targetCards } → { roomCode, sessionId }
-POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[] }
-GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, targetCards, hostPlayerId, players[] }
+POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[], audioMode }
+GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, targetCards, audioMode, hostPlayerId, players[] }
 ```
 
 **[DECIDED]** Join rules:
@@ -297,6 +297,8 @@ GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, tar
 - A seat created over REST is `isConnected = false` until its owner calls `JoinRoom`. Turn order is the join
   order. A player is `{ playerId, displayName, turnOrder, isConnected, isReady }`.
 - A lobby is removed when its last seat leaves, and one with no activity for 30 minutes is removed too.
+- `audioMode` is `AllDevices` (the default) or `ActivePlayerOnly`: which devices play a round's preview.
+  The host sets it in the lobby with `SetAudioMode` (§7.1), and a return to the lobby keeps it.
 
 All in-game actions go over SignalR, not REST. These three endpoints exist only to get a player into the
 hub with a valid session.
@@ -347,6 +349,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `LeaveRoom` | — | |
 | `SetDisplayName` | `{ displayName }` | Lobby only, caller’s seat only. Trimmed to 2–32 characters, no control characters; invalid input returns `InvalidDisplayName` |
 | `SetReady` | `{ ready }` | Lobby only. The host is ready from the moment of seating |
+| `SetAudioMode` | `{ mode }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `mode` is `AllDevices` or `ActivePlayerOnly`; anything else is `InvalidAudioMode`. Broadcasts `AudioModeChanged` when it changes |
 | `StartGame` | — | Host only, ≥2 seats, every seat connected and ready |
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
@@ -363,6 +366,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `PlayerNameChanged` | `{ playerId, displayName }` | room, including caller |
 | `PlayerReadyChanged` | `{ playerId, ready }` | room |
 | `HostChanged` | `{ playerId }` | room |
+| `AudioModeChanged` | `{ mode }` | room, including caller |
 | `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |
 | `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
@@ -371,12 +375,13 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
-| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken? }` | reconnecting caller only |
+| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode }` | reconnecting caller only |
 | `ReturnedToLobby` | `{}` — every seat id is now stale: a client joins again over REST (idempotent on identity) for its new seat, then sends `JoinRoom` | room |
 | `GameError` | `{ code, message }` | caller |
 
 `GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
-`GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`.
+`GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`,
+`InvalidAudioMode`.
 Chunks 7 and 9 add their own. A client
 shows `message` and need not branch on a code, except that `SeatTakenOver` means "do not reconnect".
 
@@ -680,8 +685,12 @@ constructor() {
 Do not bind `[src]` in the template — you'll fight the media element's loading state. Set it
 imperatively and call `load()`.
 
-**Autoplay will be blocked** until the user has interacted with the page. Put a "tap to start" gate in
-the lobby so the first gesture happens before the first round, and keep `needsUserGesture` as a fallback.
+**Autoplay will be blocked** until the user has interacted with the page. Every player taps a lobby
+button before the first round ("I'm ready", or the host's "Start game"), and that tap is the gesture,
+so the lobby has no separate sound gate. Keep `needsUserGesture` as a fallback.
+
+The board mounts the player only where the room's audio mode says it plays (CONTEXT.md "Audio mode"):
+on every device, or in `ActivePlayerOnly` only on the active player's, for the whole turn.
 
 ### 10.6 Testing
 

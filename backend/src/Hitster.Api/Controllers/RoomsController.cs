@@ -35,7 +35,7 @@ public sealed class RoomsController(
     }
 
     public sealed record JoinRoomResponse(
-        Guid SessionId, Guid PlayerId, Guid? HostPlayerId, IReadOnlyList<PlayerDto> Players);
+        Guid SessionId, Guid PlayerId, Guid? HostPlayerId, IReadOnlyList<PlayerDto> Players, string AudioMode);
 
     public sealed record LobbyDeckDto(Guid Id, string Name, string Region);
 
@@ -45,6 +45,7 @@ public sealed class RoomsController(
         string Status,
         LobbyDeckDto Deck,
         int TargetCards,
+        string AudioMode,
         Guid? HostPlayerId,
         IReadOnlyList<PlayerDto> Players);
 
@@ -59,7 +60,8 @@ public sealed class RoomsController(
 
         // Read under the room's lock so the roster, host and status are one moment; the deck lookup waits outside it.
         var read = await liveSessions.WithSessionAsync(roomCode, session => Task.FromResult(
-            (session.Id, session.DeckId, session.TargetCards, session.Phase, session.HostSeatId, Players: Roster(session))),
+            (session.Id, session.DeckId, session.TargetCards, session.AudioMode, session.Phase, session.HostSeatId,
+                Players: Roster(session))),
             cancellationToken);
         if (!read.Found)
         {
@@ -79,6 +81,7 @@ public sealed class RoomsController(
             StatusName(lobby.Phase),
             new LobbyDeckDto(deck.Id, deck.Name, deck.Region.ToString()),
             lobby.TargetCards,
+            lobby.AudioMode.ToString(),
             lobby.HostSeatId,
             lobby.Players);
     }
@@ -125,7 +128,7 @@ public sealed class RoomsController(
         // Seating and the response share one hold of the room's lock, so the roster is the one the seat joined.
         var joined = await liveSessions.WithSessionAsync(roomCode, session =>
             Task.FromResult(session.TrySeat(identityId, isGuest, displayName, out var seat)
-                ? new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session))
+                ? new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session), session.AudioMode.ToString())
                 : null), cancellationToken);
         if (!joined.Found)
         {

@@ -2,6 +2,7 @@ import { normalizePlayerName } from '../../core/auth/player-name.service';
 import { passwordProblem } from '../../core/auth/password-rules';
 import { isLegalPlacement } from '../../core/game/placement-intervals';
 import {
+  AudioMode,
   Card,
   DeckDto,
   FinalStanding,
@@ -69,6 +70,7 @@ interface Room {
   sessionId: string;
   deckId: string;
   targetCards: number;
+  audioMode: AudioMode;
   players: PlayerDto[];
   /** The creator: the first human to join (the real server seats the creator's identity as host). */
   hostPlayerId: PlayerId | null;
@@ -174,6 +176,7 @@ export class FakeGameServer {
       sessionId: `session-${Math.floor(this.options.random() * 1e6)}`,
       deckId,
       targetCards,
+      audioMode: 'AllDevices',
       players: [],
       hostPlayerId: null,
       started: false,
@@ -199,7 +202,13 @@ export class FakeGameServer {
       });
       if (!room.players.some((p) => p.playerId === BOT.playerId)) room.players.push({ ...BOT });
     }
-    return { sessionId: room.sessionId, playerId, hostPlayerId: room.hostPlayerId, players: this.sortedPlayers() };
+    return {
+      sessionId: room.sessionId,
+      playerId,
+      hostPlayerId: room.hostPlayerId,
+      players: this.sortedPlayers(),
+      audioMode: room.audioMode,
+    };
   }
 
   lobbyState(code: RoomCode): LobbyStateResponse {
@@ -211,6 +220,7 @@ export class FakeGameServer {
       status: room.abandoned ? 'Abandoned' : room.ended ? 'Finished' : room.started ? 'InProgress' : 'Lobby',
       deck: { id: deck.id, name: deck.name, region: deck.region },
       targetCards: room.targetCards,
+      audioMode: room.audioMode,
       hostPlayerId: room.hostPlayerId,
       players: this.sortedPlayers(),
     };
@@ -280,6 +290,18 @@ export class FakeGameServer {
     if (room.hostPlayerId === playerId) return;
     me.isReady = ready;
     this.emit('PlayerReadyChanged', { playerId, ready });
+  }
+
+  setAudioMode(playerId: PlayerId, mode: AudioMode): void {
+    const room = this.room;
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (room.started) return this.alreadyStarted();
+    if (room.hostPlayerId !== playerId) {
+      return this.error(GameErrorCode.NotHost, 'Only the host can change the audio mode.');
+    }
+    if (room.audioMode === mode) return;
+    room.audioMode = mode;
+    this.emit('AudioModeChanged', { mode });
   }
 
   startGame(playerId: PlayerId): void {
@@ -539,6 +561,7 @@ export class FakeGameServer {
         deadlineUtc: round.deadlineUtc,
       },
       audioToken: round?.audioToken ?? null,
+      audioMode: this.room!.audioMode,
     });
   }
 

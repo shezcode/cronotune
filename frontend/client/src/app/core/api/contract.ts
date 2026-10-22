@@ -18,6 +18,11 @@ export type RoomCode = string;
 export type Region = 'EN' | 'ES';
 export type RoomStatus = 'Lobby' | 'InProgress' | 'Finished' | 'Abandoned';
 export type RoundOutcome = 'Correct' | 'Incorrect';
+/**
+ * Which devices play a round's preview (CONTEXT.md, Audio mode). The host sets it in the lobby; the
+ * client enforces it, since `AudioReady` still reaches the whole room.
+ */
+export type AudioMode = 'AllDevices' | 'ActivePlayerOnly';
 
 /**
  * A card on a timeline. Only ever sent after the track was revealed (or as a starting card). Settled at
@@ -112,6 +117,7 @@ export interface JoinRoomResponse {
   playerId: PlayerId;
   hostPlayerId: PlayerId | null;
   players: PlayerDto[];
+  audioMode: AudioMode;
 }
 
 /** `GET /api/rooms/{code}`: readable without a seat. */
@@ -121,6 +127,7 @@ export interface LobbyStateResponse {
   status: RoomStatus;
   deck: { id: string; name: string; region: Region };
   targetCards: number;
+  audioMode: AudioMode;
   hostPlayerId: PlayerId | null;
   players: PlayerDto[];
 }
@@ -147,6 +154,7 @@ export const HubMethod = {
   LeaveRoom: 'LeaveRoom',
   SetReady: 'SetReady',
   SetDisplayName: 'SetDisplayName',
+  SetAudioMode: 'SetAudioMode',
   StartGame: 'StartGame',
   SubmitGuess: 'SubmitGuess',
   SubmitPlacement: 'SubmitPlacement',
@@ -165,6 +173,10 @@ export interface SetDisplayNameArgs {
 }
 export interface SetReadyArgs {
   ready: boolean;
+}
+/** Host only, lobby only. Anything but an `AudioMode` name is `InvalidAudioMode`. */
+export interface SetAudioModeArgs {
+  mode: AudioMode;
 }
 export interface SubmitGuessArgs {
   title: string;
@@ -190,6 +202,7 @@ export const HubEvent = {
   PlayerReadyChanged: 'PlayerReadyChanged',
   PlayerNameChanged: 'PlayerNameChanged',
   HostChanged: 'HostChanged',
+  AudioModeChanged: 'AudioModeChanged',
   GameStarted: 'GameStarted',
   TurnStarted: 'TurnStarted',
   AudioReady: 'AudioReady',
@@ -246,6 +259,10 @@ export interface PlayerNameChangedEvent {
 export interface PlayerReadyChangedEvent {
   playerId: PlayerId;
   ready: boolean;
+}
+/** To the room, sender included, when the host changes the audio mode in the lobby. */
+export interface AudioModeChangedEvent {
+  mode: AudioMode;
 }
 
 export interface StartingCard {
@@ -355,6 +372,7 @@ export interface GameStateEvent {
   currentRound: CurrentRound | null;
   /** The in-flight round's token, the same GUID `AudioReady` sent; absent (null) when none is live. */
   audioToken?: string | null;
+  audioMode: AudioMode;
 }
 /**
  * To the room once the host takes a finished (or abandoned) game back to the lobby. The room is a fresh lobby
@@ -393,6 +411,7 @@ export const GameErrorCode = {
   /** `ReturnToLobby` before the game is over. */
   GameNotOver: 'GameNotOver',
   ReturnToLobbyFailed: 'ReturnToLobbyFailed',
+  InvalidAudioMode: 'InvalidAudioMode',
 } as const;
 
 export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];
@@ -411,6 +430,7 @@ export interface HubEventMap {
   PlayerReadyChanged: PlayerReadyChangedEvent;
   PlayerNameChanged: PlayerNameChangedEvent;
   HostChanged: HostChangedEvent;
+  AudioModeChanged: AudioModeChangedEvent;
   GameStarted: GameStartedEvent;
   TurnStarted: TurnStartedEvent;
   AudioReady: AudioReadyEvent;

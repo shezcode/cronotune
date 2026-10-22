@@ -4,6 +4,7 @@ import { Subject } from 'rxjs';
 import { GameStore } from './game.store';
 import { SignalrService } from '../core/realtime/signalr.service';
 import {
+  AudioMode,
   Card,
   GameErrorCode,
   GameStartedEvent,
@@ -39,7 +40,15 @@ const seat = (
   players: PlayerDto[],
   hostPlayerId: string | null,
   playerId = ME,
-): void => store.applyJoin({ sessionId: 's', playerId, hostPlayerId, players } satisfies JoinRoomResponse);
+  audioMode: AudioMode = 'AllDevices',
+): void =>
+  store.applyJoin({
+    sessionId: 's',
+    playerId,
+    hostPlayerId,
+    players,
+    audioMode,
+  } satisfies JoinRoomResponse);
 
 function setup() {
   const subjects = new Map<HubEventName, Subject<unknown>>(
@@ -86,6 +95,7 @@ const snapshotOfMyTurn = (roundNumber = 3): GameStateEvent => ({
   ],
   currentRound: { activePlayerId: ME, roundNumber, deadlineUtc: '2026-01-01T00:00:45Z' },
   audioToken: 'live',
+  audioMode: 'AllDevices',
 });
 
 describe('GameStore', () => {
@@ -187,6 +197,52 @@ describe('GameStore', () => {
         player('c', 2),
       ], ME);
       expect(store.readyCount()).toBe(1);
+    });
+  });
+
+  describe('audio mode', () => {
+    it('comes from the join response and follows AudioModeChanged', () => {
+      const { store, emit } = setup();
+      expect(store.audioMode()).toBe('AllDevices');
+      seat(store, [player(ME, 0)], ME, ME, 'ActivePlayerOnly');
+      expect(store.audioMode()).toBe('ActivePlayerOnly');
+
+      emit('AudioModeChanged', { mode: 'AllDevices' });
+      expect(store.audioMode()).toBe('AllDevices');
+    });
+
+    it('a reconnect snapshot restores it', () => {
+      const { store, emit } = setup();
+      emit('GameState', { ...snapshotOfMyTurn(), audioMode: 'ActivePlayerOnly' });
+      expect(store.audioMode()).toBe('ActivePlayerOnly');
+    });
+
+    it('every device plays in AllDevices', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn(BOT));
+      expect(store.playsAudioHere()).toBe(true);
+    });
+
+    it("in ActivePlayerOnly only the active player's device plays, through to the placement", () => {
+      const { store, emit } = setup();
+      seat(store, [player(ME, 0), player(BOT, 1)], BOT, ME, 'ActivePlayerOnly');
+      emit('GameStarted', started());
+
+      emit('TurnStarted', turn(BOT));
+      expect(store.playsAudioHere()).toBe(false);
+
+      emit('TurnStarted', turn(ME, 2));
+      expect(store.playsAudioHere()).toBe(true);
+      emit('PlacementLocked', { playerId: ME, lowerBoundYear: 1990, upperBoundYear: null });
+      expect(store.playsAudioHere()).toBe(true);
+    });
+
+    it('reset goes back to AllDevices', () => {
+      const { store } = setup();
+      seat(store, [player(ME, 0)], ME, ME, 'ActivePlayerOnly');
+      store.reset();
+      expect(store.audioMode()).toBe('AllDevices');
     });
   });
 
@@ -594,6 +650,7 @@ describe('GameStore', () => {
       ],
       currentRound: { activePlayerId: BOT, roundNumber: 4, deadlineUtc: '2026-01-01T00:01:00Z' },
       audioToken: 'live',
+      audioMode: 'AllDevices',
     });
 
     it('replaces the whole projection', () => {

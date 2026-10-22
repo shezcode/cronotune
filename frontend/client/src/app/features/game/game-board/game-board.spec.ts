@@ -6,7 +6,15 @@ import { GameBoard } from './game-board';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { RoomsApi } from '../../../core/api/rooms.api';
-import { GameErrorCode, GameStateEvent, HubEvent, HubEventMap, HubEventName, RoundResolvedEvent } from '../../../core/api/contract';
+import {
+  AudioMode,
+  GameErrorCode,
+  GameStateEvent,
+  HubEvent,
+  HubEventMap,
+  HubEventName,
+  RoundResolvedEvent,
+} from '../../../core/api/contract';
 
 const player = (playerId: string, turnOrder: number) => ({
   playerId,
@@ -28,6 +36,7 @@ const snapshot = (currentRound: GameStateEvent['currentRound'] = null): GameStat
   ],
   currentRound,
   audioToken: currentRound ? 'tok' : null,
+  audioMode: 'AllDevices',
 });
 
 const resolved: RoundResolvedEvent = {
@@ -38,7 +47,12 @@ const resolved: RoundResolvedEvent = {
   tokenAwarded: false,
 };
 
-async function setup({ seated = true, status = 'InProgress', roomGone = false } = {}) {
+async function setup({
+  seated = true,
+  status = 'InProgress',
+  roomGone = false,
+  audioMode = 'AllDevices' as AudioMode,
+} = {}) {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   const subjects = new Map<HubEventName, Subject<unknown>>(
@@ -69,7 +83,7 @@ async function setup({ seated = true, status = 'InProgress', roomGone = false } 
     ],
   });
   const store = TestBed.inject(GameStore);
-  if (seated) store.applyJoin({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [] });
+  if (seated) store.applyJoin({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [], audioMode });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
 
@@ -215,6 +229,34 @@ describe('GameBoard', () => {
     // My turn again: interactive again.
     await turn('me', 3);
     expect(zones().every((z) => !z.disabled)).toBe(true);
+  });
+
+  describe('in ActivePlayerOnly', () => {
+    it("plays only on the active player's device", async () => {
+      const { emit, settle, startGame, turn, el } = await setup({ audioMode: 'ActivePlayerOnly' });
+      await startGame();
+
+      await turn('bot');
+      emit('AudioReady', { audioToken: 'tok-1' });
+      await settle();
+      expect(el.querySelector('app-audio-player')).toBeNull();
+
+      await turn('me', 2);
+      emit('AudioReady', { audioToken: 'tok-2' });
+      await settle();
+      expect(el.querySelector('audio')!.getAttribute('src')).toContain('/api/audio/tok-2');
+    });
+
+    it("a reconnect during someone else's turn mounts no player", async () => {
+      const { emit, settle, el } = await setup();
+      emit('GameState', {
+        ...snapshot({ activePlayerId: 'bot', roundNumber: 2, deadlineUtc: '2099-01-01T00:00:45Z' }),
+        audioMode: 'ActivePlayerOnly',
+      });
+      await settle();
+
+      expect(el.querySelector('app-audio-player')).toBeNull();
+    });
   });
 
   it('shows nothing about the track before RoundResolved', async () => {

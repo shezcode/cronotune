@@ -41,6 +41,9 @@ public sealed class GameSession
 
     public required int TargetCards { get; init; }
 
+    // Chosen by the host in the lobby; a return to the lobby keeps it for the next game.
+    public AudioMode AudioMode { get; set; } = AudioMode.AllDevices;
+
     public GamePhase Phase { get; set; } = GamePhase.Lobby;
 
     // Set by the registry when the room is dropped; work that waited for the lock checks it before running.
