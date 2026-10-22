@@ -13,6 +13,11 @@ const OUTSIDE_ROOM_CODE_ALPHABET = /[^A-HJ-NP-Z2-9]/g;
 /** The /play query parameter that prefills the join form: the Lobby's invite link writes it, /play reads it. */
 export const JOIN_CODE_PARAM = 'code';
 
+/** The /play link that opens the join screen with `code` filled in, on `origin`. */
+export function joinLink(origin: string, code: string): string {
+  return `${origin}/play?${JOIN_CODE_PARAM}=${encodeURIComponent(code)}`;
+}
+
 /** Keeps a typed, pasted or linked room code inside the server's alphabet and length. */
 export function normaliseRoomCode(raw: string): string {
   return raw.toUpperCase().replace(OUTSIDE_ROOM_CODE_ALPHABET, '').slice(0, ROOM_CODE_LENGTH);

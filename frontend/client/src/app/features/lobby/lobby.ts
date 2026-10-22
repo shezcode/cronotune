@@ -12,7 +12,7 @@ import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
-import { JOIN_CODE_PARAM } from '../play/room-code-input';
+import { joinLink } from '../play/room-code-input';
 import { PlayerNameEditor } from './player-name-editor';
 
 /** Players needed ready before the host may start (spec §7.1; the server stays authoritative). */
@@ -209,8 +209,7 @@ export class Lobby implements OnInit {
   /** The room code plus a link to the join screen with it filled in, on this origin (ADR-0009). */
   private invite(): string {
     const code = this.roomCode();
-    const link = `${this.document.location.origin}/play?${JOIN_CODE_PARAM}=${code}`;
-    return `Join my Hitster game! Code: ${code} — ${link}`;
+    return `Join my Hitster game! Code: ${code} — ${joinLink(this.document.location.origin, code)}`;
   }
 
   protected toggleReady(): Promise<void> {
