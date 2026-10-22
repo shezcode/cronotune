@@ -4,25 +4,70 @@ import { Subject } from 'rxjs';
 import { Results } from './results';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
-import { HubEvent, HubEventMap, HubEventName } from '../../../core/api/contract';
+import { RoomsApi } from '../../../core/api/rooms.api';
+import { HubEvent, HubEventMap, HubEventName, RoomStatus } from '../../../core/api/contract';
+import { ToastService } from '../../../shared/ui/toast/toast.service';
 
-async function setup({ amHost = true } = {}) {
+const ME = { playerId: 'me', displayName: 'Me', turnOrder: 0, isConnected: true, isReady: true };
+
+interface SetupOptions {
+  amHost?: boolean;
+  /** The results page itself was refreshed: the store is empty and nothing is connected. */
+  refreshed?: boolean;
+  status?: RoomStatus;
+  /** `GET /api/rooms/:code` fails: the room is gone or the server is unreachable. */
+  roomGone?: boolean;
+}
+
+async function setup({ amHost = true, refreshed = false, status = 'Finished', roomGone = false }: SetupOptions = {}) {
   const subjects = new Map<HubEventName, Subject<unknown>>(
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
   );
   const hub = {
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
+    connect: vi.fn().mockResolvedValue(undefined),
+    joinRoom: vi.fn().mockResolvedValue(undefined),
+    isInRoom: vi.fn(() => false),
+    room: vi.fn(() => null),
     disconnect: vi.fn().mockResolvedValue(undefined),
     returnToLobby: vi.fn().mockResolvedValue(undefined),
   };
+  const rooms = {
+    lobby: roomGone ? vi.fn().mockRejectedValue(new Error('404')) : vi.fn().mockResolvedValue({ status }),
+    join: vi.fn().mockResolvedValue({
+      sessionId: 's',
+      playerId: 'me',
+      hostPlayerId: amHost ? 'me' : 'ann',
+      players: [ME],
+      audioMode: 'AllDevices',
+      deckId: 'deck-en',
+    }),
+  };
+  const toasts = { show: vi.fn() };
   TestBed.configureTestingModule({
     imports: [Results],
     providers: [
       provideRouter([]),
       { provide: SignalrService, useValue: hub },
+      { provide: RoomsApi, useValue: rooms },
+      { provide: ToastService, useValue: toasts },
     ],
   });
   const store = TestBed.inject(GameStore);
+  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
+  const render = async () => {
+    const fixture = TestBed.createComponent(Results);
+    fixture.componentRef.setInput('roomCode', 'ABC234');
+    await fixture.whenStable();
+    return fixture;
+  };
+  const rendered = async () => {
+    const fixture = await render();
+    return { fixture, el: fixture.nativeElement as HTMLElement, hub, rooms, toasts, store, navigate, emit };
+  };
+  if (refreshed) return rendered();
+
   store.applyJoin({
     sessionId: 's',
     playerId: 'me',
@@ -31,21 +76,16 @@ async function setup({ amHost = true } = {}) {
     audioMode: 'AllDevices',
     deckId: 'deck-en',
   });
-  const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-  const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
   emit('GameStarted', {
     players: [
-      { playerId: 'me', displayName: 'Me', turnOrder: 0, isConnected: true, isReady: true },
+      ME,
       { playerId: 'ann', displayName: 'Ann', turnOrder: 1, isConnected: true, isReady: true },
     ],
     turnOrder: ['me', 'ann'],
     hostPlayerId: amHost ? 'me' : 'ann',
     startingCards: [],
   });
-  const fixture = TestBed.createComponent(Results);
-  fixture.componentRef.setInput('roomCode', 'ABC234');
-  await fixture.whenStable();
-  return { fixture, el: fixture.nativeElement as HTMLElement, hub, store, navigate, emit };
+  return rendered();
 }
 
 describe('Results', () => {
@@ -214,6 +254,78 @@ describe('Results', () => {
       await fixture.whenStable();
 
       expect(el.querySelector('[role="alert"]')?.textContent).toContain('Could not reach');
+    });
+  });
+
+  describe('after the results page itself is refreshed', () => {
+    it('takes its seat again over REST and the hub', async () => {
+      const { hub, rooms } = await setup({ refreshed: true });
+
+      expect(rooms.join).toHaveBeenCalledWith('ABC234');
+      expect(hub.connect).toHaveBeenCalled();
+      expect(hub.joinRoom).toHaveBeenCalledWith('ABC234');
+    });
+
+    it('gives the host the "Back to lobby" button again', async () => {
+      const { fixture, el } = await setup({ refreshed: true });
+      await fixture.whenStable();
+
+      expect(el.querySelector('[data-testid="back-to-lobby"]')).not.toBeNull();
+    });
+
+    it('follows the room back to the lobby', async () => {
+      const { fixture, emit, navigate } = await setup({ refreshed: true, amHost: false });
+      emit('ReturnedToLobby', {});
+      await fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
+    });
+
+    it('says the standings are not available, even after the rejoin sends a game snapshot', async () => {
+      const { fixture, el, emit, store } = await setup({ refreshed: true });
+      emit('GameState', {
+        players: [ME],
+        turnOrder: ['me'],
+        hostPlayerId: 'me',
+        currentRound: null,
+        tokens: { me: 2 },
+        timelines: [{ playerId: 'me', cards: [] }],
+        audioMode: 'AllDevices',
+        deckId: 'deck-en',
+      });
+      await fixture.whenStable();
+
+      expect(store.phase()).toBe('ended');
+      expect(el.textContent).toContain('not available');
+    });
+
+    it('shows an abandoned game as abandoned', async () => {
+      const { el } = await setup({ refreshed: true, status: 'Abandoned' });
+
+      expect(el.querySelector('[data-testid="abandoned"]')).not.toBeNull();
+    });
+
+    it('goes straight to the lobby when the room is already back there, without joining here', async () => {
+      const { rooms, hub, navigate } = await setup({ refreshed: true, status: 'Lobby' });
+
+      expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
+      expect(rooms.join).not.toHaveBeenCalled();
+      expect(hub.joinRoom).not.toHaveBeenCalled();
+    });
+
+    it('says so when the room cannot be reached', async () => {
+      const { rooms, toasts } = await setup({ refreshed: true, roomGone: true });
+
+      expect(rooms.join).not.toHaveBeenCalled();
+      expect(toasts.show).toHaveBeenCalledWith(expect.stringContaining('Could not'), { kind: 'error' });
+    });
+
+    it('does not join again when the store still holds the seat (the game board handed over)', async () => {
+      const { rooms, hub } = await setup();
+
+      expect(rooms.lobby).not.toHaveBeenCalled();
+      expect(rooms.join).not.toHaveBeenCalled();
+      expect(hub.joinRoom).not.toHaveBeenCalled();
     });
   });
 });
