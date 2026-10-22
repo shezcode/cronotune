@@ -109,7 +109,7 @@ describe('Lobby', () => {
       await settle();
 
       expect(writeText).toHaveBeenCalledWith(invite('NEW456'));
-      expect(el.querySelector('[role="status"]')?.textContent).toContain('Invite copied to clipboard.');
+      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('Invite copied to clipboard.');
     });
 
     it('shows a manual-copy fallback on rejection and allows retrying', async () => {
@@ -120,12 +120,12 @@ describe('Lobby', () => {
 
       button.click();
       await settle();
-      expect(el.querySelector('[role="status"]')?.textContent).toContain('copy it manually');
+      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('copy it manually');
       expect(button.disabled).toBe(false);
 
       button.click();
       await settle();
-      expect(el.querySelector('[role="status"]')?.textContent).toContain('Invite copied to clipboard.');
+      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('Invite copied to clipboard.');
     });
 
     it('shows the manual-copy fallback when the clipboard API is unavailable', async () => {
@@ -135,7 +135,7 @@ describe('Lobby', () => {
       el.querySelector<HTMLButtonElement>('[data-testid="copy-invite"]')!.click();
       await settle();
 
-      expect(el.querySelector('[role="status"]')?.textContent).toContain('copy it manually');
+      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('copy it manually');
     });
   });
 
@@ -391,11 +391,13 @@ describe('Lobby', () => {
     expect(audio.unlock).toHaveBeenCalled();
   });
 
-  it('leaving tells the hub, clears the store and goes home', async () => {
+  it('leaving from the header menu tells the hub, clears the store and goes home', async () => {
     const { el, hub, store, navigate, settle } = await setup();
     seat(store, [player('me', 0)], 'me');
     await settle();
 
+    el.querySelector<HTMLButtonElement>('[data-testid="menu-toggle"]')!.click();
+    await settle();
     el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
     await settle();
 
