@@ -253,6 +253,8 @@ export class Lobby implements OnInit {
     } catch {
       // not connected: nothing to leave
     }
+    // The next room may be joined as someone else (a guest who logs in), so don't keep this connection.
+    await this.hub.disconnect();
     await this.home();
   }
 

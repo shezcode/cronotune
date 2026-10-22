@@ -16,10 +16,14 @@ function setup(apiBase = '') {
   const second = new FakeHubConnection();
   const created: HubConnectionOptions[] = [];
   const token = signal<string | null>('tok-1');
+  const identityId = signal<string | null>('guest-1');
   TestBed.configureTestingModule({
     providers: [
       { provide: API_BASE, useValue: apiBase },
-      { provide: AuthService, useValue: { freshToken: async () => token() } },
+      {
+        provide: AuthService,
+        useValue: { freshToken: async () => token(), currentPlayerId: identityId.asReadonly() },
+      },
       {
         provide: HUB_CONNECTION_FACTORY,
         useValue: (options: HubConnectionOptions) => {
@@ -29,7 +33,7 @@ function setup(apiBase = '') {
       },
     ],
   });
-  return { service: TestBed.inject(SignalrService), connection, second, created, token };
+  return { service: TestBed.inject(SignalrService), connection, second, created, token, identityId };
 }
 
 describe('SignalrService', () => {
@@ -223,6 +227,21 @@ describe('SignalrService', () => {
       expect(service.connectionState()).toBe('connected');
     });
 
+    it('forgets the room when the identity changes meanwhile (logged out or in)', async () => {
+      const { service, connection, created, identityId } = setup();
+      await service.connect();
+      await service.joinRoom('ABC123');
+      connection.simulateClosed();
+
+      identityId.set(null);
+      TestBed.tick();
+      setVisibility('visible');
+      await flush();
+
+      expect(created).toHaveLength(1);
+      expect(service.room()).toBeNull();
+    });
+
     it.each([
       ['leaving the room', (service: SignalrService) => service.leaveRoom()],
       ['disconnecting on purpose', (service: SignalrService) => service.disconnect()],
@@ -293,6 +312,46 @@ describe('SignalrService', () => {
     });
   });
 
+  describe('when the auth identity changes (the connection is authenticated as whoever opened it)', () => {
+    it('connect() replaces a connection opened as someone else, and forgets their room', async () => {
+      const { service, connection, second, created, identityId } = setup();
+      await service.connect();
+      await service.joinRoom('ABC123');
+
+      identityId.set('user-1');
+      await service.connect();
+
+      expect(connection.stopped).toBe(true);
+      expect(created).toHaveLength(2);
+      expect(second.started).toBe(true);
+      expect(service.room()).toBeNull();
+      expect(service.connectionState()).toBe('connected');
+    });
+
+    it('keeps the connection when only the token is renewed', async () => {
+      const { service, connection, created, token } = setup();
+      await service.connect();
+
+      token.set('tok-2');
+      TestBed.tick();
+      await service.connect();
+
+      expect(connection.stopped).toBe(false);
+      expect(created).toHaveLength(1);
+    });
+
+    it('stops the connection on logout, without waiting for the next connect()', async () => {
+      const { service, connection, identityId } = setup();
+      await service.connect();
+
+      identityId.set(null);
+      TestBed.tick();
+
+      expect(connection.stopped).toBe(true);
+      expect(service.connectionState()).toBe('disconnected');
+    });
+  });
+
   it('disconnect() stops the connection and allows a fresh connect()', async () => {
     const { service, connection, created } = setup();
     await service.connect();
@@ -303,6 +362,64 @@ describe('SignalrService', () => {
 
     await service.connect();
     expect(created).toHaveLength(2);
+  });
+});
+
+describe('SignalrService across a guest leaving a room and logging in', () => {
+  it('joins the next room as the user, on a fresh connection', async () => {
+    const items = new Map<string, string>();
+    const created: HubConnectionOptions[] = [];
+    const connections: FakeHubConnection[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: API_BASE, useValue: '' },
+        {
+          provide: SESSION_STORAGE,
+          useValue: {
+            getItem: (key: string) => items.get(key) ?? null,
+            setItem: (key: string, value: string) => void items.set(key, value),
+            removeItem: (key: string) => void items.delete(key),
+          },
+        },
+        {
+          provide: HUB_CONNECTION_FACTORY,
+          useValue: (options: HubConnectionOptions) => {
+            created.push(options);
+            connections.push(new FakeHubConnection());
+            return connections.at(-1)!;
+          },
+        },
+      ],
+    });
+    const auth = TestBed.inject(AuthService);
+    const hub = TestBed.inject(SignalrService);
+    const http = TestBed.inject(HttpTestingController);
+    const jwt = `h.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 }))}.s`;
+
+    const guest = auth.bootstrapGuest();
+    http.expectOne('/api/auth/guest').flush({ token: 'guest-tok', playerId: 'g1', displayName: 'Guest' });
+    await guest;
+    await hub.connect();
+    await hub.joinRoom('ABC123');
+    await hub.leaveRoom();
+
+    const login = auth.login('ann@example.com', 'pw');
+    http.expectOne('/api/auth/login').flush({
+      accessToken: jwt,
+      refreshToken: 'r1',
+      user: { id: 'u1', displayName: 'Ann' },
+    });
+    await login;
+    await hub.connect();
+    await hub.joinRoom('XYZ789');
+
+    expect(connections).toHaveLength(2);
+    expect(connections[0].stopped).toBe(true);
+    expect(await created[1].accessTokenFactory()).toBe(jwt);
+    expect(connections[1].invocations).toEqual([{ method: 'JoinRoom', args: [{ roomCode: 'XYZ789' }] }]);
+    http.verify();
   });
 });
 

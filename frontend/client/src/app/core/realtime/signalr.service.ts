@@ -1,4 +1,4 @@
-import { DOCUMENT, inject, Service, signal } from '@angular/core';
+import { DOCUMENT, effect, inject, Service, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { API_BASE } from '../api/api-base';
 import {
@@ -29,6 +29,8 @@ export class SignalrService {
   private readonly document = inject(DOCUMENT);
 
   private connection: HubConnectionLike | null = null;
+  /** The Identity id `connection` was opened as: the server seats whoever opened it, token renewals aside. */
+  private connectedAs: string | null = null;
   private connecting: Promise<void> | null = null;
   private currentRoom: RoomCode | null = null;
   private stopWaitingForTab: (() => void) | null = null;
@@ -40,12 +42,20 @@ export class SignalrService {
   private readonly state = signal<HubConnectionStatus>('disconnected');
   readonly connectionState = this.state.asReadonly();
 
+  constructor() {
+    // A logout, or a log-in over a guest, leaves the socket (or the room it would resume) as the previous identity.
+    effect(() => {
+      if (this.heldBySomeoneElse()) void this.disconnect();
+    });
+  }
+
   on<K extends HubEventName>(name: K): Observable<HubEventMap[K]> {
     return (this.streams.get(name) as Subject<HubEventMap[K]>).asObservable();
   }
 
-  connect(): Promise<void> {
-    if (this.connection) return Promise.resolve();
+  async connect(): Promise<void> {
+    if (this.heldBySomeoneElse()) await this.disconnect();
+    if (this.connection) return;
     this.connecting ??= this.open().finally(() => (this.connecting = null));
     return this.connecting;
   }
@@ -156,6 +166,8 @@ export class SignalrService {
       if (wasCurrent && this.currentRoom) this.resumeWhenVisible();
     });
 
+    // start() asks for the token, so this is who the server will see
+    const identityId = this.auth.currentPlayerId();
     this.state.set('connecting');
     try {
       await connection.start();
@@ -164,7 +176,17 @@ export class SignalrService {
       throw error;
     }
     this.connection = connection;
+    this.connectedAs = identityId;
     this.state.set('connected');
+  }
+
+  /**
+   * An open connection, or a room waiting to be resumed, that belongs to another identity than the session's.
+   * Reads the session's Identity id, so the effect re-runs when it changes.
+   */
+  private heldBySomeoneElse(): boolean {
+    const identityId = this.auth.currentPlayerId();
+    return (this.connection !== null || this.currentRoom !== null) && this.connectedAs !== identityId;
   }
 
   private resumeWhenVisible(): void {

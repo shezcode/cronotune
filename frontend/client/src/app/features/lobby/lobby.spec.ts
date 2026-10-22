@@ -389,7 +389,7 @@ describe('Lobby', () => {
     });
   });
 
-  it('leaving from the header menu tells the hub, clears the store and goes home', async () => {
+  it('leaving from the header menu tells the hub, drops the connection, clears the store and goes home', async () => {
     const { el, hub, store, navigate, settle } = await setup();
     seat(store, [player('me', 0)], 'me');
     await settle();
@@ -400,6 +400,7 @@ describe('Lobby', () => {
     await settle();
 
     expect(hub.leaveRoom).toHaveBeenCalled();
+    expect(hub.disconnect).toHaveBeenCalled();
     expect(store.players()).toEqual([]);
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
