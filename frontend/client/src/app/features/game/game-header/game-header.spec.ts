@@ -38,7 +38,6 @@ async function setup() {
     deckId: 'deck-en',
   });
   const fixture = TestBed.createComponent(GameHeader);
-  fixture.componentRef.setInput('roomCode', 'KX7Q');
   const left = vi.fn();
   fixture.componentInstance.leave.subscribe(left);
   await fixture.whenStable();
@@ -61,14 +60,12 @@ async function setup() {
 }
 
 describe('GameHeader', () => {
-  it('shows the room code and names whose turn it is', async () => {
+  it('names whose turn it is, without the room code', async () => {
     const { status, startTurn } = await setup();
     await startTurn('maya');
 
-    expect(status().querySelector('.visually-hidden')!.textContent).toBe(
-      "Room KX7Q. Maya's turn.",
-    );
-    expect(status().querySelector('[data-testid="header-room-code"]')!.textContent).toBe('KX7Q');
+    expect(status().querySelector('.visually-hidden')!.textContent).toBe("Maya's turn.");
+    expect(status().querySelector('[data-testid="header-room-code"]')).toBeNull();
     expect(status().querySelector('[data-testid="turn-name"]')!.textContent).toBe('Maya');
     expect(status().querySelector('.avatar')!.textContent!.trim()).toBe('M');
     expect(status().querySelector('.avatar')!.classList).not.toContain('mine');
@@ -78,7 +75,7 @@ describe('GameHeader', () => {
     const { status, startTurn } = await setup();
     await startTurn('me');
 
-    expect(status().querySelector('.visually-hidden')!.textContent).toBe('Room KX7Q. Your turn.');
+    expect(status().querySelector('.visually-hidden')!.textContent).toBe('Your turn.');
     expect(status().querySelector('[data-testid="turn-name"]')!.textContent).toBe('Your turn');
     expect(status().querySelector('.avatar')!.classList).toContain('mine');
   });
@@ -98,7 +95,7 @@ describe('GameHeader', () => {
       awardedToPlayerId: 'me',
       tokenAwarded: false,
     });
-    expect(status().querySelector('.visually-hidden')!.textContent).toBe('Room KX7Q. Your turn.');
+    expect(status().querySelector('.visually-hidden')!.textContent).toBe('Your turn.');
   });
 
   it('shows no turn owner between turns', async () => {
@@ -106,7 +103,7 @@ describe('GameHeader', () => {
 
     expect(status().querySelector('.avatar')).toBeNull();
     expect(status().querySelector('[data-testid="turn-name"]')!.textContent).toBe('–');
-    expect(status().querySelector('.visually-hidden')!.textContent).toBe('Room KX7Q.');
+    expect(status().querySelector('.visually-hidden')!.textContent).toBe('');
   });
 
   it('opens and closes the menu from its toggle', async () => {

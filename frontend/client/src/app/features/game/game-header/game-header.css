@@ -70,33 +70,6 @@
   line-height: 1;
 }
 
-/*
- * On a phone the bar is too narrow for both, so the turn gets the room and the code shows only from tablet
- * width up. Screen readers still hear it in the status label.
- */
-.code {
-  flex: none;
-  display: none;
-  align-content: center;
-  gap: 2px;
-  padding: 0 var(--space-2);
-  background: var(--accent-yellow);
-  border-right: var(--border);
-}
-
-@media (min-width: 48rem) {
-  .code {
-    display: grid;
-  }
-}
-
-.code .value {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  line-height: 1;
-  letter-spacing: 0.12em;
-}
-
 .turn {
   flex: 1;
   min-width: 0;

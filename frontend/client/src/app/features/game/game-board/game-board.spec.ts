@@ -346,12 +346,12 @@ describe('GameBoard', () => {
     expect(store.lastError()).toBeNull();
   });
 
-  it('shows the room code and whose turn it is in the header', async () => {
+  it('shows whose turn it is in the header, but not the room code', async () => {
     const { el, startGame, turn } = await setup();
     await startGame();
     await turn('bot');
 
-    expect(el.querySelector('[data-testid="header-room-code"]')?.textContent).toBe('ABC123');
+    expect(el.querySelector('[data-testid="header-room-code"]')).toBeNull();
     expect(el.querySelector('[data-testid="turn-name"]')?.textContent).toBe('BOT');
   });
 

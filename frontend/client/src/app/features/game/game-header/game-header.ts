@@ -3,7 +3,6 @@ import {
   computed,
   ElementRef,
   inject,
-  input,
   output,
   signal,
   viewChild,
@@ -12,8 +11,8 @@ import { RouterLink } from '@angular/router';
 import { GameStore } from '../../../state/game.store';
 
 /**
- * The game board's sticky header on one line: the wordmark, the room's status (whose turn it is, and the
- * room code from tablet width up) and a menu with the rules and leaving the game.
+ * The game board's sticky header on one line: the wordmark, whose turn it is and a menu with the rules and
+ * leaving the game.
  */
 @Component({
   selector: 'app-game-header',
@@ -27,10 +26,6 @@ import { GameStore } from '../../../state/game.store';
 
         <div class="status" role="status">
           <span class="visually-hidden">{{ statusLabel() }}</span>
-          <div class="code" aria-hidden="true">
-            <span class="label">Room</span>
-            <span class="value" data-testid="header-room-code">{{ roomCode() }}</span>
-          </div>
           <div class="turn" aria-hidden="true">
             @if (turnInitial(); as initial) {
               <span class="avatar" [class.mine]="myTurn()">{{ initial }}</span>
@@ -81,7 +76,6 @@ import { GameStore } from '../../../state/game.store';
   `,
 })
 export class GameHeader {
-  readonly roomCode = input.required<string>();
   /** The player asked to leave; the board owns disconnecting from the hub and going home. */
   readonly leave = output<void>();
 
@@ -104,10 +98,9 @@ export class GameHeader {
     this.myTurn() ? 'Your turn' : (this.activeName() ?? '–'),
   );
   protected readonly statusLabel = computed(() => {
-    const room = `Room ${this.roomCode()}.`;
-    if (this.myTurn()) return `${room} Your turn.`;
+    if (this.myTurn()) return 'Your turn.';
     const name = this.activeName();
-    return name ? `${room} ${name}'s turn.` : room;
+    return name ? `${name}'s turn.` : '';
   });
 
   protected close(refocus = false): void {
