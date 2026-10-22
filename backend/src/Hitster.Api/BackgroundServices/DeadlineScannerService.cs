@@ -30,8 +30,11 @@ public sealed class DeadlineScannerService(
                 cancellationToken.ThrowIfCancellationRequested();
                 if (_inFlight.ContainsKey(session.RoomCode))
                     continue;
-                // Seat grace clocks are read under the room lock, including while no turn deadline is due.
-                if (session.Phase is GamePhase.Ended or GamePhase.Abandoned && session.PendingCompletion is null)
+                // Seat grace clocks are read under the room lock, including while no turn deadline is due. A game
+                // that is over only needs the lock again to retry its completion or to be evicted.
+                if (session.Phase is GamePhase.Ended or GamePhase.Abandoned && session.PendingCompletion is null
+                    && DeadlineDecision.Evaluate(session.Phase, session.PhaseDeadline, session.LastActivityAt,
+                        time.GetUtcNow()) != DeadlineAction.EvictOver)
                     continue;
                 _inFlight.Add(session.RoomCode, ScanRoomAsync(session, cancellationToken));
             }

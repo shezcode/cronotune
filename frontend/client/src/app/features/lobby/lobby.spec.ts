@@ -257,6 +257,52 @@ describe('Lobby', () => {
       expect(start(el)!.disabled).toBe(false);
     });
 
+    it('stays disabled while any seat is not ready, as the server refuses the start (spec §7.1)', async () => {
+      const { store, el, settle, emit } = await setup();
+      seat(
+        store,
+        [player('me', 0, { isReady: true }), player('ann', 1, { isReady: true }), player('bob', 2)],
+        'me',
+      );
+      await settle();
+      expect(start(el)!.disabled).toBe(true);
+
+      emit('PlayerReadyChanged', { playerId: 'bob', ready: true });
+      await settle();
+      expect(start(el)!.disabled).toBe(false);
+    });
+
+    it('stays disabled while any seat is offline', async () => {
+      const { store, el, settle } = await setup();
+      seat(
+        store,
+        [
+          player('me', 0, { isReady: true }),
+          player('ann', 1, { isReady: true }),
+          player('bob', 2, { isReady: true, isConnected: false }),
+        ],
+        'me',
+      );
+      await settle();
+      expect(start(el)!.disabled).toBe(true);
+    });
+
+    it("shows the server's refusal", async () => {
+      const { store, el, hub, emit, settle } = await setup();
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })], 'me');
+      await settle();
+      // The server's GameError reaches the caller before its invocation completes.
+      hub.startGame.mockImplementation(async () =>
+        emit('GameError', { code: 'PlayersNotReady', message: 'Every player must be connected and ready.' }),
+      );
+
+      start(el)!.click();
+      await settle();
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Every player must be connected and ready.');
+      expect(store.lastError()).toBeNull();
+    });
+
     it('calls StartGame on the hub', async () => {
       const { store, el, hub, settle } = await setup();
       seat(store, [player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })], 'me');
@@ -389,7 +435,7 @@ describe('Lobby', () => {
     });
   });
 
-  it('leaving from the header menu tells the hub, clears the store and goes home', async () => {
+  it('leaving from the header menu tells the hub, drops the connection, clears the store and goes home', async () => {
     const { el, hub, store, navigate, settle } = await setup();
     seat(store, [player('me', 0)], 'me');
     await settle();
@@ -400,6 +446,7 @@ describe('Lobby', () => {
     await settle();
 
     expect(hub.leaveRoom).toHaveBeenCalled();
+    expect(hub.disconnect).toHaveBeenCalled();
     expect(store.players()).toEqual([]);
     expect(navigate).toHaveBeenCalledWith(['/']);
   });

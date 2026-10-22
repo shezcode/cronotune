@@ -1,11 +1,14 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Badge } from '../../../shared/ui/badge/badge';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { Panel, PanelTone } from '../../../shared/ui/panel/panel';
+import { RoomsApi } from '../../../core/api/rooms.api';
 import { SignalrService } from '../../../core/realtime/signalr.service';
+import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { GameStore } from '../../../state/game.store';
+import { RoomSession } from '../../../state/room-session';
 
 /** Results view: the server's final standings (the store never computes a winner). */
 @Component({
@@ -94,12 +97,15 @@ import { GameStore } from '../../../state/game.store';
     </main>
   `,
 })
-export class Results {
+export class Results implements OnInit {
   readonly roomCode = input.required<string>();
 
   protected readonly store = inject(GameStore);
   private readonly hub = inject(SignalrService);
+  private readonly rooms = inject(RoomsApi);
+  private readonly session = inject(RoomSession);
   private readonly router = inject(Router);
+  private readonly toasts = inject(ToastService);
 
   private readonly nameOf = (id: string | null) =>
     this.store.players().find((p) => p.playerId === id)?.displayName ?? 'Unknown player';
@@ -143,6 +149,11 @@ export class Results {
     });
   }
 
+  ngOnInit(): void {
+    // The game board hands over a seated store; only a refreshed results page starts empty.
+    if (this.store.myPlayerId() === null) void this.rejoin();
+  }
+
   protected async backToLobby(): Promise<void> {
     this.error.set(null);
     this.returning.set(true);
@@ -158,5 +169,24 @@ export class Results {
     await this.hub.disconnect();
     this.store.reset();
     await this.router.navigate(['/']);
+  }
+
+  /**
+   * Seat this tab again, as the game board does, so the host keeps the button and everyone follows
+   * `ReturnedToLobby`. A finished game's standings are not recoverable (spec §7.4), so the room's status is
+   * all there is to show; marking it ended first keeps the rejoin's GameState snapshot from reopening a round.
+   */
+  private async rejoin(): Promise<void> {
+    try {
+      const { status } = await this.rooms.lobby(this.roomCode());
+      if (status === 'Lobby') {
+        await this.router.navigate(['/lobby', this.roomCode()]);
+        return;
+      }
+      if (status === 'Finished' || status === 'Abandoned') this.store.markEnded(status);
+      await this.session.join(this.roomCode());
+    } catch {
+      this.toasts.show('Could not connect to the game server.', { kind: 'error' });
+    }
   }
 }

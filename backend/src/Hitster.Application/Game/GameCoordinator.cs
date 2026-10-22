@@ -475,6 +475,12 @@ public sealed class GameCoordinator(
             }
             var action = DeadlineDecision.Evaluate(
                 session.Phase, session.PhaseDeadline, session.LastActivityAt, time.GetUtcNow());
+            if (action == DeadlineAction.EvictOver)
+            {
+                // The audit row was final when the game ended, so there is nothing left to write.
+                sessions.Remove(roomCode);
+                return NoEvents;
+            }
             if (session.Phase == GamePhase.Lobby)
             {
                 var now = time.GetUtcNow();
@@ -704,6 +710,10 @@ public sealed class GameCoordinator(
         if (ended is not null)
         {
             session.PendingCompletion = null;
+            // The eviction clock runs from the end, even when the scanner ended the game with no client call.
+            session.LastActivityAt = time.GetUtcNow();
+            // Nothing draws again; a return to the lobby deals a new pile at the next StartGame.
+            session.DrawPile = null;
         }
         return published;
     }

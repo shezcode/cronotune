@@ -134,7 +134,8 @@ _Avoid_: confusing it with the Identity id.
 The pre-game phase of a room. Seats exist only in memory here; they reach Postgres when the game starts.
 A Seat joined over REST counts as disconnected until its owner attaches over the hub. An empty or idle
 Lobby is removed. Once a game is over, its Host can return the room to the Lobby: the players still there get
-fresh Seats (new Player ids) for the next game, under the same room code.
+fresh Seats (new Player ids) for the next game, under the same room code. A room whose game is over and
+that nobody returns to the Lobby is removed once idle for long enough.
 
 **Room code**:
 The short code that names a room. Players join by entering it, and it stays the same across games played

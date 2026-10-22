@@ -16,9 +16,6 @@ import { joinLink } from '../play/room-code-input';
 import { LobbyHeader } from './lobby-header';
 import { PlayerNameEditor } from './player-name-editor';
 
-/** Players needed ready before the host may start (spec §7.1; the server stays authoritative). */
-const MIN_READY = 2;
-
 const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
   AllDevices: 'every device',
   ActivePlayerOnly: 'only the device of the player whose turn it is',
@@ -115,7 +112,7 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
                     variant="primary"
                     size="lg"
                     data-testid="start"
-                    [disabled]="store.readyCount() < minReady"
+                    [disabled]="!store.canStart()"
                     (click)="start()"
                   >
                     Start game
@@ -177,7 +174,6 @@ export class Lobby implements OnInit {
 
   protected readonly copying = signal(false);
   protected readonly copyFeedback = signal<string | null>(null);
-  protected readonly minReady = MIN_READY;
   protected readonly audioModes = Object.entries(AUDIO_MODE_LABELS).map(([mode, label]) => ({
     mode: mode as AudioMode,
     label,
@@ -253,6 +249,8 @@ export class Lobby implements OnInit {
     } catch {
       // not connected: nothing to leave
     }
+    // The next room may be joined as someone else (a guest who logs in), so don't keep this connection.
+    await this.hub.disconnect();
     await this.home();
   }
 
@@ -289,8 +287,15 @@ export class Lobby implements OnInit {
 
   private async call(action: () => Promise<void>): Promise<void> {
     this.error.set(null);
+    this.store.clearError();
     try {
       await action();
+      // A refusal reaches the caller as a GameError before the invocation completes.
+      const failure = this.store.lastError();
+      if (failure) {
+        this.error.set(failure.message);
+        this.store.clearError();
+      }
     } catch {
       this.error.set('Could not reach the game server. Try again.');
     }

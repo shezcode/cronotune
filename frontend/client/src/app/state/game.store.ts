@@ -24,6 +24,9 @@ export type GamePhase = 'lobby' | 'awaitingPlacement' | 'placementLocked' | 'rev
  */
 export type RoundState = CurrentRound;
 
+/** Seats a game needs (spec §7.1). */
+const MIN_PLAYERS = 2;
+
 /** What the server sends when too few seats stayed connected: no winner and no standings. */
 const ABANDONED: GameEndedEvent = { winnerId: null, finalStandings: [] };
 
@@ -127,6 +130,13 @@ export class GameStore {
   readonly host = this._hostPlayerId.asReadonly();
   readonly amHost = computed(() => this.host() !== null && this.host() === this.myPlayerId());
   readonly readyCount = computed(() => this._players().filter((p) => p.isConnected && p.isReady).length);
+  /**
+   * The room is ready to start: at least two seats, every one connected and ready. The server's own rule
+   * (spec §7.1), mirrored so the host is not offered a start it would refuse. Says nothing about who is host.
+   */
+  readonly canStart = computed(
+    () => this._players().length >= MIN_PLAYERS && this.readyCount() === this._players().length,
+  );
 
   constructor() {
     const on = <T>(stream: Observable<T>, handler: (payload: T) => void) =>
@@ -162,6 +172,7 @@ export class GameStore {
       this._tokens.set(Object.fromEntries(e.players.map((p) => [p.playerId, 0])));
       this._gameStarted.set(true);
       this._result.set(null);
+      this._error.set(null); // a lobby refusal (PlayersNotReady) is moot now
       this._returnedToLobby.set(false);
     });
     on(this.hub.on('TurnStarted'), (e) => {

@@ -54,8 +54,9 @@ public sealed class GameSession
         internal set => _isRemoved = value;
     }
 
-    // When the registry last added the room or ran work under its lock. Lobby idle expiry reads it (step 6.4) without
-    // the lock, so it is held as one 64-bit value: a DateTimeOffset is 16 bytes and a read could tear.
+    // When the registry last added the room or ran work under its lock, or when its game ended. Lobby idle expiry and
+    // the eviction of a room whose game is over read it (step 6.4) without the lock, so it is held as one 64-bit
+    // value: a DateTimeOffset is 16 bytes and a read could tear.
     public DateTimeOffset LastActivityAt
     {
         get => new(Volatile.Read(ref _lastActivityUtcTicks), TimeSpan.Zero);
