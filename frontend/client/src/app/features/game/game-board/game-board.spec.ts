@@ -37,6 +37,7 @@ const snapshot = (currentRound: GameStateEvent['currentRound'] = null): GameStat
   currentRound,
   audioToken: currentRound ? 'tok' : null,
   audioMode: 'AllDevices',
+  deckId: 'deck-en',
 });
 
 const resolved: RoundResolvedEvent = {
@@ -62,6 +63,8 @@ async function setup({
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
     connect: vi.fn().mockResolvedValue(undefined),
     joinRoom: vi.fn().mockResolvedValue(undefined),
+    isInRoom: vi.fn(() => false),
+    room: vi.fn(() => null),
     disconnect: vi.fn().mockResolvedValue(undefined),
     submitPlacement: vi.fn().mockResolvedValue(undefined),
     submitGuess: vi.fn().mockResolvedValue(undefined),

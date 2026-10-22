@@ -211,7 +211,7 @@ public sealed class GameSession
         seat.IsConnected = false;
     }
 
-    // Game grace clocks, read only under the room lock by the shared deadline scanner.
+    // Reconnect grace clocks, in the lobby as in a game; read only under the room lock by the shared deadline scanner.
     public void StartReconnectGrace(GamePlayer seat, DateTimeOffset now) =>
         _disconnectedSince.TryAdd(seat.Id, now);
 

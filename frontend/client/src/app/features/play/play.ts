@@ -17,7 +17,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { RoomCode } from '../../core/api/contract';
-import { GameStore } from '../../state/game.store';
+import { RoomSession } from '../../state/room-session';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Button } from '../../shared/ui/button/button';
@@ -118,7 +118,7 @@ export class Play implements OnInit {
 
   private readonly auth = inject(AuthService);
   private readonly rooms = inject(RoomsApi);
-  private readonly store = inject(GameStore);
+  private readonly session = inject(RoomSession);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly joinPanel = viewChild.required<ElementRef<HTMLElement>>('joinPanel');
@@ -213,9 +213,7 @@ export class Play implements OnInit {
   }
 
   private async enter(roomCode: RoomCode): Promise<void> {
-    const joined = await this.rooms.join(roomCode);
-    this.store.reset();
-    this.store.applyJoin(joined);
+    await this.session.join(roomCode, { fresh: true });
     await this.router.navigate(['/lobby', roomCode]);
   }
 }

@@ -81,7 +81,8 @@ public sealed partial class GameHubTests
         ScanPayload(state, publicValues);
         await guest.Hub.WaitForAsync("PlayerConnectionChanged", payload =>
             About(host.PlayerId)(payload) && payload.GetProperty("isConnected").GetBoolean());
-        Assert.False(guest.Hub.HasReceived("GameState"));
+        // Only the snapshot of its own lobby JoinRoom: the returning caller's is private.
+        Assert.Single(guest.Hub.Received, received => received.Name == "GameState");
         Assert.DoesNotContain(guest.Hub.Received, received => received.Name == "PlayerJoined" && About(host.PlayerId)(received.Payload));
 
         // Repeating JoinRoom also reuses the Seat and returns the same state.
@@ -96,7 +97,7 @@ public sealed partial class GameHubTests
         Assert.True(room.GetProperty("players").EnumerateArray().Single(About(host.PlayerId))
             .GetProperty("isConnected").GetBoolean());
         Assert.False(guest.Hub.HasReceived("PlayerLeft"));
-        Assert.False(guest.Hub.HasReceived("GameState"));
+        Assert.Single(guest.Hub.Received, received => received.Name == "GameState");
     }
     [Theory]
     [InlineData(false)]
@@ -129,7 +130,7 @@ public sealed partial class GameHubTests
         await returning.InvokeAsync("JoinRoom", new { roomCode = code });
         Assert.All((await returning.WaitForAsync("GameState", nth: 2)).GetProperty("players").EnumerateArray(),
             player => Assert.True(player.GetProperty("isConnected").GetBoolean()));
-        Assert.False(host.Hub.HasReceived("GameState"));
+        Assert.Single(host.Hub.Received, received => received.Name == "GameState");
     }
 
     [Theory]

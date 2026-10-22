@@ -202,9 +202,16 @@ export class GameStore {
     on(this.hub.on('GameState'), (e) => {
       // The snapshot has no phase: once GameEnded arrived it cannot say anything the result does not.
       if (this._phase() === 'ended') return;
+      // A lobby snapshot (spec §7.6): nobody holds a card before the game deals them. A game this store
+      // already follows is not undone by one; that would be a missed ReturnedToLobby, whose seats are new.
+      const lobby = e.timelines.length === 0;
+      if (lobby && this._gameStarted()) return;
       this._players.set(byTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
       this._hostPlayerId.set(e.hostPlayerId);
+      this._audioMode.set(e.audioMode);
+      this._deckId.set(e.deckId);
+      if (lobby) return;
       this._tokens.set({ ...e.tokens });
       this._timelines.set(Object.fromEntries(e.timelines.map((t) => [t.playerId, byYear(t.cards)])));
       // The snapshot cannot say whether I already guessed or skipped (the server answers a repeat with an
@@ -214,7 +221,6 @@ export class GameStore {
       // null between turns: nobody is up until the next TurnStarted.
       this._round.set(e.currentRound && roundOf(e.currentRound));
       this._audioToken.set(e.audioToken ?? null);
-      this._audioMode.set(e.audioMode);
       this._placement.set(null);
       this._reveal.set(null);
       this._result.set(null);

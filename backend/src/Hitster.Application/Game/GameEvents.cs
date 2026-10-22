@@ -87,7 +87,7 @@ public sealed record PlayerTimeline(Guid PlayerId, IReadOnlyList<CardFace> Cards
 
 public sealed record CurrentRoundSnapshot(Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc);
 
-// Rebuilds the returning caller's board from public state; never includes the mystery track.
+// Rebuilds the returning caller's board or lobby from public state; never includes the mystery track.
 public sealed record GameState(
     IReadOnlyList<SeatSnapshot> Players,
     IReadOnlyList<Guid> TurnOrder,
@@ -96,7 +96,8 @@ public sealed record GameState(
     IReadOnlyList<PlayerTimeline> Timelines,
     CurrentRoundSnapshot? CurrentRound,
     Guid? AudioToken,
-    AudioMode AudioMode) : GameEvent(Audience.Caller);
+    AudioMode AudioMode,
+    Guid DeckId) : GameEvent(Audience.Caller);
 
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);

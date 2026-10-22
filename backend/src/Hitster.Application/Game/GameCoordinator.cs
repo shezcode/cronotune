@@ -66,17 +66,15 @@ public sealed class GameCoordinator(
                 events.Add(TakenOver with { Audience = Audience.Connection(replaced) });
             }
 
-            if (session.Phase != GamePhase.Lobby)
+            // A host who kept the role because nobody else was connected hands it over now someone is. Not in the
+            // lobby: there the host keeps the role through their grace window, and seats start unattached anyway.
+            if (session.Phase != GamePhase.Lobby
+                && session.FindSeat(session.HostSeatId ?? Guid.Empty) is { IsConnected: false })
             {
-                // A host who kept the role because nobody else was connected hands it over now someone is. Lobby
-                // seats start unattached, so there the host being offline proves nothing.
-                if (session.FindSeat(session.HostSeatId ?? Guid.Empty) is { IsConnected: false })
-                {
-                    events.AddRange(PassHost(session));
-                }
-
-                events.Add(ReconnectSnapshot(session));
+                events.AddRange(PassHost(session));
             }
+
+            events.Add(ReconnectSnapshot(session));
 
             return new JoinRoomResult(
                 new SeatConnection(roomCode, seat.Id, connectionId), replaced,
@@ -206,8 +204,9 @@ public sealed class GameCoordinator(
         return new LeaveRoomResult(left, events);
     }
 
-    // The caller's connection closed. In the lobby that removes the seat (spec.md §7.6); in a game it is only marked
-    // disconnected. A connection that was already replaced closing changes nothing.
+    // The caller's connection closed. The seat is only marked disconnected (spec.md §7.6): in the lobby and during
+    // turns its reconnect grace window starts, and the scanner removes it if the window expires. A connection that was
+    // already replaced closing changes nothing.
     public async Task<IReadOnlyList<GameEvent>> DisconnectAsync(
         SeatConnection caller, CancellationToken cancellationToken = default)
     {
@@ -219,22 +218,19 @@ public sealed class GameCoordinator(
                 return NoEvents;
             }
 
-            if (session.Phase == GamePhase.Lobby)
-            {
-                return await PublishAsync(caller, await RemoveFromLobbyAsync(session, seat, cancellationToken));
-            }
-
             session.Detach(seat);
             List<GameEvent> events = [new PlayerConnectionChanged(seat.Id, false)];
-            if (session.Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement)
+            if (session.Phase is GamePhase.Lobby or GamePhase.BetweenTurns or GamePhase.AwaitingPlacement)
             {
                 session.StartReconnectGrace(seat, time.GetUtcNow());
             }
 
             // After Detach: NextHost only considers connected seats, so it can't name the one who just left. The seat
             // is not the host again on return (spec.md §7.6 gives the role to whoever is connected). Once the game is
-            // over this keeps someone on the results able to take the room back to the lobby.
-            if (seat.Id == session.HostSeatId)
+            // over this keeps someone on the results able to take the room back to the lobby. A lobby host keeps the
+            // role through the grace window, so a locked phone doesn't cost them the Start button; it passes only if
+            // the window expires.
+            if (seat.Id == session.HostSeatId && session.Phase != GamePhase.Lobby)
             {
                 events.AddRange(PassHost(session));
             }
@@ -481,7 +477,9 @@ public sealed class GameCoordinator(
                 session.Phase, session.PhaseDeadline, session.LastActivityAt, time.GetUtcNow());
             if (session.Phase == GamePhase.Lobby)
             {
-                var expired = session.ExpiredUnattachedSeats(time.GetUtcNow());
+                var now = time.GetUtcNow();
+                var expired = session.ExpiredUnattachedSeats(now).Union(session.ExpiredDisconnectedSeats(now))
+                    .OrderBy(seat => seat.TurnOrder).ToList();
                 if (action == DeadlineAction.RemoveLobby || (expired.Count > 0 && expired.Count == session.Players.Count))
                 {
                     // Persist first: a failed audit write leaves the live lobby available for a retry.
@@ -575,7 +573,8 @@ public sealed class GameCoordinator(
     private static SeatSnapshot Snapshot(GamePlayer player) =>
         new(player.Id, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady);
 
-    // Copy live truth while the room is locked. Only owned card faces may appear in this event.
+    // Copy live truth while the room is locked. Only owned card faces may appear in this event. In the lobby nobody
+    // owns a card yet, so the timelines are empty.
     private static GameState ReconnectSnapshot(GameSession session)
     {
         var players = session.Players.OrderBy(player => player.TurnOrder).ToList();
@@ -589,11 +588,14 @@ public sealed class GameCoordinator(
             [.. players.Select(player => player.Id)],
             session.HostSeatId,
             players.ToDictionary(player => player.Id, player => player.Tokens),
-            [.. players.Select(player => new PlayerTimeline(player.Id,
-                [.. player.Timeline.Cards.Select(card => new CardFace(card.Title, card.Artist, card.ReleaseYear))]))],
+            session.Phase == GamePhase.Lobby
+                ? []
+                : [.. players.Select(player => new PlayerTimeline(player.Id,
+                    [.. player.Timeline.Cards.Select(card => new CardFace(card.Title, card.Artist, card.ReleaseYear))]))],
             currentRound,
             currentRound is not null ? session.CurrentAudioToken : null,
-            session.AudioMode);
+            session.AudioMode,
+            session.DeckId);
     }
 
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the

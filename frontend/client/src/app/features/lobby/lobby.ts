@@ -12,6 +12,7 @@ import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
+import { RoomSession } from '../../state/room-session';
 import { joinLink } from '../play/room-code-input';
 import { LobbyHeader } from './lobby-header';
 import { PlayerNameEditor } from './player-name-editor';
@@ -30,124 +31,138 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
   styleUrl: './lobby.css',
   template: `
     <app-lobby-header [roomCode]="roomCode()" (leave)="leave()" />
-    <main class="lobby">
-      <section class="room" appPanel tone="yellow" size="lg" aria-labelledby="room-heading">
-        <div class="room-intro">
-          <h1 id="room-heading">
-            Room <span class="code" data-testid="room-code">{{ roomCode() }}</span>
-          </h1>
-          <button
-            appButton
-            type="button"
-            data-testid="copy-invite"
-            [disabled]="copying()"
-            (click)="copyInvite()"
-          >
-            {{ copying() ? 'Copying…' : 'Copy invite' }}
+    @if (session.seatLost()) {
+      <main class="lobby">
+        <section class="room" appPanel tone="yellow" size="lg" aria-labelledby="left-heading">
+          <h1 id="left-heading">You left the room</h1>
+          <p role="alert" data-testid="seat-lost">
+            You were disconnected for too long and could not get your seat back.
+          </p>
+          <button appButton variant="primary" type="button" data-testid="home" (click)="home()">
+            Back home
           </button>
-          <p role="status">{{ copyFeedback() ?? 'Send the invite to your friends.' }}</p>
-        </div>
-
-        <div class="controls">
-          @if (store.amHost()) {
-            <label class="deck">
-              Deck
-              <select appInput data-testid="deck" (change)="setDeck($event)">
-                @for (deck of decks(); track deck.id) {
-                  <option [value]="deck.id" [selected]="deck.id === store.deckId()">
-                    {{ deck.name }} ({{ deck.region }})
-                  </option>
-                }
-              </select>
-            </label>
-          } @else if (currentDeck(); as deck) {
-            <p data-testid="deck">Deck: {{ deck.name }} ({{ deck.region }})</p>
-          }
-
-          @if (store.amHost()) {
-            <div class="audio-mode" role="group" aria-labelledby="audio-mode-label">
-              <p id="audio-mode-label">Music plays on</p>
-              @for (option of audioModes; track option.mode) {
-                <button
-                  appButton
-                  type="button"
-                  [variant]="store.audioMode() === option.mode ? 'cyan' : 'secondary'"
-                  [attr.data-testid]="'audio-mode-' + option.mode"
-                  [attr.aria-pressed]="store.audioMode() === option.mode"
-                  (click)="setAudioMode(option.mode)"
-                >
-                  {{ option.label }}
-                </button>
-              }
+        </section>
+      </main>
+    } @else {
+        <main class="lobby">
+          <section class="room" appPanel tone="yellow" size="lg" aria-labelledby="room-heading">
+            <div class="room-intro">
+              <h1 id="room-heading">
+                Room <span class="code" data-testid="room-code">{{ roomCode() }}</span>
+              </h1>
+              <button
+                appButton
+                type="button"
+                data-testid="copy-invite"
+                [disabled]="copying()"
+                (click)="copyInvite()"
+              >
+                {{ copying() ? 'Copying…' : 'Copy invite' }}
+              </button>
+              <p role="status">{{ copyFeedback() ?? 'Send the invite to your friends.' }}</p>
             </div>
-          } @else {
-            <p data-testid="audio-mode">Music plays on {{ audioModeLabel() }}.</p>
-          }
 
-          <div class="actions">
-            @if (!store.amHost()) {
-              <button
-                appButton
-                variant="primary"
-                data-testid="ready"
-                [attr.aria-pressed]="amReady()"
-                (click)="toggleReady()"
-              >
-                {{ amReady() ? 'Not ready' : "I'm ready" }}
-              </button>
-            }
-            @if (store.amHost()) {
-              <button
-                appButton
-                variant="primary"
-                size="lg"
-                data-testid="start"
-                [disabled]="store.readyCount() < minReady"
-                (click)="start()"
-              >
-                Start game
-              </button>
-            }
-          </div>
-        </div>
-      </section>
-
-      <section class="players" aria-labelledby="players-heading">
-        <h2 id="players-heading">Players</h2>
-        <ul>
-          @for (p of store.players(); track p.playerId) {
-            <li appPanel data-testid="player" [class.offline]="!p.isConnected">
-              <div class="player-name">
-                {{ p.displayName }}
-                @if (p.playerId === store.myPlayerId()) {
-                  <span class="you">(you)</span>
-                }
-              </div>
-              <div class="badges">
-                @if (p.playerId === store.host()) {
-                  <span appBadge tone="yellow"><app-icon name="crown" /> host</span>
-                }
-                @if (p.isReady) {
-                  <span appBadge tone="lime">✓ ready</span>
-                }
-                @if (p.isConnected) {
-                  <span appBadge tone="cyan"><app-icon name="dot" /> online</span>
-                } @else {
-                  <span appBadge><app-icon name="cross" /> (offline)</span>
-                }
-              </div>
-              @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
-                <app-player-name-editor [name]="p.displayName" />
+            <div class="controls">
+              @if (store.amHost()) {
+                <label class="deck">
+                  Deck
+                  <select appInput data-testid="deck" (change)="setDeck($event)">
+                    @for (deck of decks(); track deck.id) {
+                      <option [value]="deck.id" [selected]="deck.id === store.deckId()">
+                        {{ deck.name }} ({{ deck.region }})
+                      </option>
+                    }
+                  </select>
+                </label>
+              } @else if (currentDeck(); as deck) {
+                <p data-testid="deck">Deck: {{ deck.name }} ({{ deck.region }})</p>
               }
-            </li>
-          }
-        </ul>
-      </section>
 
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
-    </main>
+              @if (store.amHost()) {
+                <div class="audio-mode" role="group" aria-labelledby="audio-mode-label">
+                  <p id="audio-mode-label">Music plays on</p>
+                  @for (option of audioModes; track option.mode) {
+                    <button
+                      appButton
+                      type="button"
+                      [variant]="store.audioMode() === option.mode ? 'cyan' : 'secondary'"
+                      [attr.data-testid]="'audio-mode-' + option.mode"
+                      [attr.aria-pressed]="store.audioMode() === option.mode"
+                      (click)="setAudioMode(option.mode)"
+                    >
+                      {{ option.label }}
+                    </button>
+                  }
+                </div>
+              } @else {
+                <p data-testid="audio-mode">Music plays on {{ audioModeLabel() }}.</p>
+              }
+
+              <div class="actions">
+                @if (!store.amHost()) {
+                  <button
+                    appButton
+                    variant="primary"
+                    data-testid="ready"
+                    [attr.aria-pressed]="amReady()"
+                    (click)="toggleReady()"
+                  >
+                    {{ amReady() ? 'Not ready' : "I'm ready" }}
+                  </button>
+                }
+                @if (store.amHost()) {
+                  <button
+                    appButton
+                    variant="primary"
+                    size="lg"
+                    data-testid="start"
+                    [disabled]="store.readyCount() < minReady"
+                    (click)="start()"
+                  >
+                    Start game
+                  </button>
+                }
+              </div>
+            </div>
+          </section>
+
+          <section class="players" aria-labelledby="players-heading">
+            <h2 id="players-heading">Players</h2>
+            <ul>
+              @for (p of store.players(); track p.playerId) {
+                <li appPanel data-testid="player" [class.offline]="!p.isConnected">
+                  <div class="player-name">
+                    {{ p.displayName }}
+                    @if (p.playerId === store.myPlayerId()) {
+                      <span class="you">(you)</span>
+                    }
+                  </div>
+                  <div class="badges">
+                    @if (p.playerId === store.host()) {
+                      <span appBadge tone="yellow"><app-icon name="crown" /> host</span>
+                    }
+                    @if (p.isReady) {
+                      <span appBadge tone="lime">✓ ready</span>
+                    }
+                    @if (p.isConnected) {
+                      <span appBadge tone="cyan"><app-icon name="dot" /> online</span>
+                    } @else {
+                      <span appBadge><app-icon name="cross" /> (offline)</span>
+                    }
+                  </div>
+                  @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
+                    <app-player-name-editor [name]="p.displayName" />
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+        </main>
+    }
   `,
 })
 export class Lobby implements OnInit {
@@ -156,6 +171,7 @@ export class Lobby implements OnInit {
   protected readonly store = inject(GameStore);
   protected readonly audio = inject(AudioUnlockService);
   protected readonly auth = inject(AuthService);
+  protected readonly session = inject(RoomSession);
   private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
@@ -241,6 +257,10 @@ export class Lobby implements OnInit {
     } catch {
       // not connected: nothing to leave
     }
+    await this.home();
+  }
+
+  protected async home(): Promise<void> {
     this.store.reset();
     await this.router.navigate(['/']);
   }
@@ -249,21 +269,17 @@ export class Lobby implements OnInit {
     try {
       // Hub events only report changes and never name my seat, so a refreshed tab (empty store) re-joins
       // over REST first. That is idempotent on the identity and returns my seat id, the roster and the host.
-      if (!this.store.myPlayerId()) this.store.applyJoin(await this.rooms.join(this.roomCode()));
+      await this.session.join(this.roomCode());
     } catch (e) {
-      const gone = e instanceof HttpErrorResponse && e.status === 404;
+      if (!(e instanceof HttpErrorResponse)) {
+        this.error.set('Could not connect to the game server. Refresh to try again.');
+        return;
+      }
       this.error.set(
-        gone
+        e.status === 404
           ? 'Room not found. It may have closed.'
           : 'Could not load the lobby. Refresh to try again.',
       );
-      return;
-    }
-    try {
-      await this.hub.connect();
-      await this.hub.joinRoom(this.roomCode());
-    } catch {
-      this.error.set('Could not connect to the game server. Refresh to try again.');
     }
   }
 

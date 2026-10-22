@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Play } from './play';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
-import { GameStore } from '../../state/game.store';
+import { RoomSession } from '../../state/room-session';
 import { JoinRoomResponse } from '../../core/api/contract';
 import { JOIN_CODE_PARAM } from './room-code-input';
 
@@ -28,13 +28,16 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}, u
     join: vi.fn().mockResolvedValue(JOINED),
     ...overrides,
   };
-  const store = { applyJoin: vi.fn(), reset: vi.fn() };
+  // The REST join is the part of RoomSession.join that can refuse a room; the hub half is its own spec's.
+  const session = {
+    join: vi.fn(async (code: string) => void (await (api.join as RoomsApi['join'])(code))),
+  };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: 'play', component: Play }], withComponentInputBinding()),
       { provide: AuthService, useValue: auth },
       { provide: RoomsApi, useValue: api },
-      { provide: GameStore, useValue: store },
+      { provide: RoomSession, useValue: session },
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -52,7 +55,7 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}, u
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
   };
-  return { fixture, el, auth, api, store, navigate, click, type };
+  return { fixture, el, auth, api, session, navigate, click, type };
 }
 
 const invited = (code: string) => `/play?${JOIN_CODE_PARAM}=${encodeURIComponent(code)}`;
@@ -82,25 +85,24 @@ describe('Play', () => {
   });
 
   it('create room: ensures a session, POSTs the room on the default deck, joins it, and navigates to the lobby', async () => {
-    const { auth, api, store, navigate, click } = await setup();
+    const { auth, api, session, navigate, click } = await setup();
 
     await click('[data-testid="create-room"]');
 
     expect(auth.ensureSession).toHaveBeenCalled();
     expect(api.createRoom).toHaveBeenCalledWith({ targetCards: 10 });
-    expect(api.join).toHaveBeenCalledWith('ABC123');
-    expect(store.applyJoin).toHaveBeenCalledWith(JOINED);
+    expect(session.join).toHaveBeenCalledWith('ABC123', { fresh: true });
     expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC123']);
   });
 
   it('join by code: POSTs the join with the uppercased code and navigates to the lobby', async () => {
-    const { api, store, navigate, click, type } = await setup();
+    const { api, session, navigate, click, type } = await setup();
 
     await type('[data-testid="join-code"]', 'abc234');
     await click('[data-testid="join-room"]');
 
     expect(api.join).toHaveBeenCalledWith('ABC234');
-    expect(store.applyJoin).toHaveBeenCalledWith(JOINED);
+    expect(session.join).toHaveBeenCalledWith('ABC234', { fresh: true });
     expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
   });
 

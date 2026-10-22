@@ -98,6 +98,7 @@ const snapshotOfMyTurn = (roundNumber = 3): GameStateEvent => ({
   currentRound: { activePlayerId: ME, roundNumber, deadlineUtc: '2026-01-01T00:00:45Z' },
   audioToken: 'live',
   audioMode: 'AllDevices',
+  deckId: 'deck-en',
 });
 
 describe('GameStore', () => {
@@ -671,6 +672,7 @@ describe('GameStore', () => {
       currentRound: { activePlayerId: BOT, roundNumber: 4, deadlineUtc: '2026-01-01T00:01:00Z' },
       audioToken: 'live',
       audioMode: 'AllDevices',
+      deckId: 'deck-en',
     });
 
     it('replaces the whole projection', () => {
@@ -776,6 +778,48 @@ describe('GameStore', () => {
       emit('GameState', snapshot());
       emit('AudioReady', { audioToken: 'live' });
       expect(store.skippedThisTurn()).toBe(false);
+    });
+  });
+
+  describe('lobby GameState snapshot', () => {
+    const lobbySnapshot = (): GameStateEvent => ({
+      players: [player(BOT, 1, { isReady: true, isConnected: false }), player(ME, 0, { isReady: true })],
+      turnOrder: [ME, BOT],
+      hostPlayerId: BOT,
+      tokens: { [ME]: 0, [BOT]: 0 },
+      timelines: [],
+      currentRound: null,
+      audioToken: null,
+      audioMode: 'ActivePlayerOnly',
+      deckId: 'deck-es',
+    });
+
+    it('applies the roster, ready flags, host, deck and audio mode without starting a game', () => {
+      const { store, emit } = setup();
+      seat(store, [player(ME, 0)], ME);
+
+      emit('GameState', lobbySnapshot());
+
+      expect(store.players().map((p) => [p.playerId, p.isReady, p.isConnected])).toEqual([
+        [ME, true, true],
+        [BOT, true, false],
+      ]);
+      expect(store.host()).toBe(BOT);
+      expect(store.deckId()).toBe('deck-es');
+      expect(store.audioMode()).toBe('ActivePlayerOnly');
+      expect(store.gameStarted()).toBe(false);
+      expect(store.phase()).toBe('lobby');
+    });
+
+    it('does not undo a game the store already follows', () => {
+      const { store, emit } = setup();
+      emit('GameState', snapshotOfMyTurn());
+
+      emit('GameState', lobbySnapshot());
+
+      expect(store.gameStarted()).toBe(true);
+      expect(store.deckId()).toBe('deck-en');
+      expect(store.host()).not.toBe(BOT);
     });
   });
 
