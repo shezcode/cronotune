@@ -4,26 +4,8 @@ import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Badge } from '../../shared/ui/badge/badge';
 import { Button } from '../../shared/ui/button/button';
-import { Panel, PanelTone } from '../../shared/ui/panel/panel';
+import { Panel } from '../../shared/ui/panel/panel';
 import { HeroTimeline } from './hero-timeline/hero-timeline';
-
-const STEPS: { title: string; text: string; fill: PanelTone }[] = [
-  {
-    title: 'Listen',
-    text: 'A mystery track plays. Name the song and artist for a bonus.',
-    fill: 'cyan',
-  },
-  {
-    title: 'Place it',
-    text: 'Drop the card where you think it belongs on your timeline.',
-    fill: 'yellow',
-  },
-  {
-    title: 'Collect 10',
-    text: 'Get it right and the card is yours. First to 10 cards wins.',
-    fill: 'lime',
-  },
-];
 
 /** Logged-out landing page: hero with an animated turn, how it works, play CTA and footer. */
 @Component({
@@ -35,11 +17,16 @@ const STEPS: { title: string; text: string; fill: PanelTone }[] = [
     <main>
       <section class="hero wrap" aria-labelledby="hero-heading">
         <div class="hero-copy">
-          <span appBadge tone="cyan">Party music game</span>
-          <h1 id="hero-heading">Guess the year. Build the timeline.</h1>
+          <span appBadge tone="cyan">The party music game</span>
+          <h1 id="hero-heading">
+            <span class="line">Guess the <span class="mark">year</span>.</span>
+            <span class="line">Build the <span class="mark timeline">timeline</span>.</span>
+          </h1>
           <p class="lead">
-            Listen to a song, place it where it belongs in music history, and be the first to
-            collect 10 cards.
+            A track starts playing.
+            <strong class="keep-together">What year did it come out?</strong>
+            Slot it into your timeline, settle the argument, and race your friends to
+            <em>the card target</em>.
           </p>
           <div class="buttons">
             <a appButton variant="primary" size="lg" routerLink="/play">Play now</a>
@@ -52,15 +39,32 @@ const STEPS: { title: string; text: string; fill: PanelTone }[] = [
 
       <section class="how" aria-labelledby="how-heading">
         <div class="wrap">
-          <h2 id="how-heading">How it works</h2>
+          <h2 id="how-heading">Three steps, endless arguments</h2>
           <ol>
-            @for (step of steps; track step.title; let i = $index) {
-              <li appPanel [tone]="step.fill">
-                <span class="step-number">{{ i + 1 }}</span>
-                <h3>{{ step.title }}</h3>
-                <p>{{ step.text }}</p>
-              </li>
-            }
+            <li appPanel tone="cyan">
+              <span class="step-number">1</span>
+              <h3>Hit play</h3>
+              <p>
+                A mystery track kicks in. Name <strong>the title and artist</strong> on your turn to
+                earn a <em>token</em>: spend it to skip a track you can't place.
+              </p>
+            </li>
+            <li appPanel tone="yellow">
+              <span class="step-number">2</span>
+              <h3>Place it</h3>
+              <p>
+                <strong>Before or after the last one?</strong> Slide the track into the gap where
+                you think it fits.
+              </p>
+            </li>
+            <li appPanel tone="lime">
+              <span class="step-number">3</span>
+              <h3>Grow your timeline</h3>
+              <p>
+                Nail it and the track <em>joins your timeline</em> as a card.
+                <strong>First to the card target</strong> takes the crown.
+              </p>
+            </li>
           </ol>
         </div>
       </section>
@@ -68,7 +72,7 @@ const STEPS: { title: string; text: string; fill: PanelTone }[] = [
       <section class="wrap" aria-labelledby="cta-heading">
         <div class="cta" appPanel tone="primary" size="lg">
           <h2 id="cta-heading">Get a room going</h2>
-          <p class="lead">Host on one phone, share the code, and everyone joins from their own.</p>
+          <p class="lead">Host on one device, share the code, and everyone joins from their own.</p>
           <div class="buttons">
             <a appButton size="lg" routerLink="/play">Host a game</a>
             <a appButton variant="yellow" size="lg" routerLink="/play">Join with a code</a>
@@ -80,6 +84,4 @@ const STEPS: { title: string; text: string; fill: PanelTone }[] = [
     <app-site-footer />
   `,
 })
-export class Landing {
-  protected readonly steps = STEPS;
-}
+export class Landing {}
