@@ -31,6 +31,14 @@ describe('Landing', () => {
     const el = await render();
     expect(el.querySelector('#how-heading')?.textContent).toBe('Three steps, endless arguments');
     const steps = [...el.querySelectorAll('.how h3')].map((h) => h.textContent?.trim());
-    expect(steps).toEqual(['Hit play', 'Place it', 'Collect 10']);
+    expect(steps).toEqual(['Hit play', 'Place it', 'Grow your timeline']);
+  });
+
+  // CONTEXT.md: a Track (not a song), a Token for naming it, and a host-set Target cards.
+  it('uses the game glossary in the copy', async () => {
+    const el = await render();
+    const text = el.querySelector('main')?.textContent ?? '';
+    expect(text).not.toMatch(/\bsong\b|\bbonus\b|\b10\b/i);
+    expect(text).toContain('token');
   });
 });

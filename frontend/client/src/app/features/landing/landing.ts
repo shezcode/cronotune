@@ -23,8 +23,10 @@ import { HeroTimeline } from './hero-timeline/hero-timeline';
             <span class="line">Build the <span class="mark timeline">timeline</span>.</span>
           </h1>
           <p class="lead">
-            A song starts playing. <strong>What year did it come out?</strong> Slot it into your
-            timeline, settle the argument, and race your friends to <em>10 cards</em>.
+            A track starts playing.
+            <strong class="keep-together">What year did it come out?</strong>
+            Slot it into your timeline, settle the argument, and race your friends to
+            <em>the card target</em>.
           </p>
           <div class="buttons">
             <a appButton variant="primary" size="lg" routerLink="/play">Play now</a>
@@ -43,24 +45,24 @@ import { HeroTimeline } from './hero-timeline/hero-timeline';
               <span class="step-number">1</span>
               <h3>Hit play</h3>
               <p>
-                A mystery track kicks in. Call out <strong>the title and artist</strong> first and
-                you earn a <em>bonus</em>.
+                A mystery track kicks in. Name <strong>the title and artist</strong> on your turn to
+                earn a <em>token</em>: spend it to skip a track you can't place.
               </p>
             </li>
             <li appPanel tone="yellow">
               <span class="step-number">2</span>
               <h3>Place it</h3>
               <p>
-                <strong>Before or after the last one?</strong> Slide the card into the gap where you
-                think it fits.
+                <strong>Before or after the last one?</strong> Slide the track into the gap where
+                you think it fits.
               </p>
             </li>
             <li appPanel tone="lime">
               <span class="step-number">3</span>
-              <h3>Collect 10</h3>
+              <h3>Grow your timeline</h3>
               <p>
-                Nail it and the card <em>stays on your timeline</em>. <strong>First to 10</strong>
-                takes the crown.
+                Nail it and the track <em>joins your timeline</em> as a card.
+                <strong>First to the card target</strong> takes the crown.
               </p>
             </li>
           </ol>

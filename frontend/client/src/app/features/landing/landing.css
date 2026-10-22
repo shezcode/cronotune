@@ -53,18 +53,19 @@ em {
   display: grid;
   gap: var(--space-5);
   justify-items: start;
-  container-type: inline-size;
 }
 
-/* Each line stays whole, so the headline scales with its column instead of wrapping. */
+/* Poster-sized: each sentence starts a new line and wraps within it when the column is narrow. */
 h1 {
-  font-size: min(var(--display-xl), 10cqi);
-  line-height: 1.05;
-  display: grid;
-  gap: 0.08em;
+  font-size: clamp(var(--display-md), 13vw, var(--display-xl));
+  line-height: 0.95;
 }
 
 .line {
+  display: block;
+}
+
+.keep-together {
   white-space: nowrap;
 }
 
