@@ -18,6 +18,7 @@ const JOINED: JoinRoomResponse = {
   sessionId: 's',
   playerId: 'p1',
   hostPlayerId: 'p1',
+  audioMode: 'AllDevices',
   players: [{ playerId: 'p1', displayName: 'Me', turnOrder: 0, isConnected: true, isReady: false }],
 };
 

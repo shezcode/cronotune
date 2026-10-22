@@ -5,6 +5,7 @@ import { Badge } from '../../shared/ui/badge/badge';
 import { Button } from '../../shared/ui/button/button';
 import { Icon } from '../../shared/ui/icon/icon';
 import { Panel } from '../../shared/ui/panel/panel';
+import { AudioMode } from '../../core/api/contract';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,6 +15,11 @@ import { PlayerNameEditor } from './player-name-editor';
 
 /** Players needed ready before the host may start (spec §7.1; the server stays authoritative). */
 const MIN_READY = 2;
+
+const AUDIO_MODES: readonly { mode: AudioMode; label: string }[] = [
+  { mode: 'AllDevices', label: 'every device' },
+  { mode: 'ActivePlayerOnly', label: 'only the device of the player whose turn it is' },
+];
 
 @Component({
   selector: 'app-lobby',
@@ -39,10 +45,24 @@ const MIN_READY = 2;
         </div>
 
         <div class="controls">
-          @if (!audio.unlocked()) {
-            <button appButton variant="cyan" data-testid="enable-sound" (click)="audio.unlock()">
-              Tap to enable sound
-            </button>
+          @if (store.amHost()) {
+            <div class="audio-mode" role="group" aria-labelledby="audio-mode-label">
+              <p id="audio-mode-label">Music plays on</p>
+              @for (option of audioModes; track option.mode) {
+                <button
+                  appButton
+                  type="button"
+                  [variant]="store.audioMode() === option.mode ? 'cyan' : 'secondary'"
+                  [attr.data-testid]="'audio-mode-' + option.mode"
+                  [attr.aria-pressed]="store.audioMode() === option.mode"
+                  (click)="setAudioMode(option.mode)"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </div>
+          } @else {
+            <p data-testid="audio-mode">Music plays on {{ audioModeLabel() }}.</p>
           }
 
           <div class="actions">
@@ -125,6 +145,10 @@ export class Lobby implements OnInit {
   protected readonly copying = signal(false);
   protected readonly copyFeedback = signal<string | null>(null);
   protected readonly minReady = MIN_READY;
+  protected readonly audioModes = AUDIO_MODES;
+  protected readonly audioModeLabel = computed(
+    () => AUDIO_MODES.find((option) => option.mode === this.store.audioMode())!.label,
+  );
   protected readonly error = signal<string | null>(null);
   protected readonly amReady = computed(
     () =>
@@ -160,6 +184,10 @@ export class Lobby implements OnInit {
   protected toggleReady(): Promise<void> {
     void this.audio.unlock();
     return this.call(() => this.hub.setReady(!this.amReady()));
+  }
+
+  protected setAudioMode(mode: AudioMode): Promise<void> {
+    return this.call(() => this.hub.setAudioMode(mode));
   }
 
   protected start(): Promise<void> {

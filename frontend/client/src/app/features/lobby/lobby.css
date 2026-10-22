@@ -21,9 +21,18 @@
 
 .room-intro,
 .controls,
-.actions {
+.actions,
+.audio-mode {
   display: grid;
   gap: var(--space-4);
+}
+
+.audio-mode {
+  gap: var(--space-2);
+}
+
+#audio-mode-label {
+  font-weight: var(--font-weight-bold);
 }
 
 h1,

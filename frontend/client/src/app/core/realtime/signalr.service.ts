@@ -2,6 +2,7 @@ import { DOCUMENT, inject, Service, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { API_BASE } from '../api/api-base';
 import {
+  AudioMode,
   GameErrorCode,
   GameErrorEvent,
   HUB_PATH,
@@ -75,6 +76,10 @@ export class SignalrService {
 
   setReady(ready: boolean): Promise<void> {
     return this.send(HubMethod.SetReady, { ready });
+  }
+
+  setAudioMode(mode: AudioMode): Promise<void> {
+    return this.send(HubMethod.SetAudioMode, { mode });
   }
 
   startGame(): Promise<void> {
