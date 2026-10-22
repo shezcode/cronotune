@@ -1,12 +1,14 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Play } from './play';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { GameStore } from '../../state/game.store';
 import { JoinRoomResponse } from '../../core/api/contract';
+import { JOIN_CODE_PARAM } from './room-code-input';
 
 const JOINED: JoinRoomResponse = {
   sessionId: 's',
@@ -17,7 +19,8 @@ const JOINED: JoinRoomResponse = {
   players: [{ playerId: 'p1', displayName: 'Me', turnOrder: 0, isConnected: true, isReady: false }],
 };
 
-async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
+/** Opens `url` through the router, as a visitor (or an invite link) would. */
+async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}, url = '/play') {
   const auth = { ensureSession: vi.fn().mockResolvedValue(undefined), isRegistered: signal(false) };
   const api = {
     decks: vi.fn(),
@@ -27,18 +30,18 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
   };
   const store = { applyJoin: vi.fn(), reset: vi.fn() };
   TestBed.configureTestingModule({
-    imports: [Play],
     providers: [
-      provideRouter([]),
+      provideRouter([{ path: 'play', component: Play }], withComponentInputBinding()),
       { provide: AuthService, useValue: auth },
       { provide: RoomsApi, useValue: api },
       { provide: GameStore, useValue: store },
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-  const fixture = TestBed.createComponent(Play);
+  const harness = await RouterTestingHarness.create(url);
+  const fixture = harness.fixture;
   await fixture.whenStable();
-  const el = fixture.nativeElement as HTMLElement;
+  const el = harness.routeNativeElement!;
   const click = async (selector: string) => {
     el.querySelector<HTMLElement>(selector)!.click();
     await fixture.whenStable();
@@ -51,6 +54,8 @@ async function setup(overrides: Partial<Record<keyof RoomsApi, unknown>> = {}) {
   };
   return { fixture, el, auth, api, store, navigate, click, type };
 }
+
+const invited = (code: string) => `/play?${JOIN_CODE_PARAM}=${encodeURIComponent(code)}`;
 
 describe('Play', () => {
   it('normalises the room code to the server alphabet: uppercase, no ambiguous characters, 6 long', async () => {
@@ -208,6 +213,70 @@ describe('Play', () => {
 
     finish();
     await fixture.whenStable();
+  });
+
+  describe('arriving from an invite link', () => {
+    const codeField = (el: HTMLElement) => el.querySelector<HTMLInputElement>('[data-testid="join-code"]')!;
+    const joinButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[data-testid="join-room"]')!;
+
+    it('prefills a complete code, readies "Join room" and focuses the join panel, without joining', async () => {
+      const { el, api } = await setup({}, invited('ABC234'));
+
+      expect(codeField(el).value).toBe('ABC234');
+      expect(joinButton(el).disabled).toBe(false);
+      expect(joinButton(el).textContent).toContain('Join room');
+      expect(document.activeElement).toBe(el.querySelector('[data-testid="join-panel"]'));
+      expect(api.join).not.toHaveBeenCalled();
+    });
+
+    it('joins the prefilled room once the player taps "Join room"', async () => {
+      const { api, navigate, click } = await setup({}, invited('ABC234'));
+
+      await click('[data-testid="join-room"]');
+
+      expect(api.join).toHaveBeenCalledWith('ABC234');
+      expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
+    });
+
+    it('normalises a messy code like typed input', async () => {
+      const { el } = await setup({}, invited(' kx-7q o1i0 m2pz9 '));
+
+      expect(codeField(el).value).toBe('KX7QM2');
+      expect(joinButton(el).disabled).toBe(false);
+    });
+
+    it('prefills what survives of a partial code and leaves join disabled, without moving focus', async () => {
+      const { el } = await setup({}, invited('ab1'));
+
+      expect(codeField(el).value).toBe('AB');
+      expect(joinButton(el).disabled).toBe(true);
+      expect(document.activeElement).not.toBe(el.querySelector('[data-testid="join-panel"]'));
+    });
+
+    it('leaves plain /play unchanged when there is no code', async () => {
+      const { el } = await setup();
+
+      expect(codeField(el).value).toBe('');
+      expect(joinButton(el).disabled).toBe(true);
+      expect(document.activeElement).not.toBe(el.querySelector('[data-testid="join-panel"]'));
+    });
+  });
+
+  it('says the room is full or started on a 409, without marking the code invalid, and allows a retry', async () => {
+    const join = vi.fn().mockRejectedValueOnce(new HttpErrorResponse({ status: 409 })).mockResolvedValue(JOINED);
+    const { el, navigate, click, type } = await setup({ join });
+    await type('[data-testid="join-code"]', 'ABC234');
+    await click('[data-testid="join-room"]');
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'This room is full or its game has already started.',
+    );
+    expect(el.querySelector('[data-testid="join-code"]')?.getAttribute('aria-invalid')).toBe('false');
+    expect(navigate).not.toHaveBeenCalled();
+
+    await click('[data-testid="join-room"]');
+    expect(join).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC234']);
   });
 
   it('shows a generic error when creating a room fails', async () => {

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { Lobby } from './lobby';
+import { JOIN_CODE_PARAM } from '../play/room-code-input';
 import { GameStore } from '../../state/game.store';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { RoomsApi } from '../../core/api/rooms.api';
@@ -91,28 +92,31 @@ async function setup(
 }
 
 describe('Lobby', () => {
-  describe('copy room code', () => {
+  describe('copy invite', () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    it('copies the room code to the clipboard and announces success', async () => {
+    const invite = (code: string) =>
+      `Join my Hitster game! Code: ${code} — ${location.origin}/play?${JOIN_CODE_PARAM}=${code}`;
+
+    it('copies an invite with the room code and a join link on this site, and announces success', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       vi.stubGlobal('navigator', { clipboard: { writeText } });
       const { fixture, el, settle } = await setup();
       fixture.componentRef.setInput('roomCode', 'NEW456');
       await settle();
 
-      el.querySelector<HTMLButtonElement>('[data-testid="copy-code"]')!.click();
+      el.querySelector<HTMLButtonElement>('[data-testid="copy-invite"]')!.click();
       await settle();
 
-      expect(writeText).toHaveBeenCalledWith('NEW456');
-      expect(el.querySelector('[role="status"]')?.textContent).toContain('Room code copied to clipboard.');
+      expect(writeText).toHaveBeenCalledWith(invite('NEW456'));
+      expect(el.querySelector('[role="status"]')?.textContent).toContain('Invite copied to clipboard.');
     });
 
     it('shows a manual-copy fallback on rejection and allows retrying', async () => {
       const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined);
       vi.stubGlobal('navigator', { clipboard: { writeText } });
       const { el, settle } = await setup();
-      const button = el.querySelector<HTMLButtonElement>('[data-testid="copy-code"]')!;
+      const button = el.querySelector<HTMLButtonElement>('[data-testid="copy-invite"]')!;
 
       button.click();
       await settle();
@@ -121,14 +125,14 @@ describe('Lobby', () => {
 
       button.click();
       await settle();
-      expect(el.querySelector('[role="status"]')?.textContent).toContain('Room code copied to clipboard.');
+      expect(el.querySelector('[role="status"]')?.textContent).toContain('Invite copied to clipboard.');
     });
 
     it('shows the manual-copy fallback when the clipboard API is unavailable', async () => {
       vi.stubGlobal('navigator', {});
       const { el, settle } = await setup();
 
-      el.querySelector<HTMLButtonElement>('[data-testid="copy-code"]')!.click();
+      el.querySelector<HTMLButtonElement>('[data-testid="copy-invite"]')!.click();
       await settle();
 
       expect(el.querySelector('[role="status"]')?.textContent).toContain('copy it manually');
