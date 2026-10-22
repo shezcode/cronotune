@@ -28,6 +28,11 @@
   background: var(--accent-cyan);
 }
 
+/* An invite link focuses the whole panel, which is full-bleed: draw its ring inside the edge. */
+.join:focus-visible {
+  outline-offset: calc(-1 * (var(--focus-ring-width) + var(--focus-ring-offset)));
+}
+
 .panel-body {
   width: 100%;
   max-width: 360px;

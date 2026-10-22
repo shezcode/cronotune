@@ -291,6 +291,8 @@ GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, tar
   seat (§7.1). Join is idempotent on the caller's identity and always returns 200 with the same `playerId`.
 - A new identity gets **409** if the room is full (**8** players) or no longer in `Lobby`; an identity that
   already holds a seat can always re-join. An unknown or malformed room code is 404.
+  The 409 has no body, so clients show one message for both causes ("This room is full or its game has
+  already started").
 - `playerId` here and in every hub payload is the **seat id**, not the auth `playerId` (the identity id).
 - The host is the identity that created the room. `hostPlayerId` is the host's seat id, or null until they join.
   It moves when the host disconnects (§7.6), and the creator does not take it back.

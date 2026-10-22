@@ -1,5 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { form, FormField, FormRoot, TreeValidationResult, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -9,11 +21,17 @@ import { GameStore } from '../../state/game.store';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Button } from '../../shared/ui/button/button';
-import { ROOM_CODE_LENGTH, ROOM_NOT_FOUND, RoomCodeInput } from './room-code-input';
+import {
+  normaliseRoomCode,
+  ROOM_CODE_LENGTH,
+  ROOM_NOT_FOUND,
+  RoomCodeInput,
+} from './room-code-input';
 
 const TARGET_CARDS = 10;
 const CODE_INCOMPLETE = 'code-incomplete';
 const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
+const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
 
 /** /play: split screen with "host a game" on one side and "join by code" on the other. */
 @Component({
@@ -53,7 +71,13 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
         </div>
       </section>
 
-      <section class="panel join" aria-labelledby="join-heading">
+      <section
+        #joinPanel
+        class="panel join"
+        tabindex="-1"
+        data-testid="join-panel"
+        aria-labelledby="join-heading"
+      >
         <form class="panel-body" [formRoot]="joinForm">
           <div class="intro">
             <span class="eyebrow">Got a code?</span>
@@ -88,11 +112,16 @@ const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
     <app-site-footer />
   `,
 })
-export class Play {
+export class Play implements OnInit {
+  /** The `code` query parameter (JOIN_CODE_PARAM) of an invite link, bound by the router. */
+  readonly code = input<string>();
+
   private readonly auth = inject(AuthService);
   private readonly rooms = inject(RoomsApi);
   private readonly store = inject(GameStore);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly joinPanel = viewChild.required<ElementRef<HTMLElement>>('joinPanel');
 
   protected readonly codeLength = ROOM_CODE_LENGTH;
   protected readonly creating = signal(false);
@@ -134,6 +163,17 @@ export class Play {
     return this.codeComplete() ? 'Join room' : 'Enter the room code';
   });
 
+  ngOnInit(): void {
+    const code = this.code();
+    if (code === undefined) return;
+    this.joinForm.code().value.set(normaliseRoomCode(code));
+    // On a phone the panels stack and the join panel can sit below the fold. Focusing it scrolls it into
+    // view, so an invited player does not take "Create room" for the way in. Joining still takes a tap.
+    if (this.codeComplete()) {
+      afterNextRender(() => this.joinPanel().nativeElement.focus(), { injector: this.injector });
+    }
+  }
+
   protected async create(): Promise<void> {
     this.hostError.set(null);
     this.creating.set(true);
@@ -164,7 +204,10 @@ export class Play {
           fieldTree: this.joinForm.code,
         };
       }
-      this.joinError.set(SOMETHING_WENT_WRONG);
+      // The server's 409 has no body to tell "full" from "started", so both get one message.
+      this.joinError.set(
+        e instanceof HttpErrorResponse && e.status === 409 ? ROOM_UNAVAILABLE : SOMETHING_WENT_WRONG,
+      );
     }
     return null;
   }

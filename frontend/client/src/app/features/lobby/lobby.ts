@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DOCUMENT, effect, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Badge } from '../../shared/ui/badge/badge';
 import { Button } from '../../shared/ui/button/button';
@@ -12,6 +12,7 @@ import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { GameStore } from '../../state/game.store';
+import { JOIN_CODE_PARAM } from '../play/room-code-input';
 import { PlayerNameEditor } from './player-name-editor';
 
 /** Players needed ready before the host may start (spec §7.1; the server stays authoritative). */
@@ -36,13 +37,13 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
           <button
             appButton
             type="button"
-            data-testid="copy-code"
+            data-testid="copy-invite"
             [disabled]="copying()"
-            (click)="copyCode()"
+            (click)="copyInvite()"
           >
-            {{ copying() ? 'Copying…' : 'Copy code' }}
+            {{ copying() ? 'Copying…' : 'Copy invite' }}
           </button>
-          <p role="status">{{ copyFeedback() ?? 'Share this code with your friends.' }}</p>
+          <p role="status">{{ copyFeedback() ?? 'Send the invite to your friends.' }}</p>
         </div>
 
         <div class="controls">
@@ -157,6 +158,7 @@ export class Lobby implements OnInit {
   private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly copying = signal(false);
   protected readonly copyFeedback = signal<string | null>(null);
@@ -189,19 +191,26 @@ export class Lobby implements OnInit {
     void this.loadDecks();
   }
 
-  protected async copyCode(): Promise<void> {
+  protected async copyInvite(): Promise<void> {
     this.copying.set(true);
     this.copyFeedback.set(null);
     try {
-      await navigator.clipboard.writeText(this.roomCode());
-      this.copyFeedback.set('Room code copied to clipboard.');
+      await navigator.clipboard.writeText(this.invite());
+      this.copyFeedback.set('Invite copied to clipboard.');
     } catch {
       this.copyFeedback.set(
-        'Could not copy the code. Select the room code above and copy it manually.',
+        'Could not copy the invite. Select the room code above and copy it manually.',
       );
     } finally {
       this.copying.set(false);
     }
+  }
+
+  /** The room code plus a link to the join screen with it filled in, on this origin (ADR-0009). */
+  private invite(): string {
+    const code = this.roomCode();
+    const link = `${this.document.location.origin}/play?${JOIN_CODE_PARAM}=${code}`;
+    return `Join my Hitster game! Code: ${code} — ${link}`;
   }
 
   protected toggleReady(): Promise<void> {
