@@ -1,11 +1,17 @@
 name: CI
 
+# No push trigger for main: a merged PR already passed this workflow on its merge commit, so running it again on
+# main only spent minutes. Tags still run everything, since they publish.
 on:
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
+
+# A new push to a PR cancels the run for its previous commit. Tag runs are never cancelled mid-publish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege by default; only the publish job widens it, to push to the registry.
 permissions:
@@ -16,8 +22,34 @@ env:
 
 # Actions are pinned to commit SHAs (tag in the trailing comment); .github/dependabot.yml keeps them current.
 jobs:
+  # Decides which halves of the repo a PR touches, so a frontend-only PR skips the backend tests and images, and a
+  # docs-only PR runs nothing. Non-PR runs (tags) report everything as changed.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # paths-filter lists the PR's files through the API.
+    outputs:
+      backend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.backend == 'true' }}
+      frontend: ${{ github.event_name != 'pull_request' || steps.filter.outputs.frontend == 'true' }}
+    steps:
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/client/**'
+              - '.github/workflows/ci.yml'
+
   backend:
     name: Backend build and test
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -58,6 +90,8 @@ jobs:
 
   frontend:
     name: Frontend build and test
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -79,33 +113,41 @@ jobs:
       - run: npm run test -- --watch=false
       - run: npm run build -- --configuration production
 
-  # Builds every image without pushing, so a broken Dockerfile, .dockerignore or nginx.conf fails the PR,
-  # not the release. It also fills the layer cache the publish job reads.
+  # Builds the images a PR touches without pushing, so a broken Dockerfile, .dockerignore or nginx.conf fails the PR,
+  # not the release. Its layer cache is scoped to the PR, so the publish job on a tag does not see it.
   images:
     name: Build image (${{ matrix.image }})
-    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    needs: changes
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include: &images
           - image: hitster-api
+            area: backend
             context: backend
             file: backend/src/Hitster.Api/Dockerfile
           - image: hitster-seeder
+            area: backend
             context: backend
             file: backend/src/Hitster.Tools/Dockerfile
           - image: hitster-client
+            area: frontend
             context: frontend/client
             file: frontend/client/Dockerfile
     steps:
+      # A job-level `if` cannot read the matrix, so an image whose half of the repo is unchanged skips its steps.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: needs.changes.outputs[matrix.area] == 'true'
         with:
           persist-credentials: false
 
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+        if: needs.changes.outputs[matrix.area] == 'true'
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        if: needs.changes.outputs[matrix.area] == 'true'
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
