@@ -133,6 +133,31 @@ public sealed class GameCoordinator(
             return Task.FromResult<IReadOnlyList<GameEvent>>([new PlayerReadyChanged(seat.Id, ready)]);
         }, cancellationToken);
 
+    // A lobby setting of the host's, locked once the game starts (CONTEXT.md "Audio mode").
+    public Task<IReadOnlyList<GameEvent>> SetAudioModeAsync(
+        SeatConnection caller, AudioMode mode, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+            }
+
+            if (seat.Id != session.HostSeatId)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotHost, "Only the host can change the audio mode.")]);
+            }
+
+            if (session.AudioMode == mode)
+            {
+                return Task.FromResult(NoEvents);
+            }
+
+            session.AudioMode = mode;
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new AudioModeChanged(mode)]);
+        }, cancellationToken);
+
     // Lobby only: during a game a seat is kept until the reconnect grace window ends (chunk 9).
     public async Task<LeaveRoomResult> LeaveRoomAsync(SeatConnection caller, CancellationToken cancellationToken = default)
     {
@@ -537,7 +562,8 @@ public sealed class GameCoordinator(
             [.. players.Select(player => new PlayerTimeline(player.Id,
                 [.. player.Timeline.Cards.Select(card => new CardFace(card.Title, card.Artist, card.ReleaseYear))]))],
             currentRound,
-            currentRound is not null ? session.CurrentAudioToken : null);
+            currentRound is not null ? session.CurrentAudioToken : null,
+            session.AudioMode);
     }
 
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the

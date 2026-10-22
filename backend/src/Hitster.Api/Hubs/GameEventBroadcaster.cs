@@ -34,6 +34,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
         PlayerNameChanged changed => new { changed.PlayerId, changed.DisplayName },
         PlayerReadyChanged changed => new { changed.PlayerId, changed.Ready },
         HostChanged changed => new { changed.PlayerId },
+        AudioModeChanged changed => new { Mode = changed.Mode.ToString() },
         GameStarted started => new
         {
             Players = started.Players.Select(player => new
@@ -88,6 +89,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
                 ? new { round.ActivePlayerId, round.RoundNumber, round.DeadlineUtc }
                 : null,
             state.AudioToken,
+            AudioMode = state.AudioMode.ToString(),
         },
         ReturnedToLobby => new { },
         GameError error => new { error.Code, error.Message },

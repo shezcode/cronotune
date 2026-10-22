@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import {
+  AudioMode,
   Card,
   CurrentRound,
   GameEndedEvent,
@@ -57,6 +58,7 @@ export class GameStore {
   private readonly _timelines = signal<Record<PlayerId, Card[]>>({});
   private readonly _round = signal<RoundState | null>(null);
   private readonly _audioToken = signal<string | null>(null);
+  private readonly _audioMode = signal<AudioMode>('AllDevices');
   private readonly _skipped = signal(false);
   private readonly _guessSubmitted = signal(false);
   private readonly _placement = signal<PlacementLockedEvent | null>(null);
@@ -71,6 +73,7 @@ export class GameStore {
   readonly gameStarted = this._gameStarted.asReadonly();
   readonly roundState = this._round.asReadonly();
   readonly audioToken = this._audioToken.asReadonly();
+  readonly audioMode = this._audioMode.asReadonly();
   readonly skippedThisTurn = this._skipped.asReadonly();
   /** I already guessed this track. The server takes one per track and a snapshot does not say (Gate D). */
   readonly guessSubmitted = this._guessSubmitted.asReadonly();
@@ -107,6 +110,15 @@ export class GameStore {
       this._phase() === 'awaitingPlacement' && this._round()?.activePlayerId === this.myPlayerId(),
   );
 
+  /**
+   * This device plays the round's preview. In `ActivePlayerOnly` that is the active player's alone, for the
+   * whole turn (placement locked included); the server sends `AudioReady` to everyone either way.
+   */
+  readonly playsAudioHere = computed(
+    () =>
+      this._audioMode() === 'AllDevices' || this._round()?.activePlayerId === this.myPlayerId(),
+  );
+
   // The server names the host (join response, lobby state, GameStarted, GameState, HostChanged); the client
   // never derives it.
   readonly host = this._hostPlayerId.asReadonly();
@@ -129,6 +141,7 @@ export class GameStore {
     );
     on(this.hub.on('PlayerLeft'), (e) => this.removeSeat(e.playerId));
     on(this.hub.on('HostChanged'), (e) => this._hostPlayerId.set(e.playerId));
+    on(this.hub.on('AudioModeChanged'), (e) => this._audioMode.set(e.mode));
     on(this.hub.on('PlayerConnectionChanged'), (e) =>
       this.patchPlayer(e.playerId, { isConnected: e.isConnected }),
     );
@@ -197,6 +210,7 @@ export class GameStore {
       // null between turns: nobody is up until the next TurnStarted.
       this._round.set(e.currentRound && roundOf(e.currentRound));
       this._audioToken.set(e.audioToken ?? null);
+      this._audioMode.set(e.audioMode);
       this._placement.set(null);
       this._reveal.set(null);
       this._result.set(null);
@@ -227,11 +241,15 @@ export class GameStore {
     return (playerId && this._tokens()[playerId]) || 0;
   }
 
-  /** Seeds my seat, the roster and the host from the REST join response before hub events take over. */
+  /**
+   * Seeds my seat, the roster, the host and the audio mode from the REST join response before hub events
+   * take over.
+   */
   applyJoin(joined: JoinRoomResponse): void {
     this._mySeatId.set(joined.playerId);
     this._players.set(byTurnOrder(joined.players));
     this._hostPlayerId.set(joined.hostPlayerId);
+    this._audioMode.set(joined.audioMode);
   }
 
   /** I just sent a guess; the server takes one per track and never says whether it was right until the reveal. */
@@ -267,6 +285,7 @@ export class GameStore {
     this._timelines.set({});
     this._round.set(null);
     this._audioToken.set(null);
+    this._audioMode.set('AllDevices');
     this.clearTurnMemory();
     this._placement.set(null);
     this._reveal.set(null);

@@ -26,6 +26,7 @@ async function setup() {
     sessionId: 's',
     playerId: 'me',
     hostPlayerId: 'me',
+    audioMode: 'AllDevices',
     players: [
       {
         playerId: 'me',

@@ -25,6 +25,7 @@ const joined = (playerId: string, extra: Partial<JoinRoomResponse> = {}): JoinRo
   playerId,
   hostPlayerId: 'me',
   players: [],
+  audioMode: 'AllDevices',
   ...extra,
 });
 
@@ -47,6 +48,7 @@ async function setup(
     leaveRoom: vi.fn().mockResolvedValue(undefined),
     setReady: vi.fn().mockResolvedValue(undefined),
     startGame: vi.fn().mockResolvedValue(undefined),
+    setAudioMode: vi.fn().mockResolvedValue(undefined),
   };
   const rooms = { join: vi.fn(join) };
   const audio = { unlocked: signal(false), unlock: vi.fn().mockResolvedValue(undefined) };
@@ -260,17 +262,55 @@ describe('Lobby', () => {
     expect(navigate).toHaveBeenCalledWith(['/game', 'ABC123']);
   });
 
-  it('shows the "tap to start" sound gate until audio is unlocked, and unlocks on tap', async () => {
-    const { el, audio, settle } = await setup();
-    const gate = () => el.querySelector<HTMLButtonElement>('[data-testid="enable-sound"]');
-    expect(gate()).not.toBeNull();
+  it('asks for no separate sound tap: readying up or starting is the gesture', async () => {
+    const { el } = await setup();
+    expect(el.querySelector('[data-testid="enable-sound"]')).toBeNull();
+  });
 
-    gate()!.click();
-    expect(audio.unlock).toHaveBeenCalled();
-
-    audio.unlocked.set(true);
+  it('starting the game also counts as the audio gesture', async () => {
+    const { store, el, audio, settle } = await setup();
+    seat(store, [player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })], 'me');
     await settle();
-    expect(gate()).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="start"]')!.click();
+
+    expect(audio.unlock).toHaveBeenCalled();
+  });
+
+  describe('audio mode', () => {
+    const option = (el: HTMLElement, mode: string) =>
+      el.querySelector<HTMLButtonElement>(`[data-testid="audio-mode-${mode}"]`);
+
+    it('lets the host pick it, and shows what the server holds', async () => {
+      const { store, el, hub, emit, settle } = await setup();
+      seat(store, [player('me', 0, { isReady: true })], 'me');
+      await settle();
+      expect(option(el, 'AllDevices')!.getAttribute('aria-pressed')).toBe('true');
+      expect(option(el, 'ActivePlayerOnly')!.getAttribute('aria-pressed')).toBe('false');
+
+      option(el, 'ActivePlayerOnly')!.click();
+      expect(hub.setAudioMode).toHaveBeenCalledWith('ActivePlayerOnly');
+      await settle();
+      // Nothing changes until the server says so.
+      expect(option(el, 'AllDevices')!.getAttribute('aria-pressed')).toBe('true');
+
+      emit('AudioModeChanged', { mode: 'ActivePlayerOnly' });
+      await settle();
+      expect(option(el, 'ActivePlayerOnly')!.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('shows a guest the current mode without letting them change it', async () => {
+      const { store, el, emit, settle } = await setup('ann');
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
+      await settle();
+      const shown = () => el.querySelector('[data-testid="audio-mode"]')!.textContent;
+      expect(option(el, 'AllDevices')).toBeNull();
+      expect(shown()).toContain('every device');
+
+      emit('AudioModeChanged', { mode: 'ActivePlayerOnly' });
+      await settle();
+      expect(shown()).toContain("only the device of the player whose turn it is");
+    });
   });
 
   it('readying up also counts as the audio gesture', async () => {
