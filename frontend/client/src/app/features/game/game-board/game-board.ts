@@ -59,18 +59,6 @@ const RESULTS_DELAY_MS = 3000;
           (guess)="guess($event)"
           (skip)="skip()"
         />
-        <ul appPanel class="scoreboard" data-testid="scoreboard" aria-label="Players">
-          @for (p of store.players(); track p.playerId) {
-            <li [class.offline]="!p.isConnected">
-              <strong>{{ p.displayName }}</strong>
-              <span appBadge tone="cyan">{{ store.timelineOf(p.playerId).length }} cards</span>
-              <span>{{ store.tokensOf(p.playerId) }} 🪙</span>
-              @if (!p.isConnected) {
-                <span class="connection">Offline</span>
-              }
-            </li>
-          }
-        </ul>
       </div>
 
       <app-timeline
@@ -79,6 +67,19 @@ const RESULTS_DELAY_MS = 3000;
         [disabled]="!store.isMyTurn() || placing()"
         (placed)="place($event)"
       />
+
+      <ul appPanel class="scoreboard" data-testid="scoreboard" aria-label="Players">
+        @for (p of store.players(); track p.playerId) {
+          <li [class.offline]="!p.isConnected">
+            <strong>{{ p.displayName }}</strong>
+            <span appBadge tone="cyan">{{ store.timelineOf(p.playerId).length }} cards</span>
+            <span>{{ store.tokensOf(p.playerId) }} 🪙</span>
+            @if (!p.isConnected) {
+              <span class="connection">Offline</span>
+            }
+          </li>
+        }
+      </ul>
     </main>
   `,
 })
