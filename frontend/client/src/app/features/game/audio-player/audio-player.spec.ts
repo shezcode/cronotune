@@ -2,18 +2,38 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AudioPlayer } from './audio-player';
 import { API_BASE } from '../../../core/api/api-base';
+import { AudioOutput } from '../../../core/audio/audio-output.service';
 
-@Component({ imports: [AudioPlayer], template: `<app-audio-player [token]="token()" />` })
+@Component({
+  imports: [AudioPlayer],
+  template: `@if (shown()) {
+    <app-audio-player [token]="token()" />
+  }`,
+})
 class Host {
   token = signal('tok-1');
+  shown = signal(true);
 }
 
-async function setup(play: () => Promise<void> = () => Promise.resolve()) {
-  const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
-  const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(play);
+async function setup() {
+  const output = {
+    audible: signal(true),
+    blocked: signal(false),
+    muted: signal(false),
+    unavailable: signal(false),
+    duration: signal(0),
+    elapsed: signal(0),
+    play: vi.fn(),
+    stop: vi.fn(),
+    toggleMute: vi.fn(),
+    seek: vi.fn(),
+  };
   TestBed.configureTestingModule({
     imports: [Host],
-    providers: [{ provide: API_BASE, useValue: 'https://api.example.com' }],
+    providers: [
+      { provide: API_BASE, useValue: 'https://api.example.com' },
+      { provide: AudioOutput, useValue: output },
+    ],
   });
   const fixture = TestBed.createComponent(Host);
   await fixture.whenStable();
@@ -22,68 +42,87 @@ async function setup(play: () => Promise<void> = () => Promise.resolve()) {
     fixture,
     host: fixture.componentInstance,
     el,
-    audio: () => el.querySelector('audio')!,
-    load,
-    play: playSpy,
-    tap: () => el.querySelector<HTMLButtonElement>('[data-testid="tap-to-start"]'),
+    output,
+    mute: () => el.querySelector<HTMLButtonElement>('[data-testid="mute-toggle"]'),
     unavailable: () => el.querySelector('[data-testid="audio-unavailable"]'),
   };
 }
 
 describe('AudioPlayer', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it('sets src imperatively from API_BASE and the token, then load() and play()', async () => {
-    const { audio, load, play } = await setup();
-    expect(audio().getAttribute('src')).toBe('https://api.example.com/api/audio/tok-1');
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(play).toHaveBeenCalledTimes(1);
+  it('plays the round’s track through the shared output, built from API_BASE and the token', async () => {
+    const { output } = await setup();
+    expect(output.play).toHaveBeenCalledExactlyOnceWith('https://api.example.com/api/audio/tok-1');
   });
 
-  it('shows "tap to start" when autoplay is blocked, and tapping retries play()', async () => {
-    let allowed = false;
-    const { tap, play, fixture } = await setup(() =>
-      allowed ? Promise.resolve() : Promise.reject(new DOMException('blocked', 'NotAllowedError')),
-    );
-    expect(tap()).not.toBeNull();
-
-    allowed = true;
-    tap()!.click();
-    await fixture.whenStable();
-
-    expect(play).toHaveBeenCalledTimes(2);
-    expect(tap()).toBeNull();
-  });
-
-  it('a new token re-triggers src, load and play', async () => {
-    const { host, fixture, audio, load, play } = await setup();
+  it('a new token plays the new track', async () => {
+    const { host, fixture, output } = await setup();
 
     host.token.set('tok-2');
     await fixture.whenStable();
 
-    expect(audio().getAttribute('src')).toBe('https://api.example.com/api/audio/tok-2');
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(play).toHaveBeenCalledTimes(2);
+    expect(output.play).toHaveBeenLastCalledWith('https://api.example.com/api/audio/tok-2');
   });
 
-  it('shows a quiet "audio unavailable" state when the stream fails to load', async () => {
-    const { audio, fixture, unavailable } = await setup();
+  it('stops its own track when the round’s player goes away', async () => {
+    const { host, fixture, output } = await setup();
+
+    host.shown.set(false);
+    await fixture.whenStable();
+
+    expect(output.stop).toHaveBeenCalledExactlyOnceWith('https://api.example.com/api/audio/tok-1');
+  });
+
+  it('offers to mute while the music is audible, and to unmute while it is not', async () => {
+    const { fixture, output, mute } = await setup();
+    expect(mute()!.getAttribute('aria-label')).toBe('Mute music');
+
+    mute()!.click();
+    expect(output.toggleMute).toHaveBeenCalledOnce();
+
+    output.audible.set(false);
+    await fixture.whenStable();
+    expect(mute()!.getAttribute('aria-label')).toBe('Unmute music');
+  });
+
+  it('when the browser holds the music back, hints that a tap plays it, with no separate button', async () => {
+    const { el, fixture, output } = await setup();
+    const hint = () => el.querySelector('[data-testid="audio-blocked"]');
+    expect(hint()).toBeNull();
+
+    output.blocked.set(true);
+    output.audible.set(false);
+    await fixture.whenStable();
+    expect(hint()?.textContent).toContain('Tap anywhere to hear the music');
+    expect(el.querySelectorAll('button')).toHaveLength(1);
+
+    output.muted.set(true);
+    await fixture.whenStable();
+    expect(hint()).toBeNull();
+  });
+
+  it('renders progress and seeks through the labelled range control', async () => {
+    const { el, fixture, output } = await setup();
+    output.duration.set(30);
+    output.elapsed.set(12);
+    await fixture.whenStable();
+    const progress = el.querySelector<HTMLInputElement>('[type="range"]')!;
+    expect(progress.getAttribute('aria-label')).toBe('Audio progress');
+    expect(progress.value).toBe('12');
+
+    progress.value = '20';
+    progress.dispatchEvent(new Event('input'));
+
+    expect(output.seek).toHaveBeenCalledWith(20);
+  });
+
+  it('shows a quiet "audio unavailable" state when the track fails to load', async () => {
+    const { fixture, output, unavailable, mute } = await setup();
     expect(unavailable()).toBeNull();
 
-    audio().dispatchEvent(new Event('error'));
+    output.unavailable.set(true);
     await fixture.whenStable();
 
     expect(unavailable()?.textContent).toContain('Audio unavailable');
-  });
-
-  it('forgets the failure when the next round brings a new token', async () => {
-    const { host, audio, fixture, unavailable } = await setup();
-    audio().dispatchEvent(new Event('error'));
-    await fixture.whenStable();
-
-    host.token.set('tok-2');
-    await fixture.whenStable();
-
-    expect(unavailable()).toBeNull();
+    expect(mute()).toBeNull();
   });
 });

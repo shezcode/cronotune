@@ -6,6 +6,7 @@ import { GameBoard } from './game-board';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { RoomsApi } from '../../../core/api/rooms.api';
+import { AudioOutput } from '../../../core/audio/audio-output.service';
 import {
   AudioMode,
   GameErrorCode,
@@ -202,10 +203,11 @@ describe('GameBoard', () => {
     expect(zones().every((z) => !z.disabled)).toBe(true);
     expect(el.querySelector('app-audio-player')).toBeNull();
 
-    // AudioReady: the player receives the token.
+    // AudioReady: the player plays the token's track.
+    const play = vi.spyOn(TestBed.inject(AudioOutput), 'play');
     emit('AudioReady', { audioToken: 'tok-1' });
     await settle();
-    expect(el.querySelector('audio')!.getAttribute('src')).toContain('/api/audio/tok-1');
+    expect(play).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('/api/audio/tok-1'));
 
     // Placement output calls SubmitPlacement.
     zones()[1].click();
@@ -245,6 +247,7 @@ describe('GameBoard', () => {
       const { emit, settle, startGame, turn, el } = await setup({ audioMode: 'ActivePlayerOnly' });
       await startGame();
 
+      const play = vi.spyOn(TestBed.inject(AudioOutput), 'play');
       await turn('bot');
       emit('AudioReady', { audioToken: 'tok-1' });
       await settle();
@@ -253,7 +256,7 @@ describe('GameBoard', () => {
       await turn('me', 2);
       emit('AudioReady', { audioToken: 'tok-2' });
       await settle();
-      expect(el.querySelector('audio')!.getAttribute('src')).toContain('/api/audio/tok-2');
+      expect(play).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('/api/audio/tok-2'));
     });
 
     it("a reconnect during someone else's turn mounts no player", async () => {

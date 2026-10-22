@@ -8,7 +8,6 @@ import { JOIN_CODE_PARAM } from '../play/room-code-input';
 import { GameStore } from '../../state/game.store';
 import { SignalrService } from '../../core/realtime/signalr.service';
 import { RoomsApi } from '../../core/api/rooms.api';
-import { AudioUnlockService } from '../../core/audio/audio-unlock.service';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   DeckDto,
@@ -69,14 +68,12 @@ async function setup(
     setDeck: vi.fn().mockResolvedValue(undefined),
   };
   const rooms = { join: vi.fn(join), decks: vi.fn().mockResolvedValue(DECKS) };
-  const audio = { unlocked: signal(false), unlock: vi.fn().mockResolvedValue(undefined) };
   TestBed.configureTestingModule({
     imports: [Lobby],
     providers: [
       provideRouter([]),
       { provide: RoomsApi, useValue: rooms },
       { provide: SignalrService, useValue: hub },
-      { provide: AudioUnlockService, useValue: audio },
     ],
   });
   const store = TestBed.inject(GameStore);
@@ -91,7 +88,7 @@ async function setup(
   const el = fixture.nativeElement as HTMLElement;
   const settle = () => fixture.whenStable();
   const names = () => [...el.querySelectorAll('[data-testid="player"]')].map((li) => li.textContent);
-  return { fixture, el, hub, rooms, audio, store, navigate, emit, settle, names };
+  return { fixture, el, hub, rooms, store, navigate, emit, settle, names };
 }
 
 describe('Lobby', () => {
@@ -306,16 +303,6 @@ describe('Lobby', () => {
     expect(el.querySelector('[data-testid="enable-sound"]')).toBeNull();
   });
 
-  it('starting the game also counts as the audio gesture', async () => {
-    const { store, el, audio, settle } = await setup();
-    seat(store, [player('me', 0, { isReady: true }), player('ann', 1, { isReady: true })], 'me');
-    await settle();
-
-    el.querySelector<HTMLButtonElement>('[data-testid="start"]')!.click();
-
-    expect(audio.unlock).toHaveBeenCalled();
-  });
-
   describe('audio mode', () => {
     const option = (el: HTMLElement, mode: string) =>
       el.querySelector<HTMLButtonElement>(`[data-testid="audio-mode-${mode}"]`);
@@ -402,16 +389,6 @@ describe('Lobby', () => {
     });
   });
 
-  it('readying up also counts as the audio gesture', async () => {
-    const { store, el, audio, settle } = await setup('ann');
-    seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
-    await settle();
-
-    el.querySelector<HTMLButtonElement>('[data-testid="ready"]')!.click();
-
-    expect(audio.unlock).toHaveBeenCalled();
-  });
-
   it('leaving from the header menu tells the hub, clears the store and goes home', async () => {
     const { el, hub, store, navigate, settle } = await setup();
     seat(store, [player('me', 0)], 'me');
@@ -444,7 +421,6 @@ describe('Lobby', () => {
           useValue: { join: vi.fn().mockResolvedValue(joined('me')), decks: vi.fn().mockResolvedValue(DECKS) },
         },
         { provide: SignalrService, useValue: hub },
-        { provide: AudioUnlockService, useValue: { unlocked: signal(false), unlock: vi.fn() } },
       ],
     });
     const fixture = TestBed.createComponent(Lobby);
