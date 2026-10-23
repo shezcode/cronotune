@@ -40,11 +40,22 @@ public sealed class GameSession
     // Chosen by the host in the lobby; the game draws from it, and a return to the lobby keeps it for the next game.
     public required Guid DeckId { get; set; }
 
-    // Chosen by the host in the lobby; a return to the lobby keeps it for the next game.
+    // The Target cards the host may choose from in the lobby. POST /rooms is looser (2–20), so a room can start on any.
+    public static readonly IReadOnlyList<int> TargetCardsPresets = [5, 10, 15, 20];
+
+    // Chosen by the host in the lobby (one of TargetCardsPresets); a return to the lobby keeps it for the next game.
     public required int TargetCards { get; set; }
 
     // Chosen by the host in the lobby; a return to the lobby keeps it for the next game.
     public AudioMode AudioMode { get; set; } = AudioMode.AllDevices;
+
+    // spec.md §2.4: the Turn duration the host may choose from in the lobby.
+    public static readonly IReadOnlyList<int> TurnDurationPresets = [30, 45, 60, 90];
+
+    // Chosen by the host in the lobby (one of TurnDurationPresets); a return to the lobby keeps it for the next game.
+    public int TurnDurationSeconds { get; set; } = 45;
+
+    public TimeSpan TurnDuration => TimeSpan.FromSeconds(TurnDurationSeconds);
 
     public GamePhase Phase { get; set; } = GamePhase.Lobby;
 

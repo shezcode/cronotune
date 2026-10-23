@@ -157,6 +157,31 @@ public sealed class GameCoordinator(
             return Task.FromResult<IReadOnlyList<GameEvent>>([new AudioModeChanged(mode)]);
         }, cancellationToken);
 
+    // A lobby setting of the host's, like the audio mode. The hub has already checked the value is a preset.
+    public Task<IReadOnlyList<GameEvent>> SetTurnDurationAsync(
+        SeatConnection caller, int seconds, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+            }
+
+            if (seat.Id != session.HostSeatId)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotHost, "Only the host can change the turn duration.")]);
+            }
+
+            if (session.TurnDurationSeconds == seconds)
+            {
+                return Task.FromResult(NoEvents);
+            }
+
+            session.TurnDurationSeconds = seconds;
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new TurnDurationChanged(seconds)]);
+        }, cancellationToken);
+
     // A lobby setting of the host's, like the audio mode. The hub has already refused a value outside the presets.
     public Task<IReadOnlyList<GameEvent>> SetTargetCardsAsync(
         SeatConnection caller, int targetCards, CancellationToken cancellationToken = default) =>
@@ -675,6 +700,7 @@ public sealed class GameCoordinator(
             currentRound is not null ? session.CurrentAudioToken : null,
             session.AudioMode,
             session.DeckId,
+            session.TurnDurationSeconds,
             session.TargetCards);
     }
 
@@ -793,7 +819,7 @@ public sealed class GameCoordinator(
     // The turn's time runs from when its track's audio is issued, so a slow preview fetch can't eat into it.
     private DateTimeOffset StartTurnClock(GameSession session)
     {
-        var deadline = time.GetUtcNow() + RoundStateMachine.TurnDuration;
+        var deadline = time.GetUtcNow() + session.TurnDuration;
         session.PhaseDeadline = deadline;
         return deadline;
     }

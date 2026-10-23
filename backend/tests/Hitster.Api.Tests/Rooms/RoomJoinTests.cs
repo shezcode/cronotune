@@ -320,7 +320,7 @@ public sealed class RoomJoinTests : IClassFixture<TestDatabase>, IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(
-            ["audioMode", "deck", "hostPlayerId", "players", "roomCode", "sessionId", "status", "targetCards"],
+            ["audioMode", "deck", "hostPlayerId", "players", "roomCode", "sessionId", "status", "targetCards", "turnDurationSeconds"],
             body.EnumerateObject().Select(property => property.Name).Order().ToArray());
         Assert.Equal((code, sessionId, "Lobby", 10),
             (body.GetProperty("roomCode").GetString(), body.GetProperty("sessionId").GetGuid(),

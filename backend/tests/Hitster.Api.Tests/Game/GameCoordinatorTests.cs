@@ -1108,7 +1108,7 @@ public sealed class GameCoordinatorTests
 
         var started = Assert.IsType<TurnStarted>(Assert.Single(await _coordinator.BeginTurnAsync(session.RoomCode)));
 
-        Assert.Equal(_time.GetUtcNow() + RoundStateMachine.TurnDuration, started.DeadlineUtc);
+        Assert.Equal(_time.GetUtcNow() + session.TurnDuration, started.DeadlineUtc);
         Assert.Equal(started.DeadlineUtc, session.PhaseDeadline);
     }
 
