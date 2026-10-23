@@ -14,8 +14,6 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     private static readonly object SeatKey = new();
 
-    private static readonly int[] TargetCardsPresets = [5, 10, 15, 20];
-
     public sealed record JoinRoomRequest(string RoomCode);
 
     public sealed record SetDisplayNameRequest(string? DisplayName);
@@ -95,9 +93,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
             ? AsAttachedSeatAsync(seat => coordinator.SetTurnDurationAsync(seat, seconds))
             : TellCallerAsync(new GameError(GameErrorCodes.InvalidTurnDuration, "Choose 30, 45, 60 or 90 seconds."));
 
-    // Only the presets the lobby offers; the REST create is looser (2-20) so a room can start on any value.
     public Task SetTargetCards(SetTargetCardsRequest? request) =>
-        request?.TargetCards is { } targetCards && TargetCardsPresets.Contains(targetCards)
+        request?.TargetCards is { } targetCards && GameSession.TargetCardsPresets.Contains(targetCards)
             ? AsAttachedSeatAsync(seat => coordinator.SetTargetCardsAsync(seat, targetCards))
             : TellCallerAsync(new GameError(GameErrorCodes.InvalidTargetCards, "Choose 5, 10, 15 or 20 cards."));
 
