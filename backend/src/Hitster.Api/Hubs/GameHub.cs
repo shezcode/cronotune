@@ -14,6 +14,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     private static readonly object SeatKey = new();
 
+    private static readonly int[] TargetCardsPresets = [5, 10, 15, 20];
+
     public sealed record JoinRoomRequest(string RoomCode);
 
     public sealed record SetDisplayNameRequest(string? DisplayName);
@@ -23,6 +25,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
     public sealed record SetAudioModeRequest(string? Mode);
 
     public sealed record SetDeckRequest(Guid? DeckId);
+
+    public sealed record SetTargetCardsRequest(int? TargetCards);
 
     public sealed record SubmitGuessRequest(string? Title, string? Artist);
 
@@ -83,6 +87,12 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
         request?.DeckId is { } deckId
             ? AsAttachedSeatAsync(seat => coordinator.SetDeckAsync(seat, deckId))
             : TellCallerAsync(new GameError(GameErrorCodes.InvalidDeck, "Choose one of the decks on offer."));
+
+    // Only the presets the lobby offers; the REST create is looser (2-20) so a room can start on any value.
+    public Task SetTargetCards(SetTargetCardsRequest? request) =>
+        request?.TargetCards is { } targetCards && TargetCardsPresets.Contains(targetCards)
+            ? AsAttachedSeatAsync(seat => coordinator.SetTargetCardsAsync(seat, targetCards))
+            : TellCallerAsync(new GameError(GameErrorCodes.InvalidTargetCards, "Choose 5, 10, 15 or 20 cards."));
 
     public Task SubmitGuess(SubmitGuessRequest? request)
     {

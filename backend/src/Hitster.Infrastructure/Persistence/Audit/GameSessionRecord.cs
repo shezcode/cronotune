@@ -14,7 +14,7 @@ public class GameSessionRecord
 
     public GameStatus Status { get; set; }
 
-    public int TargetCards { get; init; } = 10;
+    public int TargetCards { get; set; } = 10;
 
     public DateTime CreatedAt { get; init; }
 

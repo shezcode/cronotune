@@ -288,7 +288,7 @@ Never expose deck track listings to clients. That's the answer key.
 
 ```
 POST   /api/rooms                   { deckId?, targetCards } → { roomCode, sessionId }
-POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[], audioMode, deckId }
+POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[], audioMode, deckId, targetCards }
 GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, targetCards, audioMode, hostPlayerId, players[] }
 ```
 
@@ -308,6 +308,10 @@ GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, tar
 - A lobby is removed when its last seat leaves, and one with no activity for 30 minutes is removed too.
 - `audioMode` is `AllDevices` (the default) or `ActivePlayerOnly`: which devices play a round's preview.
   The host sets it in the lobby with `SetAudioMode` (§7.1), and a return to the lobby keeps it.
+- `targetCards` is the number of cards in a Timeline that wins the game. `POST /api/rooms` without one uses 10
+  and accepts 2–20. The host changes it in the lobby with `SetTargetCards` (§7.1), which offers 5, 10, 15 or 20,
+  and a return to the lobby keeps it. A target larger than the deck can supply is allowed: the game then ends when
+  the draw pile runs out. `game_sessions.target_cards` records the target the game started with.
 - `deckId` is the deck the game will draw from. `POST /api/rooms` without one uses the default deck (§4.1); an
   unknown or inactive one is 404. The host changes it in the lobby with `SetDeck` (§7.1), and a return to the
   lobby keeps it. `GET /api/rooms/{code}`'s `deck` is the room's current one, and `game_sessions.deck_id` records
@@ -364,6 +368,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `SetReady` | `{ ready }` | Lobby only. The host is ready from the moment of seating |
 | `SetAudioMode` | `{ mode }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `mode` is `AllDevices` or `ActivePlayerOnly`; anything else is `InvalidAudioMode`. Broadcasts `AudioModeChanged` when it changes |
 | `SetDeck` | `{ deckId }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `deckId` must be an active deck's; anything else is `InvalidDeck`. Broadcasts `DeckChanged` when it changes. Whether the deck is big enough is `StartGame`'s call (`DeckTooSmall`) |
+| `SetTargetCards` | `{ targetCards }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `targetCards` is 5, 10, 15 or 20; anything else is `InvalidTargetCards`. Broadcasts `TargetCardsChanged` when it changes |
 | `StartGame` | — | Host only, ≥2 seats, every seat connected and ready |
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
@@ -383,6 +388,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `HostChanged` | `{ playerId }` | room |
 | `AudioModeChanged` | `{ mode }` | room, including caller |
 | `DeckChanged` | `{ deckId }` | room, including caller |
+| `TargetCardsChanged` | `{ targetCards }` | room, including caller |
 | `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |
 | `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
@@ -392,13 +398,13 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
-| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId }` — in the lobby `timelines` and `currentRound` are empty | reconnecting caller only |
+| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId, targetCards }` — in the lobby `timelines` and `currentRound` are empty | reconnecting caller only |
 | `ReturnedToLobby` | `{}` — every seat id is now stale: a client joins again over REST (idempotent on identity) for its new seat, then sends `JoinRoom` | room |
 | `GameError` | `{ code, message }` | caller |
 
 `GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
 `GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`,
-`InvalidAudioMode`, `InvalidDeck`.
+`InvalidAudioMode`, `InvalidDeck`, `InvalidTargetCards`.
 Chunks 7 and 9 add their own. A client
 shows `message` and need not branch on a code, except that `SeatTakenOver` means "do not reconnect".
 
@@ -478,7 +484,7 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   removal timer — rather than creating a new player. The client persists its token (guest JWT in
   `localStorage`, §3.1) so a refresh or screen-lock reclaims the seat.
 - **[DECIDED] Lobby recovery.** On `JoinRoom` the lobby also sends the caller a `GameState` snapshot (with the
-  room's `deckId`), so a returning player applies the roster, ready flags, host, deck and audio mode they
+  room's `deckId` and `targetCards`), so a returning player applies the roster, ready flags, host, deck, target cards and audio mode they
   missed. A client whose `JoinRoom` answers `NoSuchSeat` (grace expired, or the room is gone) redoes the REST
   join and tells the player it rejoined; if that fails (room gone, or full) it shows a "you left the room"
   state with a way home, never a silent stale lobby. The REST join, connect and `JoinRoom` sequence lives in

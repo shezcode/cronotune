@@ -56,6 +56,7 @@ internal sealed class GameSessionRepository(HitsterDbContext context) : IGameSes
         }));
         // The host may have changed the deck in the lobby since the row was written.
         stored.DeckId = session.DeckId;
+        stored.TargetCards = session.TargetCards;
         stored.HostPlayerId = session.HostSeatId;
         stored.Status = GameStatus.InProgress;
         stored.StartedAt = startedAt.UtcDateTime;
