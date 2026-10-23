@@ -19,8 +19,15 @@ import {
 } from '../../core/api/contract';
 import { FAKE_TRACKS } from './fake-tracks';
 
+/** The presets the real server accepts for the two numeric Room settings. */
+export const TURN_DURATION_PRESETS: readonly number[] = [30, 45, 60, 90];
+export const TARGET_CARDS_PRESETS: readonly number[] = [5, 10, 15, 20];
+const DEFAULT_TURN_DURATION_SECONDS = 45;
+const DEFAULT_TARGET_CARDS = 10;
+
 export interface FakeServerOptions {
-  placementMs: number;
+  /** Specs only: a Turn lasts this long whatever the room's Turn duration says. Unset, the room decides. */
+  placementMs?: number;
   betweenRoundsMs: number;
   /** Delay before the bot places on its turn. */
   botThinkMs: number;
@@ -30,7 +37,6 @@ export interface FakeServerOptions {
 }
 
 export const DEFAULT_FAKE_OPTIONS: FakeServerOptions = {
-  placementMs: 45_000,
   betweenRoundsMs: 5_000,
   botThinkMs: 4_000,
   latencyMs: 150,
@@ -70,6 +76,7 @@ interface Room {
   sessionId: string;
   deckId: string;
   targetCards: number;
+  turnDurationSeconds: number;
   audioMode: AudioMode;
   players: PlayerDto[];
   /** The creator: the first human to join (the real server seats the creator's identity as host). */
@@ -173,7 +180,7 @@ export class FakeGameServer {
   /** Without a deck, the default: the first `EN` one by name, like the server. */
   createRoom(
     deckId: string | undefined,
-    targetCards: number,
+    targetCards: number = DEFAULT_TARGET_CARDS,
   ): { roomCode: RoomCode; sessionId: string } {
     deckId ??= (FAKE_DECKS.find((d) => d.region === 'EN') ?? FAKE_DECKS[0]).id;
     if (!FAKE_DECKS.some((d) => d.id === deckId)) throw new FakeHttpError(404, 'Unknown deck');
@@ -183,6 +190,7 @@ export class FakeGameServer {
       sessionId: `session-${Math.floor(this.options.random() * 1e6)}`,
       deckId,
       targetCards,
+      turnDurationSeconds: DEFAULT_TURN_DURATION_SECONDS,
       audioMode: 'AllDevices',
       players: [],
       hostPlayerId: null,
@@ -216,6 +224,8 @@ export class FakeGameServer {
       players: this.sortedPlayers(),
       audioMode: room.audioMode,
       deckId: room.deckId,
+      turnDurationSeconds: room.turnDurationSeconds,
+      targetCards: room.targetCards,
     };
   }
 
@@ -228,6 +238,7 @@ export class FakeGameServer {
       status: room.abandoned ? 'Abandoned' : room.ended ? 'Finished' : room.started ? 'InProgress' : 'Lobby',
       deck: { id: deck.id, name: deck.name, region: deck.region },
       targetCards: room.targetCards,
+      turnDurationSeconds: room.turnDurationSeconds,
       audioMode: room.audioMode,
       hostPlayerId: room.hostPlayerId,
       players: this.sortedPlayers(),
@@ -327,6 +338,36 @@ export class FakeGameServer {
     this.emit('DeckChanged', { deckId });
   }
 
+  setTurnDuration(playerId: PlayerId, seconds: number): void {
+    const room = this.room;
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (!TURN_DURATION_PRESETS.includes(seconds)) {
+      return this.error(GameErrorCode.InvalidTurnDuration, 'Choose 30, 45, 60 or 90 seconds.');
+    }
+    if (room.started) return this.alreadyStarted();
+    if (room.hostPlayerId !== playerId) {
+      return this.error(GameErrorCode.NotHost, 'Only the host can change the turn duration.');
+    }
+    if (room.turnDurationSeconds === seconds) return;
+    room.turnDurationSeconds = seconds;
+    this.emit('TurnDurationChanged', { seconds });
+  }
+
+  setTargetCards(playerId: PlayerId, targetCards: number): void {
+    const room = this.room;
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (!TARGET_CARDS_PRESETS.includes(targetCards)) {
+      return this.error(GameErrorCode.InvalidTargetCards, 'Choose 5, 10, 15 or 20 cards.');
+    }
+    if (room.started) return this.alreadyStarted();
+    if (room.hostPlayerId !== playerId) {
+      return this.error(GameErrorCode.NotHost, 'Only the host can change the target cards.');
+    }
+    if (room.targetCards === targetCards) return;
+    room.targetCards = targetCards;
+    this.emit('TargetCardsChanged', { targetCards });
+  }
+
   startGame(playerId: PlayerId): void {
     const room = this.room;
     if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
@@ -393,7 +434,7 @@ export class FakeGameServer {
     this.emit('AudioReady', { audioToken: round.audioToken });
     // The new track gets the full turn duration; the pick, if any, stays.
     round.deadlineUtc = this.deadlineFromNow();
-    this.after(this.options.placementMs, () => this.autoPlace(round, false));
+    this.after(this.turnMs(), () => this.autoPlace(round, false));
     this.emit('DeadlineChanged', { deadlineUtc: round.deadlineUtc });
   }
 
@@ -507,15 +548,19 @@ export class FakeGameServer {
     if (playerId === BOT.playerId) {
       this.after(this.options.botThinkMs, () => this.autoPlace(round, true));
     }
-    this.after(this.options.placementMs, () => this.autoPlace(round, false));
+    this.after(this.turnMs(), () => this.autoPlace(round, false));
   }
 
   /** A full turn duration from now: a turn's deadline, and a skip's restarted one. */
   private deadlineFromNow(): string {
-    return new Date(Date.now() + this.options.placementMs).toISOString();
+    return new Date(Date.now() + this.turnMs()).toISOString();
   }
 
-  /** Bot move, or the 45 s timeout: the player's unconfirmed pick, else "after the latest card" (spec §2.4). */
+  private turnMs(): number {
+    return this.options.placementMs ?? this.room!.turnDurationSeconds * 1000;
+  }
+
+  /** Bot move, or the Turn duration's timeout: the player's unconfirmed pick, else "after the latest card" (spec §2.4). */
   private autoPlace(round: Round, bot: boolean): void {
     if (this.round !== round || round.locked) return;
     // A timeout from before a skip: the restarted deadline has its own.
@@ -612,6 +657,8 @@ export class FakeGameServer {
       audioToken: round?.audioToken ?? null,
       audioMode: this.room!.audioMode,
       deckId: this.room!.deckId,
+      turnDurationSeconds: this.room!.turnDurationSeconds,
+      targetCards: this.room!.targetCards,
     });
   }
 

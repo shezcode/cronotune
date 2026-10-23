@@ -106,6 +106,14 @@ export class SignalrService {
     return this.send(HubMethod.SetDeck, { deckId });
   }
 
+  setTurnDuration(seconds: number): Promise<void> {
+    return this.send(HubMethod.SetTurnDuration, { seconds });
+  }
+
+  setTargetCards(targetCards: number): Promise<void> {
+    return this.send(HubMethod.SetTargetCards, { targetCards });
+  }
+
   startGame(): Promise<void> {
     return this.send(HubMethod.StartGame);
   }

@@ -35,6 +35,8 @@ async function setup() {
     hostPlayerId: 'me',
     players: [player('me', 'Zoe', 0), player('maya', 'Maya', 1)],
     audioMode: 'AllDevices',
+    turnDurationSeconds: 45,
+    targetCards: 10,
     deckId: 'deck-en',
   });
   const fixture = TestBed.createComponent(GameHeader);

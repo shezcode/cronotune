@@ -97,7 +97,8 @@ export interface DeckDto {
 /** Without a `deckId` the room starts on the default deck (the first `EN` one by name); the host can change it. */
 export interface CreateRoomRequest {
   deckId?: string;
-  targetCards: number;
+  /** Left out by the client: the host sets Target cards in the lobby. The server defaults it to 10. */
+  targetCards?: number;
 }
 
 /** `POST /api/rooms` answers 201 with this body. It carries no playerId: the creator then joins. */
@@ -121,6 +122,10 @@ export interface JoinRoomResponse {
   audioMode: AudioMode;
   /** The deck the game will draw from; the host changes it in the lobby with `SetDeck`. */
   deckId: string;
+  /** Seconds a Turn lasts; the host changes it in the lobby with `SetTurnDuration`. */
+  turnDurationSeconds: number;
+  /** Cards that win the game; the host changes it in the lobby with `SetTargetCards`. */
+  targetCards: number;
 }
 
 /** `GET /api/rooms/{code}`: readable without a seat. */
@@ -130,6 +135,7 @@ export interface LobbyStateResponse {
   status: RoomStatus;
   deck: { id: string; name: string; region: Region };
   targetCards: number;
+  turnDurationSeconds: number;
   audioMode: AudioMode;
   hostPlayerId: PlayerId | null;
   players: PlayerDto[];
@@ -159,6 +165,8 @@ export const HubMethod = {
   SetDisplayName: 'SetDisplayName',
   SetAudioMode: 'SetAudioMode',
   SetDeck: 'SetDeck',
+  SetTurnDuration: 'SetTurnDuration',
+  SetTargetCards: 'SetTargetCards',
   StartGame: 'StartGame',
   SubmitGuess: 'SubmitGuess',
   SubmitPlacement: 'SubmitPlacement',
@@ -188,6 +196,14 @@ export interface SetAudioModeArgs {
 export interface SetDeckArgs {
   deckId: string;
 }
+/** Host only, lobby only. Anything but 30, 45, 60 or 90 is `InvalidTurnDuration`. */
+export interface SetTurnDurationArgs {
+  seconds: number;
+}
+/** Host only, lobby only. Anything but 5, 10, 15 or 20 is `InvalidTargetCards`. */
+export interface SetTargetCardsArgs {
+  targetCards: number;
+}
 export interface SubmitGuessArgs {
   title: string;
   artist: string;
@@ -214,6 +230,8 @@ export const HubEvent = {
   HostChanged: 'HostChanged',
   AudioModeChanged: 'AudioModeChanged',
   DeckChanged: 'DeckChanged',
+  TurnDurationChanged: 'TurnDurationChanged',
+  TargetCardsChanged: 'TargetCardsChanged',
   GameStarted: 'GameStarted',
   TurnStarted: 'TurnStarted',
   AudioReady: 'AudioReady',
@@ -279,6 +297,14 @@ export interface AudioModeChangedEvent {
 /** To the room, sender included, when the host changes the deck in the lobby. */
 export interface DeckChangedEvent {
   deckId: string;
+}
+/** To the room, sender included, when the host changes the Turn duration in the lobby. */
+export interface TurnDurationChangedEvent {
+  seconds: number;
+}
+/** To the room, sender included, when the host changes Target cards in the lobby. */
+export interface TargetCardsChangedEvent {
+  targetCards: number;
 }
 
 export interface StartingCard {
@@ -402,6 +428,9 @@ export interface GameStateEvent {
   audioMode: AudioMode;
   /** The room's deck, so a returning lobby seat sees a `DeckChanged` it missed. */
   deckId: string;
+  /** Lets a player who reconnects mid-Turn size the countdown. */
+  turnDurationSeconds: number;
+  targetCards: number;
 }
 /**
  * To the room once the host takes a finished (or abandoned) game back to the lobby. The room is a fresh lobby
@@ -442,6 +471,8 @@ export const GameErrorCode = {
   ReturnToLobbyFailed: 'ReturnToLobbyFailed',
   InvalidAudioMode: 'InvalidAudioMode',
   InvalidDeck: 'InvalidDeck',
+  InvalidTurnDuration: 'InvalidTurnDuration',
+  InvalidTargetCards: 'InvalidTargetCards',
 } as const;
 
 export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];
@@ -462,6 +493,8 @@ export interface HubEventMap {
   HostChanged: HostChangedEvent;
   AudioModeChanged: AudioModeChangedEvent;
   DeckChanged: DeckChangedEvent;
+  TurnDurationChanged: TurnDurationChangedEvent;
+  TargetCardsChanged: TargetCardsChangedEvent;
   GameStarted: GameStartedEvent;
   TurnStarted: TurnStartedEvent;
   AudioReady: AudioReadyEvent;

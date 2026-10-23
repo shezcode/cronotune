@@ -39,6 +39,8 @@ const joined = (playerId: string, extra: Partial<JoinRoomResponse> = {}): JoinRo
   players: [],
   audioMode: 'AllDevices',
   deckId: 'deck-en',
+  turnDurationSeconds: 45,
+  targetCards: 10,
   ...extra,
 });
 
@@ -66,6 +68,8 @@ async function setup(
     startGame: vi.fn().mockResolvedValue(undefined),
     setAudioMode: vi.fn().mockResolvedValue(undefined),
     setDeck: vi.fn().mockResolvedValue(undefined),
+    setTurnDuration: vi.fn().mockResolvedValue(undefined),
+    setTargetCards: vi.fn().mockResolvedValue(undefined),
   };
   const rooms = { join: vi.fn(join), decks: vi.fn().mockResolvedValue(DECKS) };
   TestBed.configureTestingModule({
@@ -109,7 +113,27 @@ describe('Lobby', () => {
       await settle();
 
       expect(writeText).toHaveBeenCalledWith(invite('NEW456'));
-      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('Invite copied to clipboard.');
+      expect(el.querySelector('.room-code [role="status"]')?.textContent).toContain('Invite copied to clipboard.');
+      expect(el.querySelector('[data-testid="copy-invite"]')!.textContent).toContain('✓ Copied');
+    });
+
+    it('goes back to "Copy code" after a moment', async () => {
+      vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+      const { fixture, el } = await setup();
+      const button = el.querySelector<HTMLButtonElement>('[data-testid="copy-invite"]')!;
+      vi.useFakeTimers();
+      try {
+        button.click();
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        expect(button.textContent).toContain('✓ Copied');
+
+        await vi.advanceTimersByTimeAsync(1500);
+        fixture.detectChanges();
+        expect(button.textContent).toContain('Copy code');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('shows a manual-copy fallback on rejection and allows retrying', async () => {
@@ -120,12 +144,12 @@ describe('Lobby', () => {
 
       button.click();
       await settle();
-      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('copy it manually');
+      expect(el.querySelector('.room-code [role="status"]')?.textContent).toContain('copy it manually');
       expect(button.disabled).toBe(false);
 
       button.click();
       await settle();
-      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('Invite copied to clipboard.');
+      expect(el.querySelector('.room-code [role="status"]')?.textContent).toContain('Invite copied to clipboard.');
     });
 
     it('shows the manual-copy fallback when the clipboard API is unavailable', async () => {
@@ -135,7 +159,7 @@ describe('Lobby', () => {
       el.querySelector<HTMLButtonElement>('[data-testid="copy-invite"]')!.click();
       await settle();
 
-      expect(el.querySelector('.room [role="status"]')?.textContent).toContain('copy it manually');
+      expect(el.querySelector('.room-code [role="status"]')?.textContent).toContain('copy it manually');
     });
   });
 
@@ -357,18 +381,18 @@ describe('Lobby', () => {
       const { store, el, hub, emit, settle } = await setup();
       seat(store, [player('me', 0, { isReady: true })], 'me');
       await settle();
-      expect(option(el, 'AllDevices')!.getAttribute('aria-pressed')).toBe('true');
-      expect(option(el, 'ActivePlayerOnly')!.getAttribute('aria-pressed')).toBe('false');
+      expect(option(el, 'AllDevices')!.getAttribute('aria-checked')).toBe('true');
+      expect(option(el, 'ActivePlayerOnly')!.getAttribute('aria-checked')).toBe('false');
 
       option(el, 'ActivePlayerOnly')!.click();
       expect(hub.setAudioMode).toHaveBeenCalledWith('ActivePlayerOnly');
       await settle();
       // Nothing changes until the server says so.
-      expect(option(el, 'AllDevices')!.getAttribute('aria-pressed')).toBe('true');
+      expect(option(el, 'AllDevices')!.getAttribute('aria-checked')).toBe('true');
 
       emit('AudioModeChanged', { mode: 'ActivePlayerOnly' });
       await settle();
-      expect(option(el, 'ActivePlayerOnly')!.getAttribute('aria-pressed')).toBe('true');
+      expect(option(el, 'ActivePlayerOnly')!.getAttribute('aria-checked')).toBe('true');
     });
 
     it('shows a guest the current mode without letting them change it', async () => {
@@ -385,29 +409,140 @@ describe('Lobby', () => {
     });
   });
 
+  describe('turn duration', () => {
+    const cell = (el: HTMLElement, seconds: number) =>
+      el.querySelector<HTMLButtonElement>(`[data-testid="turn-duration-${seconds}"]`)!;
+
+    it('lets the host pick a preset, and shows what the server holds', async () => {
+      const { store, el, hub, emit, settle } = await setup();
+      seat(store, [player('me', 0, { isReady: true })], 'me');
+      await settle();
+      expect(cell(el, 45).getAttribute('aria-checked')).toBe('true');
+
+      cell(el, 90).click();
+      expect(hub.setTurnDuration).toHaveBeenCalledWith(90);
+      await settle();
+      expect(cell(el, 45).getAttribute('aria-checked')).toBe('true');
+
+      emit('TurnDurationChanged', { seconds: 90 });
+      await settle();
+      expect(cell(el, 90).getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('shows a guest the current value without letting them change it', async () => {
+      const { store, el, emit, settle } = await setup('ann');
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
+      await settle();
+      expect(cell(el, 30)).toBeNull();
+      expect(el.querySelector('[data-testid="turn-duration"]')!.textContent).toContain('45s');
+
+      emit('TurnDurationChanged', { seconds: 60 });
+      await settle();
+      expect(el.querySelector('[data-testid="turn-duration"]')!.textContent).toContain('60s');
+    });
+  });
+
+  describe('target cards', () => {
+    const btn = (el: HTMLElement, which: 'fewer' | 'more') =>
+      el.querySelector<HTMLButtonElement>(`[data-testid="target-cards-${which}"]`)!;
+    const shown = (el: HTMLElement) => el.querySelector('[data-testid="target-cards"]')!.textContent;
+
+    it('steps between presets through the hub, and shows what the server holds', async () => {
+      const { store, el, hub, emit, settle } = await setup();
+      seat(store, [player('me', 0, { isReady: true })], 'me');
+      await settle();
+      expect(shown(el)).toContain('10');
+
+      btn(el, 'more').click();
+      expect(hub.setTargetCards).toHaveBeenLastCalledWith(15);
+      btn(el, 'fewer').click();
+      expect(hub.setTargetCards).toHaveBeenLastCalledWith(5);
+      await settle();
+      expect(shown(el)).toContain('10');
+
+      emit('TargetCardsChanged', { targetCards: 20 });
+      await settle();
+      expect(shown(el)).toContain('20');
+      expect(btn(el, 'more').disabled).toBe(true);
+      emit('TargetCardsChanged', { targetCards: 5 });
+      await settle();
+      expect(btn(el, 'fewer').disabled).toBe(true);
+    });
+
+    it('steps a value between presets to the next preset in that direction, as-is on display', async () => {
+      const { store, el, hub, settle } = await setup();
+      store.applyJoin(joined('me', { players: [player('me', 0, { isReady: true })], hostPlayerId: 'me', targetCards: 7 }));
+      await settle();
+      expect(shown(el)).toContain('7');
+
+      btn(el, 'fewer').click();
+      expect(hub.setTargetCards).toHaveBeenLastCalledWith(5);
+      btn(el, 'more').click();
+      expect(hub.setTargetCards).toHaveBeenLastCalledWith(10);
+    });
+
+    it('shows a guest the current value without a stepper', async () => {
+      const { store, el, settle } = await setup('ann');
+      seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
+      await settle();
+      expect(el.querySelector('[data-testid="target-cards-more"]')).toBeNull();
+      expect(shown(el)).toContain('10');
+    });
+  });
+
   describe('deck', () => {
-    const picker = (el: HTMLElement) => el.querySelector<HTMLSelectElement>('select[data-testid="deck"]');
+    const trigger = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button[data-testid="deck"]');
+    const options = (el: HTMLElement) =>
+      [...el.querySelectorAll<HTMLButtonElement>('[role="option"]')];
 
     it('lets the host pick it from the decks on offer, and shows what the server holds', async () => {
       const { store, el, hub, emit, settle } = await setup();
       seat(store, [player('me', 0, { isReady: true })], 'me');
       await settle();
-      expect([...picker(el)!.options].map((o) => o.textContent?.trim())).toEqual([
-        'Hitster España (ES)',
-        'Hitster English (EN)',
-      ]);
-      expect(picker(el)!.value).toBe('deck-en');
+      expect(trigger(el)!.textContent).toContain('Hitster English');
+      expect(trigger(el)!.getAttribute('aria-expanded')).toBe('false');
 
-      picker(el)!.value = 'deck-es';
-      picker(el)!.dispatchEvent(new Event('change'));
+      trigger(el)!.click();
+      await settle();
+      expect(trigger(el)!.getAttribute('aria-expanded')).toBe('true');
+      expect(options(el).map((o) => [o.getAttribute('aria-selected'), o.textContent?.includes('Hitster')])).toEqual([
+        ['false', true],
+        ['true', true],
+      ]);
+
+      options(el)[0].click();
       expect(hub.setDeck).toHaveBeenCalledWith('deck-es');
       await settle();
-      // Nothing changes until the server says so.
-      expect(picker(el)!.value).toBe('deck-en');
+      // Closed, and nothing changes until the server says so.
+      expect(options(el)).toHaveLength(0);
+      expect(trigger(el)!.textContent).toContain('Hitster English');
 
       emit('DeckChanged', { deckId: 'deck-es' });
       await settle();
-      expect(picker(el)!.value).toBe('deck-es');
+      expect(trigger(el)!.textContent).toContain('Hitster España');
+    });
+
+    it('cycles with the arrow keys, closes on Escape and on an outside click', async () => {
+      const { store, el, hub, settle } = await setup();
+      seat(store, [player('me', 0, { isReady: true })], 'me');
+      await settle();
+
+      trigger(el)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(hub.setDeck).toHaveBeenLastCalledWith('deck-es'); // wraps past the last deck
+      trigger(el)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      expect(hub.setDeck).toHaveBeenLastCalledWith('deck-es'); // from deck-en, up is deck-es
+
+      trigger(el)!.click();
+      await settle();
+      trigger(el)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+      expect(options(el)).toHaveLength(0);
+
+      trigger(el)!.click();
+      await settle();
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      await settle();
+      expect(options(el)).toHaveLength(0);
     });
 
     it('shows a guest the current deck without letting them change it', async () => {
@@ -415,7 +550,7 @@ describe('Lobby', () => {
       seat(store, [player('me', 0, { isReady: true }), player('ann', 1)], 'me', 'ann');
       await settle();
       const shown = () => el.querySelector('[data-testid="deck"]')!.textContent;
-      expect(picker(el)).toBeNull();
+      expect(trigger(el)).toBeNull();
       expect(shown()).toContain('Hitster English');
 
       emit('DeckChanged', { deckId: 'deck-es' });

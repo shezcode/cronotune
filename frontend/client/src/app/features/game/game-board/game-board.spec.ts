@@ -43,6 +43,8 @@ const snapshot = (currentRound: GameStateEvent['currentRound'] = null): GameStat
   audioToken: currentRound ? 'tok' : null,
   audioMode: 'AllDevices',
   deckId: 'deck-en',
+  turnDurationSeconds: 45,
+  targetCards: 10,
 });
 
 const resolved: RoundResolvedEvent = {
@@ -81,7 +83,7 @@ async function setup({
     lobby: roomGone
       ? vi.fn().mockRejectedValue(new Error('404'))
       : vi.fn().mockResolvedValue({ status }),
-    join: vi.fn().mockResolvedValue({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [player('me', 0)] }),
+    join: vi.fn().mockResolvedValue({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [player('me', 0)], audioMode: 'AllDevices', deckId: 'deck-en', turnDurationSeconds: 45, targetCards: 10 }),
   };
   const toasts = { show: vi.fn() };
   TestBed.configureTestingModule({
@@ -94,7 +96,7 @@ async function setup({
     ],
   });
   const store = TestBed.inject(GameStore);
-  if (seated) store.applyJoin({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [], audioMode, deckId: 'deck-en' });
+  if (seated) store.applyJoin({ sessionId: 's', playerId: 'me', hostPlayerId: 'me', players: [], audioMode, deckId: 'deck-en', turnDurationSeconds: 45, targetCards: 10 });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const emit = <K extends HubEventName>(name: K, payload: HubEventMap[K]) => subjects.get(name)!.next(payload);
 
@@ -632,6 +634,23 @@ describe('GameBoard', () => {
 
     expect(countdown().deadlineUtc()).toBe('2099-01-01T00:01:05Z');
     expect(countdown().durationSeconds()).toBe(45);
+  });
+
+  it("sizes the countdown from the room's Turn duration, and a reconnect's snapshot restores it", async () => {
+    const { fixture, emit, settle, startGame, turn } = await setup();
+    const countdown = () => fixture.debugElement.query(By.directive(Countdown)).componentInstance as Countdown;
+    emit('TurnDurationChanged', { seconds: 90 });
+    await startGame();
+    await turn('me');
+    expect(countdown().durationSeconds()).toBe(90);
+
+    emit('GameState', {
+      ...snapshot({ activePlayerId: 'me', roundNumber: 1, deadlineUtc: '2099-01-01T00:00:45Z' }),
+      turnDurationSeconds: 30,
+    });
+    await settle();
+
+    expect(countdown().durationSeconds()).toBe(30);
   });
 
   it("shows other players' card counts and tokens", async () => {
