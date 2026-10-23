@@ -105,14 +105,18 @@ play it. Naming the title and artist has no cue.
 _Avoid_: "verification sound" — verification is the Deck's Year provenance, not a Round.
 
 **Pause**:
-The Host's suspension of a game in progress, at any moment, mid-Turn included; only the Host's Resume ends it.
-While paused no game action is accepted (only the Host's Resume and players leaving), and every Seat is held
-whether or not its owner is connected. A Pause that lasts too long abandons the game.
-_Avoid_: "stop", "restart", "freeze" — stop and restart read as ending a game and starting a new one.
+The Host's suspension of a game in progress, at any moment, mid-Turn included; only a Host's Resume ends it,
+and nobody's return does. While paused no game action is accepted (only Resume and players leaving), and
+every Seat is held whether or not its owner is connected. A Pause that lasts 30 minutes abandons the game.
+The Host may pause as often as they like.
+_Avoid_: "stop", "restart", "freeze" — stop and restart read as ending a game and starting a new one; and
+calling an Empty game paused.
 
 **Resume**:
-The Host's act that ends a Pause and carries the same game on from where it was. A Seat still disconnected
-then starts a fresh reconnect grace window.
+The Host's act that ends a Pause and carries the same game on from where it was. A paused Turn gets back the
+time it had left, but never less than 10 seconds, and its preview plays again from the start; a Pause between
+Turns restarts the full gap before the next Turn. A Seat still disconnected starts a fresh reconnect grace
+window.
 
 **Room settings**:
 The choices the host makes in the Lobby that shape a game: Deck, Audio mode, Turn duration and Target cards.
@@ -153,11 +157,12 @@ In a room or game, the id of a Seat. It names a place in one room, so the same i
 Player id in each room it joins. Every room and hub payload that says `playerId` means this.
 _Avoid_: confusing it with the Identity id.
 
-**Paused game**:
+**Empty game**:
 A game nobody is connected to stands still: no Turn starts and none is placed for anyone. The first player
-back resumes it with the time the clock had left. Each Seat's reconnect grace window keeps running meanwhile,
-and if one runs out with nobody back, the game is abandoned and the room removed.
-_Avoid_: calling a single player's absence a pause; the game goes on without a disconnected player.
+back sets it going again with the time the clock had left, but never less than 10 seconds.
+Each Seat's reconnect grace window keeps running meanwhile, and if one runs out with nobody back, the game is
+abandoned and the room removed. A Pause overrides it: a paused game that empties stays paused.
+_Avoid_: "paused game" — Pause is the Host's act; and calling a single player's absence an Empty game.
 
 **Lobby**:
 The pre-game phase of a room. Seats exist only in memory here; they reach Postgres when the game starts.

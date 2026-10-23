@@ -44,6 +44,8 @@ export const DEFAULT_FAKE_OPTIONS: FakeServerOptions = {
 };
 
 const MAX_TOKENS = 3;
+/** Like the server's `ShortestTurnTimeLeft`: the least a resumed Turn gets back. */
+const SHORTEST_TURN_LEFT_MS = 10_000;
 const BOT: PlayerDto = {
   playerId: 'bot-1',
   displayName: 'Botty',
@@ -130,6 +132,10 @@ export class FakeGameServer {
   private timelines = new Map<PlayerId, Card[]>();
   private tokens = new Map<PlayerId, number>();
   private round: Round | null = null;
+  /** Whose turn starts after the gap between turns. */
+  private nextUp: PlayerId | null = null;
+  /** The Host's Pause: when it began and what the open Turn had left. */
+  private paused: { atUtc: string; turnLeftMs: number } | null = null;
   private roundCounter = 0;
   private audioCounter = 0;
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -464,6 +470,51 @@ export class FakeGameServer {
     round.pick = claim;
   }
 
+  /** Like the server: the host stops every clock; the open round, its skip and its pick are kept. */
+  pauseGame(playerId: PlayerId): void {
+    const room = this.room;
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (room.hostPlayerId !== playerId) return this.error(GameErrorCode.NotHost, 'Only the host can pause the game.');
+    if (!room.started || room.ended) {
+      return this.error(GameErrorCode.PauseNotAllowed, 'Only a game in progress can be paused.');
+    }
+    if (this.paused) return this.pausedError();
+    this.timers.forEach(clearTimeout);
+    this.timers.clear();
+    const open = this.round && !this.round.locked ? this.round : null;
+    this.paused = {
+      atUtc: new Date().toISOString(),
+      turnLeftMs: open ? Math.max(0, Date.parse(open.deadlineUtc) - Date.now()) : 0,
+    };
+    this.emit('GamePaused', { pausedAtUtc: this.paused.atUtc });
+  }
+
+  /** Like the server: a Turn gets back what it had left (at least 10 s) and a fresh preview; a gap starts over. */
+  resumeGame(playerId: PlayerId): void {
+    const room = this.room;
+    if (!room) return this.error(GameErrorCode.NoSuchSeat, 'You no longer have a seat in this room.');
+    if (room.hostPlayerId !== playerId) return this.error(GameErrorCode.NotHost, 'Only the host can resume the game.');
+    const paused = this.paused;
+    if (!paused) return this.error(GameErrorCode.NotPaused, 'The game is not paused.');
+    this.paused = null;
+    this.emit('GameResumed', {});
+    const round = this.round && !this.round.locked ? this.round : null;
+    if (!round) {
+      const next = this.nextUp;
+      if (next) this.after(this.options.betweenRoundsMs, () => this.startTurn(next));
+      return;
+    }
+    const left = Math.max(paused.turnLeftMs, SHORTEST_TURN_LEFT_MS);
+    round.deadlineUtc = new Date(Date.now() + left).toISOString();
+    round.audioToken = this.newAudioToken();
+    this.emit('AudioReady', { audioToken: round.audioToken });
+    this.emit('DeadlineChanged', { deadlineUtc: round.deadlineUtc });
+    if (round.activePlayerId === BOT.playerId) {
+      this.after(Math.min(this.options.botThinkMs, left), () => this.autoPlace(round, true));
+    }
+    this.after(left, () => this.autoPlace(round, false));
+  }
+
   /** Like the server, but seat ids here are derived from the identity, so they survive the return. */
   returnToLobby(playerId: PlayerId): void {
     const room = this.room;
@@ -518,11 +569,14 @@ export class FakeGameServer {
     this.timers.forEach(clearTimeout);
     this.timers.clear();
     this.round = null;
+    this.nextUp = null;
+    this.paused = null;
   }
 
   // ------------------------------------------------------------------ rules
 
   private startTurn(playerId: PlayerId): void {
+    this.nextUp = null;
     const roundNumber = ++this.roundCounter;
     this.round = {
       roundId: `round-${roundNumber}`,
@@ -607,6 +661,7 @@ export class FakeGameServer {
     if (this.deck.length === 0) return this.endGame(this.leader());
     const order = this.sortedPlayers().map((p) => p.playerId);
     const next = order[(order.indexOf(playerId) + 1) % order.length];
+    this.nextUp = next;
     this.after(this.options.betweenRoundsMs, () => this.startTurn(next));
   }
 
@@ -652,9 +707,10 @@ export class FakeGameServer {
       currentRound: round && {
         activePlayerId: round.activePlayerId,
         roundNumber: round.roundNumber,
-        deadlineUtc: round.deadlineUtc,
+        deadlineUtc: this.paused ? null : round.deadlineUtc,
       },
-      audioToken: round?.audioToken ?? null,
+      audioToken: this.paused ? null : (round?.audioToken ?? null),
+      pausedAtUtc: this.paused?.atUtc ?? null,
       audioMode: this.room!.audioMode,
       deckId: this.room!.deckId,
       turnDurationSeconds: this.room!.turnDurationSeconds,
@@ -666,6 +722,10 @@ export class FakeGameServer {
 
   /** The open round for the active player, or the server's error: `notAllowed` when none is open, else NotYourTurn. */
   private activeRound(playerId: PlayerId, notAllowed: GameErrorCodeValue): Round | null {
+    if (this.paused) {
+      this.pausedError();
+      return null;
+    }
     const round = this.round;
     if (!round || round.locked) {
       this.error(notAllowed, 'That is not allowed right now.');
@@ -696,6 +756,10 @@ export class FakeGameServer {
   }
 
   private emit: FakeSink = (event, payload) => this.sink?.(event, payload);
+
+  private pausedError(): void {
+    this.error(GameErrorCode.GamePaused, 'The host has paused the game.');
+  }
 
   private alreadyStarted(): void {
     this.error(GameErrorCode.GameAlreadyStarted, 'The game has already started.');

@@ -132,7 +132,7 @@ public sealed partial class GameHubTests
     }
 
     [Fact]
-    public async Task EmptyRoom_PausesTheTurnClock_AndTheFirstToReturnResumesWithTheTimeLeft()
+    public async Task EmptyGame_StopsTheTurnClock_AndTheFirstToReturnRestartsItWithTheTimeLeft()
     {
         var (code, host, guest) = await StartedGameAsync();
         var turn = await guest.Hub.WaitForAsync("TurnStarted");
@@ -172,7 +172,61 @@ public sealed partial class GameHubTests
     }
 
     [Fact]
-    public async Task EmptyRoom_NobodyReturningWithinGrace_AbandonsAndRemovesTheGame()
+    public async Task EmptyGame_ReturningToATurnWithUnderTenSecondsLeft_RestartsItsClockAtTenSeconds()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        var turn = await guest.Hub.WaitForAsync("TurnStarted");
+        _time.Advance(TimeSpan.FromSeconds(41));
+        await host.Hub.DisposeAsync();
+        await guest.Hub.DisposeAsync();
+        await WaitUntilNobodyConnectedAsync(code);
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(TimeSpan.FromSeconds(30));
+        await scanner.ScanOnceAsync();
+
+        var returning = await ConnectAsync(guest.Guest);
+        await returning.InvokeAsync("JoinRoom", new { roomCode = code });
+
+        var round = (await returning.WaitForAsync("GameState")).GetProperty("currentRound");
+        Assert.Equal(_time.GetUtcNow() + RoundStateMachine.ShortestTurnTimeLeft, round.GetProperty("deadlineUtc").GetDateTimeOffset());
+        _time.Advance(RoundStateMachine.ShortestTurnTimeLeft - TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+        Assert.False(returning.HasReceived("RoundResolved"));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+        Assert.Equal(turn.GetProperty("roundId").GetGuid(),
+            (await returning.WaitForAsync("RoundResolved")).GetProperty("roundId").GetGuid());
+    }
+
+    [Fact]
+    public async Task EmptyGame_ReturningBetweenTurns_GetsBackTheGapLeftWithNoFloor()
+    {
+        var (code, _, host, guest) = await LobbyAsync();
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+        await host.Hub.InvokeAsync("StartGame");
+        await guest.Hub.WaitForAsync("GameStarted");
+        _time.Advance(TimeSpan.FromSeconds(2));
+        await host.Hub.DisposeAsync();
+        await guest.Hub.DisposeAsync();
+        await WaitUntilNobodyConnectedAsync(code);
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(TimeSpan.FromSeconds(30));
+        await scanner.ScanOnceAsync();
+
+        var returning = await ConnectAsync(guest.Guest);
+        await returning.InvokeAsync("JoinRoom", new { roomCode = code });
+        await returning.WaitForAsync("GameState");
+
+        DateTimeOffset? deadline = null;
+        await SetSessionAsync(code, session => deadline = session.PhaseDeadline);
+        Assert.Equal(_time.GetUtcNow() + RoundStateMachine.BetweenTurnsPause - TimeSpan.FromSeconds(2), deadline);
+        _time.Advance(RoundStateMachine.BetweenTurnsPause - TimeSpan.FromSeconds(2));
+        await scanner.ScanOnceAsync();
+        await returning.WaitForAsync("TurnStarted");
+    }
+
+    [Fact]
+    public async Task EmptyGame_NobodyReturningWithinGrace_AbandonsAndRemovesTheGame()
     {
         var (code, host, guest) = await StartedGameAsync();
         Guid sessionId = default;

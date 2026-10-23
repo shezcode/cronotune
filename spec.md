@@ -378,6 +378,8 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
 | `SelectPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only, before placement and the deadline; the interval must be a gap of their timeline (`InvalidPlacement`). Records an unconfirmed pick, the latest one winning, for the deadline to place; publishes nothing. A skip keeps it; the next turn clears it |
 | `UseSkipToken` | — | Active player, before placement and the deadline, once per turn, needs a token (`SkipNotAllowed` otherwise, no token spent). Restarts the turn's deadline (§7.3) |
+| `PauseGame` | — | Host only (`NotHost`), in a turn or between turns (`PauseNotAllowed` otherwise), not already paused (`GamePaused`). Stops the turn clock or the gap; while paused every game action is `GamePaused` (§7.3) |
+| `ResumeGame` | — | Host only (`NotHost`), while paused (`NotPaused` otherwise). Carries the game on (§7.3) |
 | `ReturnToLobby` | — | Host only, once the game has ended or been abandoned (`GameNotOver` otherwise). The room becomes a fresh lobby: new seats, in the same turn order, for the players still connected, each waiting for its owner to attach again. A failed audit write returns `ReturnToLobbyFailed` and changes nothing |
 
 ### 7.2 Server → client
@@ -398,18 +400,21 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
 | `DeadlineChanged` | `{ deadlineUtc }` — the turn's new deadline after a skip (§7.3); same turn, so no new `roundId` | room |
+| `GamePaused` | `{ pausedAtUtc }` — the Host paused the game (§7.3) | room |
+| `GameResumed` | `{}` — mid-turn followed in the same batch by a fresh `AudioReady` and `DeadlineChanged` (§7.3) | room |
 | `PlacementLocked` | `{ playerId, lowerBoundYear, upperBoundYear }` | room |
 | `RoundResolved` | `{ roundId, track: { title, artist, releaseYear }, outcome, awardedToPlayerId, tokenAwarded }` | room |
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
-| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId, turnDurationSeconds, targetCards }` — in the lobby `timelines` and `currentRound` are empty | reconnecting caller only |
+| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId, turnDurationSeconds, targetCards, pausedAtUtc? }` — in the lobby `timelines` and `currentRound` are empty; while paused `pausedAtUtc` is set, `deadlineUtc` and `audioToken` are null | reconnecting caller only |
 | `ReturnedToLobby` | `{}` — every seat id is now stale: a client joins again over REST (idempotent on identity) for its new seat, then sends `JoinRoom` | room |
 | `GameError` | `{ code, message }` | caller |
 
 `GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
 `GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`,
-`InvalidAudioMode`, `InvalidDeck`, `InvalidTurnDuration`, `InvalidTargetCards`.
+`InvalidAudioMode`, `InvalidDeck`, `InvalidTurnDuration`, `InvalidTargetCards`, `GamePaused`, `NotPaused`,
+`PauseNotAllowed`.
 Chunks 7 and 9 add their own. A client
 shows `message` and need not branch on a code, except that `SeatTakenOver` means "do not reconnect".
 
@@ -449,6 +454,15 @@ deadline from `DeadlineChanged`, sent after `TokensChanged` and `AudioReady` in 
 means a turn lasts at most twice the turn duration. A skip at or after the deadline is `SkipNotAllowed` and
 spends no token; one racing the scanner is decided by the room lock, with no grace window.
 
+**[DECIDED] Pause and Resume** (CONTEXT.md). The Host may pause at any moment of a turn or between turns, as often
+as they like. While paused `PhaseDeadline` is null, so the scanner neither places nor starts a turn, and every game
+action (`SubmitGuess`, `SelectPlacement`, `SubmitPlacement`, `UseSkipToken`) is `GamePaused`; players can still look
+at the board and leave. If the Host role passes while paused, the new Host resumes. `ResumeGame` mid-turn gives the
+turn back the time it had left, but never less than 10 s, issues a fresh `AudioReady` (the preview plays again from
+the start) and sends the deadline in `DeadlineChanged`; a skip already used stays used and the unconfirmed pick is
+kept. Between turns it restarts the full 5 s gap. An active seat whose grace window ends while paused discards its
+turn as usual, and the game stays paused between turns.
+
 `StartGame` draws the starting cards and each turn's track from one shuffled draw
 pile, built at start, so no track repeats, and a skipped track goes to the bottom. It fails with `DeckTooSmall`
 if the deck has fewer playable tracks than players + 10.
@@ -483,11 +497,12 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   grace window** runs; if it expires the player is removed **and their timeline is dropped** (no card
   redistribution) and the game continues. If fewer than 2 connected players remain, the session is
   `Abandoned`.
-- **[DECIDED] An empty game is paused.** When the last connected player disconnects, the turn clock stops: no
-  turn starts and none is placed for anyone. The first player back resumes it with the time that was left (the
-  in-flight round gets a fresh `audioToken`, since the old one may have expired). Grace windows keep running
-  while paused; if one expires with nobody connected the session is `Abandoned` and the room removed at once,
-  since nobody is there to see the result.
+- **[DECIDED] An Empty game stands still.** When the last connected player disconnects, the turn clock stops:
+  no turn starts and none is placed for anyone. The first player back sets it going again with the time that
+  was left, but a turn gets at least 10 seconds (the gap between turns gets back exactly what it had
+  left); the in-flight round gets a fresh `audioToken`, since the old one may have expired. Grace windows keep
+  running meanwhile; if one expires with nobody connected the session is `Abandoned` and the room removed at
+  once, since nobody is there to see the result.
 - Leaving a room's pages in the client by any route (not only its Leave button) drops the hub connection, so
   the server sees the player as disconnected and the room's events stop reaching that tab.
 - **[DECIDED] Same-seat reconnect (in scope).** Reconnection reuses `JoinRoom`, which is **idempotent on

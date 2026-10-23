@@ -60,6 +60,8 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
         },
         AudioReady audio => new { audio.AudioToken },
         DeadlineChanged changed => new { changed.DeadlineUtc },
+        GamePaused paused => new { paused.PausedAtUtc },
+        GameResumed => new { },
         PlacementLocked locked => new { locked.PlayerId, locked.LowerBoundYear, locked.UpperBoundYear },
         RoundResolved resolved => new
         {
@@ -97,6 +99,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             state.DeckId,
             state.TurnDurationSeconds,
             state.TargetCards,
+            state.PausedAtUtc,
         },
         ReturnedToLobby => new { },
         GameError error => new { error.Code, error.Message },

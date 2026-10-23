@@ -1,10 +1,23 @@
-import { Component, computed, effect, inject, input, linkedSignal, OnInit } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  OnInit,
+  viewChild,
+} from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { devPanel } from '../../../../environments/dev-tools';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { Panel } from '../../../shared/ui/panel/panel';
 import { Badge } from '../../../shared/ui/badge/badge';
+import { Button } from '../../../shared/ui/button/button';
+import { Icon } from '../../../shared/ui/icon/icon';
 import { RoomsApi } from '../../../core/api/rooms.api';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { SubmitGuessArgs, YearInterval } from '../../../core/api/contract';
@@ -14,6 +27,7 @@ import { Countdown } from '../../../shared/ui/countdown/countdown';
 import { AudioPlayer } from '../audio-player/audio-player';
 import { GameHeader } from '../game-header/game-header';
 import { GuessPanel } from '../guess-panel/guess-panel';
+import { PausedOverlay } from '../paused-overlay/paused-overlay';
 import { Reveal } from '../reveal/reveal';
 import { ResultBar } from '../reveal/result-bar';
 import { PlacementMark, Timeline } from '../timeline/timeline';
@@ -30,11 +44,14 @@ const RESULTS_DELAY_MS = 3000;
   imports: [
     AudioPlayer,
     Badge,
+    Button,
     Countdown,
+    Icon,
     NgComponentOutlet,
     GameHeader,
     GuessPanel,
     Panel,
+    PausedOverlay,
     Reveal,
     ResultBar,
     Timeline,
@@ -50,11 +67,19 @@ const RESULTS_DELAY_MS = 3000;
           @if (reconnecting()) {
             <span appBadge tone="yellow" data-testid="reconnecting">Reconnecting…</span>
           }
+          @if (store.pausedAt()) {
+            <span class="visually-hidden">The host paused the game.</span>
+          }
         </div>
         @if (store.lastReveal(); as reveal) {
           <app-reveal [reveal]="reveal" [players]="store.players()" />
         }
-        @if (store.phase() === 'awaitingPlacement') {
+        @if (canPause()) {
+          <button #pauseButton appButton type="button" class="pause" data-testid="pause" (click)="pause()">
+            <app-icon name="pause" /> Pause
+          </button>
+        }
+        @if (store.phase() === 'awaitingPlacement' && !store.pausedAt()) {
           <div data-testid="countdown">
             <app-countdown
               [deadlineUtc]="store.roundState()?.deadlineUtc ?? null"
@@ -103,6 +128,10 @@ const RESULTS_DELAY_MS = 3000;
         }
       </ul>
 
+      @if (store.pausedAt(); as pausedAt) {
+        <app-paused-overlay [pausedAtUtc]="pausedAt" [canResume]="store.amHost()" (resume)="resume()" />
+      }
+
       @if (devPanel) {
         <ng-container *ngComponentOutlet="devPanel; inputs: { roomCode: roomCode() }" />
       }
@@ -150,6 +179,16 @@ export class GameBoard implements OnInit {
     if (reveal?.outcome === 'Correct') return { result: 'correct', card: reveal.track };
     return { result: reveal ? 'incorrect' : 'locked', gap: placement };
   });
+  /** The Host may pause at any moment of a game in progress, the gap before the first Turn included. */
+  protected readonly canPause = computed(
+    () =>
+      this.store.amHost() &&
+      this.store.gameStarted() &&
+      this.store.phase() !== 'ended' &&
+      this.store.pausedAt() === null,
+  );
+  private readonly pauseButton = viewChild('pauseButton', { read: ElementRef<HTMLButtonElement> });
+  private readonly pausedOverlay = viewChild(PausedOverlay);
   /** A placement is in flight: block a second SubmitPlacement until the server answers or the turn moves on. */
   protected readonly placing = linkedSignal<unknown, boolean>({
     source: () => [this.store.roundState(), this.store.phase()],
@@ -157,6 +196,21 @@ export class GameBoard implements OnInit {
   });
 
   constructor() {
+    // Pause and Resume each take the button just pressed away with them, so a host whose focus went with it gets
+    // the other one. Only on that change: a game starting takes nobody's focus.
+    let wasPaused = false;
+    afterRenderEffect(() => {
+      const paused = this.store.pausedAt() !== null;
+      const overlay = this.pausedOverlay();
+      const pauseButton = this.pauseButton()?.nativeElement;
+      const focusLost = document.activeElement === null || document.activeElement === document.body;
+      if (paused !== wasPaused && focusLost) {
+        if (paused) overlay?.focusResume();
+        else pauseButton?.focus();
+      }
+      wasPaused = paused;
+    });
+
     effect(() => {
       const error = this.store.lastError();
       if (!error) return;
@@ -229,6 +283,22 @@ export class GameBoard implements OnInit {
     } catch {
       this.store.noteGuessUnsent();
       this.toastNotSent('Your guess was not sent. Try again.');
+    }
+  }
+
+  protected async pause(): Promise<void> {
+    try {
+      await this.hub.pauseGame();
+    } catch {
+      this.toastNotSent('Your pause was not sent. Try again.');
+    }
+  }
+
+  protected async resume(): Promise<void> {
+    try {
+      await this.hub.resumeGame();
+    } catch {
+      this.toastNotSent('Your resume was not sent. Try again.');
     }
   }
 

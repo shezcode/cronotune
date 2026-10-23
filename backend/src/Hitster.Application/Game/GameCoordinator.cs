@@ -34,6 +34,8 @@ public sealed class GameCoordinator(
 
     private static readonly GameError AlreadyStarted = new(GameErrorCodes.GameAlreadyStarted, "The game has already started.");
 
+    private static readonly GameError Paused = new(GameErrorCodes.GamePaused, "The host has paused the game.");
+
     private readonly RoundStateMachine _rounds = new(time);
 
     // Attaches the caller's connection to the seat REST join gave their identity. A seat already attached elsewhere
@@ -53,7 +55,7 @@ public sealed class GameCoordinator(
             var wasConnected = seat.IsConnected;
             var replaced = session.Attach(seat, connectionId);
             // The Audio token may have expired while the game stood still, so the turn's track gets a fresh one.
-            if (session.Resume(time.GetUtcNow()) && session.Phase == GamePhase.AwaitingPlacement
+            if (session.RestartClockAfterEmpty(time.GetUtcNow()) && session.Phase == GamePhase.AwaitingPlacement
                 && session.CurrentTrack is not null)
             {
                 session.CurrentAudioToken = await audio.IssueAsync(session.CurrentTrack.DeezerId, session.RoundId!.Value,
@@ -286,7 +288,7 @@ public sealed class GameCoordinator(
             if (session.Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement
                 && !session.Players.Any(player => player.IsConnected))
             {
-                session.Pause(time.GetUtcNow());
+                session.HoldClockWhileEmpty(time.GetUtcNow());
             }
 
             // After Detach: NextHost only considers connected seats, so it can't name the one who just left. The seat
@@ -426,6 +428,11 @@ public sealed class GameCoordinator(
         SeatConnection caller, string title, string artist, CancellationToken cancellationToken = default) =>
         AsSeatAsync(caller, (session, seat) =>
         {
+            if (session.IsPaused)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([Paused]);
+            }
+
             if (!IsPlacementOpen(session))
             {
                 return Task.FromResult<IReadOnlyList<GameEvent>>(
@@ -456,6 +463,11 @@ public sealed class GameCoordinator(
         SeatConnection caller, CancellationToken cancellationToken = default) =>
         AsSeatAsync(caller, async (session, seat) =>
         {
+            if (session.IsPaused)
+            {
+                return [Paused];
+            }
+
             if (!IsPlacementOpen(session))
             {
                 return [new GameError(GameErrorCodes.SkipNotAllowed, "Skip before placement and the turn deadline.")];
@@ -482,6 +494,11 @@ public sealed class GameCoordinator(
         SeatConnection caller, YearInterval interval, CancellationToken cancellationToken = default) =>
         AsSeatAsync(caller, (session, seat) =>
         {
+            if (session.IsPaused)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([Paused]);
+            }
+
             if (!IsPlacementOpen(session))
             {
                 return Task.FromResult<IReadOnlyList<GameEvent>>(
@@ -503,6 +520,11 @@ public sealed class GameCoordinator(
         SeatConnection caller, YearInterval interval, CancellationToken cancellationToken = default) =>
         AsSeatAsync(caller, (session, seat) =>
         {
+            if (session.IsPaused)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([Paused]);
+            }
+
             if (!IsPlacementOpen(session))
             {
                 return Task.FromResult<IReadOnlyList<GameEvent>>(
@@ -523,6 +545,61 @@ public sealed class GameCoordinator(
 
             session.PendingPlacement = interval;
             return Task.FromResult(NoEvents);
+        }, cancellationToken);
+
+    // CONTEXT.md "Pause": the Host stops the game at any moment of a turn or between turns. Nothing else changes, so a
+    // skip already used stays used and the active player's unconfirmed pick is kept.
+    public Task<IReadOnlyList<GameEvent>> PauseGameAsync(
+        SeatConnection caller, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (seat.Id != session.HostSeatId)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotHost, "Only the host can pause the game.")]);
+            }
+
+            if (!session.IsInProgress)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.PauseNotAllowed, "Only a game in progress can be paused.")]);
+            }
+
+            if (session.IsPaused)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([Paused]);
+            }
+
+            var now = time.GetUtcNow();
+            session.Pause(now);
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new GamePaused(now)]);
+        }, cancellationToken);
+
+    // CONTEXT.md "Resume". The old Audio token may have expired while paused, so a turn's track gets a fresh one and
+    // its preview plays again from the start. The clock restarts once that audio is issued, as at a turn's start, so
+    // a slow preview fetch can't eat into it, and a failed one leaves the game paused.
+    public Task<IReadOnlyList<GameEvent>> ResumeGameAsync(
+        SeatConnection caller, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, async (session, seat) =>
+        {
+            if (seat.Id != session.HostSeatId)
+            {
+                return [new GameError(GameErrorCodes.NotHost, "Only the host can resume the game.")];
+            }
+
+            if (!session.IsPaused || !session.IsInProgress)
+            {
+                return [new GameError(GameErrorCodes.NotPaused, "The game is not paused.")];
+            }
+
+            if (session.Phase is not GamePhase.AwaitingPlacement)
+            {
+                session.Resume(time.GetUtcNow());
+                return [new GameResumed()];
+            }
+
+            var events = await WithAudioAsync(session, [new GameResumed()], cancellationToken);
+            return [.. events, new DeadlineChanged(session.Resume(time.GetUtcNow()))];
         }, cancellationToken);
 
     private bool IsPlacementOpen(GameSession session) =>
@@ -673,7 +750,11 @@ public sealed class GameCoordinator(
             // The departed seat cannot place or own this track. Discard it and continue from its turn order.
             session.CurrentTrack = null;
             session.Phase = GamePhase.BetweenTurns;
-            session.PhaseDeadline = time.GetUtcNow() + RoundStateMachine.BetweenTurnsPause;
+            // A paused game stays paused: Resume restarts the gap.
+            if (!session.IsPaused)
+            {
+                session.PhaseDeadline = time.GetUtcNow() + RoundStateMachine.BetweenTurnsPause;
+            }
             events.AddRange(_rounds.EndIfDeckExhausted(session));
         }
         return events;
@@ -704,8 +785,8 @@ public sealed class GameCoordinator(
         var players = session.Players.OrderBy(player => player.TurnOrder).ToList();
         var currentRound = session.Phase == GamePhase.AwaitingPlacement
             && session.CurrentTrack is not null
-            && session.ActivePlayerId is { } activePlayerId && session.PhaseDeadline is { } deadline
-                ? new CurrentRoundSnapshot(activePlayerId, session.RoundNumber, deadline)
+            && session.ActivePlayerId is { } activePlayerId && (session.PhaseDeadline is not null || session.IsPaused)
+                ? new CurrentRoundSnapshot(activePlayerId, session.RoundNumber, session.PhaseDeadline)
                 : null;
         return new GameState(
             [.. players.Select(Snapshot)],
@@ -717,11 +798,14 @@ public sealed class GameCoordinator(
                 : [.. players.Select(player => new PlayerTimeline(player.Id,
                     [.. player.Timeline.Cards.Select(card => new CardFace(card.Title, card.Artist, card.ReleaseYear))]))],
             currentRound,
-            currentRound is not null ? session.CurrentAudioToken : null,
+            // A paused game plays no preview until Resume issues a fresh token.
+            currentRound is not null && !session.IsPaused ? session.CurrentAudioToken : null,
             session.AudioMode,
             session.DeckId,
             session.TurnDurationSeconds,
-            session.TargetCards);
+            session.TargetCards,
+            // An ended game is not paused, whatever it was when it ended.
+            session.IsInProgress ? session.PausedAt : null);
     }
 
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the

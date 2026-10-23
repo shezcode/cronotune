@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Hitster.Api.Tests.Game;
 
 // The lobby transitions behind the hub (spec.md §7.1, §7.2, §7.6), driven without SignalR or a database.
-public sealed class GameCoordinatorTests
+public sealed partial class GameCoordinatorTests
 {
     private readonly ManualTimeProvider _time = new(new DateTimeOffset(2026, 10, 15, 12, 0, 0, TimeSpan.Zero));
     private readonly GameSessionRegistry _registry;
@@ -1273,11 +1273,14 @@ public sealed class GameCoordinatorTests
 
         public Action? OnIssue { get; set; }
 
+        // What IssueAsync hands out: no preview unless a test sets one.
+        public Guid? Token { get; set; }
+
         public Task<Guid?> IssueAsync(long? deezerId, Guid roundId, Guid sessionId, CancellationToken cancellationToken = default)
         {
             Calls.Add($"issue {deezerId}");
             OnIssue?.Invoke();
-            return Task.FromResult<Guid?>(null);
+            return Task.FromResult(Token);
         }
 
         public void Prefetch(long? deezerId) => Calls.Add($"prefetch {deezerId}");
