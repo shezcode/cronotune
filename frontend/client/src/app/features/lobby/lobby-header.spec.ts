@@ -38,7 +38,6 @@ async function setup(players: PlayerDto[]) {
     deckId: 'deck-en',
   });
   const fixture = TestBed.createComponent(LobbyHeader);
-  fixture.componentRef.setInput('roomCode', 'KX7Q');
   const left = vi.fn();
   fixture.componentInstance.leave.subscribe(left);
   await fixture.whenStable();
@@ -51,13 +50,11 @@ async function setup(players: PlayerDto[]) {
 describe('LobbyHeader', () => {
   const roster = [player('me', 0, true), player('ann', 1, true), player('bob', 2, false)];
 
-  it('shows the room code and how many seats are ready, with one meter segment per seat', async () => {
+  it('shows how many seats are ready, with one meter segment per seat, without the room code', async () => {
     const { el } = await setup(roster);
     const status = el.querySelector('[role="status"]')!;
-    expect(status.querySelector('.visually-hidden')!.textContent).toBe(
-      'Room KX7Q. 2 of 3 players ready.',
-    );
-    expect(status.textContent).toContain('KX7Q');
+    expect(status.querySelector('.visually-hidden')!.textContent).toBe('2 of 3 players ready.');
+    expect(status.querySelector('[data-testid="header-room-code"]')).toBeNull();
     expect(status.textContent).toContain('2/3');
     expect(el.querySelectorAll('.meter .on').length).toBe(2);
     expect(el.querySelectorAll('.meter span').length).toBe(3);

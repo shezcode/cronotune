@@ -43,7 +43,7 @@ const COPIED_MS = 1500;
   styleUrl: './lobby.css',
   host: { '(document:mousedown)': 'closeDeckIfOutside($event)' },
   template: `
-    <app-lobby-header [roomCode]="roomCode()" (leave)="leave()" />
+    <app-lobby-header (leave)="leave()" />
     @if (session.seatLost()) {
       <main class="lobby">
         <section appPanel tone="yellow" size="lg" aria-labelledby="left-heading">
