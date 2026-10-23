@@ -79,8 +79,9 @@ const RESULTS_DELAY_MS = 3000;
       </div>
 
       <app-timeline
-        [showPlacement]="!store.lastReveal()"
-        [cards]="store.myTimeline()"
+        [showPlacement]="!store.lastReveal() && !shown().watching"
+        [ownerName]="shown().ownerName"
+        [cards]="store.timelineOf(shown().playerId)"
         [disabled]="!store.isMyTurn() || placing()"
         (placed)="place($event)"
         (picked)="pick($event)"
@@ -125,6 +126,17 @@ export class GameBoard implements OnInit {
       (this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked') &&
       this.store.playsAudioHere(),
   );
+  /**
+   * Whose timeline the board shows: the active player's from TurnStarted through the reveal, mine when nobody
+   * is up (a snapshot between turns does not say who just played). Every timeline is public.
+   */
+  protected readonly shown = computed(() => {
+    const me = this.store.myPlayerId();
+    const active = this.store.roundState()?.activePlayerId;
+    if (active === undefined || active === me) return { playerId: me, ownerName: null, watching: false };
+    const player = this.store.players().find((p) => p.playerId === active);
+    return { playerId: active, ownerName: player?.displayName ?? 'Another player', watching: true };
+  });
   /** A placement is in flight: block a second SubmitPlacement until the server answers or the turn moves on. */
   protected readonly placing = linkedSignal<unknown, boolean>({
     source: () => [this.store.roundState(), this.store.phase()],
