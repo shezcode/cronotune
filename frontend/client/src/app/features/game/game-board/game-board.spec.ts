@@ -221,10 +221,12 @@ describe('GameBoard', () => {
     q('confirm')!.click();
     expect(hub.submitPlacement).toHaveBeenCalledWith({ lowerBoundYear: 1990, upperBoundYear: null });
 
-    // PlacementLocked, then RoundResolved: reveal shown, timeline disabled and then without gaps.
+    // PlacementLocked, then RoundResolved: the locked gap marked in place of the zones, then the reveal.
     emit('PlacementLocked', { playerId: 'me', lowerBoundYear: 1990, upperBoundYear: null });
     await settle();
-    expect(zones().every((z) => z.disabled)).toBe(true);
+    expect(zones()).toHaveLength(0);
+    expect(q('confirm')).toBeNull();
+    expect(q('placed-gap')!.textContent).toContain('After 1990');
     expect(q('outcome')).toBeNull();
 
     emit('RoundResolved', resolved);
@@ -336,6 +338,108 @@ describe('GameBoard', () => {
       await turn('bot');
       expect(q('scoreboard')!.textContent).toContain('ME');
       expect(q('scoreboard')!.textContent).toContain('BOT');
+    });
+  });
+
+  describe("marks where the Round's Track went", () => {
+    const placedCard = (el: HTMLElement) =>
+      [...el.querySelectorAll('app-timeline [data-testid="card"].placed .title')].map((c) => c.textContent!.trim());
+
+    it("marks the locked gap on the active player's timeline for a watcher", async () => {
+      const { emit, settle, q, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      emit('PlacementLocked', { playerId: 'bot', lowerBoundYear: null, upperBoundYear: 2000 });
+      await settle();
+      expect(q('placed-gap')!.dataset['result']).toBe('locked');
+      expect(q('placed-gap')!.textContent).toContain('Before 2000');
+    });
+
+    it('marks nothing for a watcher before the placement locks', async () => {
+      const { emit, settle, q, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      // The bot's picks go to the server alone (SelectPlacement); nothing reaches this board until the lock.
+      emit('AudioReady', { audioToken: 'tok-1' });
+      await settle();
+      expect(q('placed-gap')).toBeNull();
+      expect(q('zone')).toBeNull();
+    });
+
+    it('keeps an incorrect placement marked through the reveal, beside the real year', async () => {
+      const { el, emit, settle, q, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      emit('PlacementLocked', { playerId: 'bot', lowerBoundYear: 2000, upperBoundYear: null });
+      emit('RoundResolved', { ...resolved, outcome: 'Incorrect', awardedToPlayerId: null });
+      await settle();
+      expect(q('placed-gap')!.dataset['result']).toBe('incorrect');
+      expect(q('placed-gap')!.textContent).toContain('After 2000');
+      expect(q('result-bar')!.textContent).toContain('1983');
+      expect(placedCard(el)).toEqual([]);
+    });
+
+    it('highlights the new Card after a correct placement', async () => {
+      const { el, emit, settle, q, startGame, turn } = await setup();
+      await startGame();
+      await turn('me');
+      emit('PlacementLocked', { playerId: 'me', lowerBoundYear: null, upperBoundYear: 1990 });
+      emit('RoundResolved', resolved);
+      emit('TimelineChanged', {
+        playerId: 'me',
+        cards: [resolved.track, { title: 'Mine', artist: 'A', releaseYear: 1990 }],
+      });
+      await settle();
+      expect(q('placed-gap')).toBeNull();
+      expect(placedCard(el)).toEqual(['Billie Jean']);
+    });
+
+    it('clears both markers on the next TurnStarted', async () => {
+      const { el, emit, settle, q, startGame, turn } = await setup();
+      await startGame();
+      await turn('me');
+      emit('PlacementLocked', { playerId: 'me', lowerBoundYear: null, upperBoundYear: 1990 });
+      emit('RoundResolved', resolved);
+      emit('TimelineChanged', {
+        playerId: 'me',
+        cards: [resolved.track, { title: 'Mine', artist: 'A', releaseYear: 1990 }],
+      });
+      await settle();
+      await turn('me', 2);
+      expect(q('placed-gap')).toBeNull();
+      expect(placedCard(el)).toEqual([]);
+
+      emit('PlacementLocked', { playerId: 'me', lowerBoundYear: 1990, upperBoundYear: null });
+      emit('RoundResolved', { ...resolved, outcome: 'Incorrect', awardedToPlayerId: null });
+      await settle();
+      await turn('bot', 3);
+      expect(q('placed-gap')).toBeNull();
+    });
+
+    it('marks nothing after a GameState snapshot', async () => {
+      const { emit, settle, q, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      emit('PlacementLocked', { playerId: 'bot', lowerBoundYear: 2000, upperBoundYear: null });
+      emit('RoundResolved', { ...resolved, outcome: 'Incorrect', awardedToPlayerId: null });
+      await settle();
+      emit('GameState', snapshot());
+      await settle();
+      expect(q('placed-gap')).toBeNull();
+    });
+
+    it('marks nothing for an unconfirmed pick, which only the picker sees as their guess', async () => {
+      const { hub, emit, settle, q, zones, startGame, turn } = await setup();
+      await startGame();
+      await turn('me');
+      zones()[0].click();
+      await settle();
+      expect(hub.selectPlacement).toHaveBeenCalled();
+      expect(q('placed-gap')).toBeNull();
+      // The server keeps the pick to itself; the deadline locks it like any other placement.
+      emit('PlacementLocked', { playerId: 'me', lowerBoundYear: null, upperBoundYear: 1990 });
+      await settle();
+      expect(q('placed-gap')!.textContent).toContain('Before 1990');
     });
   });
 
