@@ -1,3 +1,4 @@
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -46,20 +47,31 @@ async function logIn(auth: AuthService, ctrl: HttpTestingController, accessToken
   await done;
 }
 
+function providers(apiBase: string, store: KeyValueStorage) {
+  return [
+    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClientTesting(),
+    { provide: API_BASE, useValue: apiBase },
+    { provide: SESSION_STORAGE, useValue: store },
+  ];
+}
+
 function setup(apiBase = '', store: KeyValueStorage = storage) {
-  TestBed.configureTestingModule({
-    providers: [
-      provideHttpClient(withInterceptors([authInterceptor])),
-      provideHttpClientTesting(),
-      { provide: API_BASE, useValue: apiBase },
-      { provide: SESSION_STORAGE, useValue: store },
-    ],
-  });
+  TestBed.configureTestingModule({ providers: providers(apiBase, store) });
   return {
     auth: TestBed.inject(AuthService),
     http: TestBed.inject(HttpClient),
     ctrl: TestBed.inject(HttpTestingController),
   };
+}
+
+/** Another browser tab: its own AuthService and HTTP backend, sharing the session storage of `setup()`'s. */
+function secondTab() {
+  const injector = createEnvironmentInjector(
+    [AuthService, ...providers('', storage)],
+    TestBed.inject(EnvironmentInjector),
+  );
+  return { auth: injector.get(AuthService), ctrl: injector.get(HttpTestingController) };
 }
 
 describe('AuthService', () => {
@@ -338,6 +350,65 @@ describe('AuthService', () => {
     await expect(done).rejects.toMatchObject({ status: 0 });
     expect(auth.currentToken()).toBe(token);
     expect(auth.isRegistered()).toBe(true);
+  });
+
+  it("adopts the pair another tab rotated instead of logging out when its own refresh token is rejected", async () => {
+    const a = setup();
+    await logIn(a.auth, a.ctrl);
+    const b = secondTab();
+    const renewedByA = jwt(900);
+
+    const rotated = a.auth.refresh();
+    a.ctrl.expectOne('/api/auth/refresh').flush({ accessToken: renewedByA, refreshToken: 'r2' });
+    await rotated;
+    const renewal = b.auth.refresh();
+    const stale = b.ctrl.expectOne('/api/auth/refresh');
+    expect(stale.request.body).toEqual({ refreshToken: 'r1' });
+    stale.flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(await renewal).toBe(renewedByA);
+    b.ctrl.expectNone('/api/auth/refresh');
+    expect(b.auth.currentToken()).toBe(renewedByA);
+    expect(b.auth.isRegistered()).toBe(true);
+    expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY)!)).toMatchObject({
+      token: renewedByA,
+      refreshToken: 'r2',
+    });
+  });
+
+  it("renews once more with the other tab's refresh token when its access token is expiring too", async () => {
+    const a = setup();
+    await logIn(a.auth, a.ctrl);
+    const b = secondTab();
+    const renewed = jwt(900);
+
+    const rotated = a.auth.refresh();
+    a.ctrl.expectOne('/api/auth/refresh').flush({ accessToken: jwt(-10), refreshToken: 'r2' });
+    await rotated;
+    const renewal = b.auth.refresh();
+    b.ctrl.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+    const retry = b.ctrl.expectOne('/api/auth/refresh');
+    expect(retry.request.body).toEqual({ refreshToken: 'r2' });
+    retry.flush({ accessToken: renewed, refreshToken: 'r3' });
+
+    expect(await renewal).toBe(renewed);
+    expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY)!)).toMatchObject({ refreshToken: 'r3' });
+  });
+
+  it("logs out without wiping another user's session that another tab stored", async () => {
+    const a = setup();
+    await logIn(a.auth, a.ctrl);
+    const b = secondTab();
+    const other = { token: jwt(900), playerId: 'u2', displayName: 'Bob', refreshToken: 'q1' };
+    storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(other));
+
+    const renewal = b.auth.refresh();
+    b.ctrl.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(await renewal).toBeNull();
+    expect(b.auth.hasSession()).toBe(false);
+    expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY)!)).toEqual(other);
   });
 
   it('clear() forgets the session', async () => {

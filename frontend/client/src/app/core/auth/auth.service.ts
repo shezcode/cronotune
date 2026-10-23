@@ -130,7 +130,8 @@ export class AuthService {
   /**
    * Trades the refresh token for a new pair and keeps it, resolving with the new access token. Concurrent
    * callers share one request: rotation revokes the presented token, so a second call with it would fail.
-   * A rejected token (401) ends the session and resolves null; any other failure rejects and keeps it.
+   * A rejected token (401) resolves with the pair another tab rotated into storage, else ends the session
+   * and resolves null; any other failure rejects and keeps it.
    */
   refresh(): Promise<string | null> {
     this.refreshing ??= this.renew().finally(() => (this.refreshing = null));
@@ -162,7 +163,8 @@ export class AuthService {
     }
   }
 
-  private async renew(): Promise<string | null> {
+  /** `retried` once this renewal already adopted another tab's pair, so a second 401 ends the session. */
+  private async renew(retried = false): Promise<string | null> {
     const session = this.session();
     if (!session?.refreshToken) return null;
     const body: RefreshRequest = { refreshToken: session.refreshToken };
@@ -173,8 +175,8 @@ export class AuthService {
       );
     } catch (error) {
       if (!(error instanceof HttpErrorResponse && error.status === 401)) throw error;
-      if (this.session() === session) this.clear();
-      return null;
+      if (this.session() !== session) return null;
+      return this.recover(session, retried);
     }
     // A logout or another login while the request was out wins over the renewed pair, which is revoked.
     if (this.session() !== session) {
@@ -185,17 +187,45 @@ export class AuthService {
     return pair.accessToken;
   }
 
+  /**
+   * After `rejected`'s refresh token was refused. Rotation revokes it, so another tab sharing the storage
+   * that renewed first has left the same user's pair, with a different refresh token, there: adopt that, renewing once more only if
+   * its access token is expiring too. Otherwise the session ends here, but storage is wiped only while it
+   * still holds the rejected token, so another tab's session survives.
+   */
+  private async recover(rejected: Session, retried: boolean): Promise<string | null> {
+    const stored = this.stored();
+    const rotatedElsewhere =
+      !retried &&
+      !!stored?.refreshToken &&
+      stored.refreshToken !== rejected.refreshToken &&
+      stored.playerId === rejected.playerId;
+    if (rotatedElsewhere) {
+      this.session.set(stored);
+      return this.isExpiring() ? this.renew(true) : stored.token;
+    }
+    if (stored?.refreshToken === rejected.refreshToken) this.clear();
+    else this.session.set(null);
+    return null;
+  }
+
+  /** The persisted session; an unreadable or unusable one is discarded. */
   private restore(): Session | null {
+    const session = this.stored();
+    if (!session) this.safely(() => this.storage?.removeItem(SESSION_STORAGE_KEY));
+    return session;
+  }
+
+  /** The persisted session if it is usable, leaving storage as it is. */
+  private stored(): Session | null {
     const raw = this.safely(() => this.storage?.getItem(SESSION_STORAGE_KEY));
     if (!raw) return null;
     try {
       const parsed: unknown = JSON.parse(raw);
-      if (isUsable(parsed)) return parsed;
+      return isUsable(parsed) ? parsed : null;
     } catch {
-      // fall through: unreadable session is discarded
+      return null;
     }
-    this.safely(() => this.storage?.removeItem(SESSION_STORAGE_KEY));
-    return null;
   }
 
   private persist(session: Session): void {

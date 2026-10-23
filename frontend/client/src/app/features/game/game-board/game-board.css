@@ -22,6 +22,12 @@ h1 {
   min-width: 0;
 }
 
+/* The reconnecting notice's live region stays rendered so screen readers announce it, but while empty
+   it gives back the grid gap it would take. */
+.controls > [role='status']:empty {
+  margin-block-end: calc(-1 * var(--space-3));
+}
+
 .scoreboard {
   margin: 0;
   padding: var(--space-4);

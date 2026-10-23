@@ -312,7 +312,10 @@ the gate shown, against the backend's C# DTOs and hub.
   guess lock (`guessSubmitted`, it moved out of the guess panel): it survives a reconnect inside the same
   tab on the same turn (a snapshot of the same `activePlayerId` and `roundNumber` keeps `skippedThisTurn` and
   `guessSubmitted`; another turn clears them), a refreshed tab learns it from the refusal, and
-  `InvalidGuess` reopens it. `SkipNotAllowed` on my open turn while I hold a token marks the skip as spent.
+  `InvalidGuess` reopens it, as does a `SubmitGuess` call that rejects (the socket was down, so the server
+  never saw it; the server reports refusals as `GameError`, never by throwing). A rejected
+  `SubmitPlacement` likewise re-enables the timeline, and the board shows "Reconnecting…" while SignalR
+  retries. `SkipNotAllowed` on my open turn while I hold a token marks the skip as spent.
   Known cost: a refreshed tab shows the guess and skip open until the player tries once.
 - **Grace removal.** The scanner removes a seat 120 s after its disconnect (seen at 121 s). `PlayerLeft`
   makes the store drop the player, its timeline, tokens and place in the turn order. If it was the active

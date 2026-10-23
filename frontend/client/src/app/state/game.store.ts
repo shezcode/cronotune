@@ -279,6 +279,11 @@ export class GameStore {
     this._guessSubmitted.set(true);
   }
 
+  /** The guess never reached the server (the hub call failed), so the track still takes one. */
+  noteGuessUnsent(): void {
+    this._guessSubmitted.set(false);
+  }
+
   /**
    * The game was over before this tab got back (its `GameEnded` was missed). The room's REST status says
    * only that it finished or was abandoned: an abandoned game has a known result, a finished one's
