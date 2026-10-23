@@ -113,6 +113,8 @@ export class Timeline {
   readonly showPlacement = input(true);
   /** Emits exactly the payload `SubmitPlacement` needs. */
   readonly placed = output<YearInterval>();
+  /** Every pick, before it is confirmed: the turn's deadline places the card at the latest one. */
+  readonly picked = output<YearInterval>();
 
   protected readonly zones = computed(() => placementIntervals(this.cards()));
   /** Zones and cards interleaved in year order: zone, card, zone, …, card, zone. Cards only when not placing. */
@@ -144,7 +146,9 @@ export class Timeline {
   );
 
   protected select(index: number): void {
-    if (!this.disabled()) this.selected.set(index);
+    if (this.disabled()) return;
+    this.selected.set(index);
+    this.picked.emit(this.zones()[index]);
   }
 
   protected confirm(): void {

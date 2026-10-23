@@ -71,6 +71,7 @@ async function setup({
     room: vi.fn(() => null),
     disconnect: vi.fn().mockResolvedValue(undefined),
     submitPlacement: vi.fn().mockResolvedValue(undefined),
+    selectPlacement: vi.fn().mockResolvedValue(undefined),
     submitGuess: vi.fn().mockResolvedValue(undefined),
     useSkipToken: vi.fn().mockResolvedValue(undefined),
   };
@@ -212,9 +213,11 @@ describe('GameBoard', () => {
     await settle();
     expect(play).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('/api/audio/tok-1'));
 
-    // Placement output calls SubmitPlacement.
+    // A pick is sent at once, so the deadline places the card there; confirming then calls SubmitPlacement.
     zones()[1].click();
     await settle();
+    expect(hub.selectPlacement).toHaveBeenCalledWith({ lowerBoundYear: 1990, upperBoundYear: null });
+    expect(hub.submitPlacement).not.toHaveBeenCalled();
     q('confirm')!.click();
     expect(hub.submitPlacement).toHaveBeenCalledWith({ lowerBoundYear: 1990, upperBoundYear: null });
 
@@ -344,6 +347,21 @@ describe('GameBoard', () => {
       expect(hub.submitPlacement).toHaveBeenCalled();
       expect(zones().every((z) => !z.disabled)).toBe(true);
       expect(toasts.show).toHaveBeenCalledWith(expect.stringContaining('placement'), { kind: 'error' });
+    });
+
+    it('a pick that is not sent stays quiet: confirming is still the way to place', async () => {
+      const { hub, toasts, settle, q, zones, startGame, turn } = await setup();
+      hub.selectPlacement.mockRejectedValue(notSent);
+      await startGame();
+      await turn('me');
+
+      zones()[1].click();
+      await settle();
+
+      expect(hub.selectPlacement).toHaveBeenCalled();
+      expect(toasts.show).not.toHaveBeenCalled();
+      q('confirm')!.click();
+      expect(hub.submitPlacement).toHaveBeenCalled();
     });
 
     it('a rejected skip tells the player', async () => {
