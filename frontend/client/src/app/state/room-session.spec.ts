@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { RoomSession } from './room-session';
 import { GameStore } from './game.store';
@@ -44,6 +46,14 @@ const joined = (playerId: string, extra: Partial<JoinRoomResponse> = {}): JoinRo
 
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
+@Component({ template: '' })
+class Page {}
+
+const ROUTES = ['', 'rules', 'lobby/:roomCode', 'game/:roomCode', 'results/:roomCode'].map((path) => ({
+  path,
+  component: Page,
+}));
+
 function setup(join: () => Promise<JoinRoomResponse> = () => Promise.resolve(joined('me'))) {
   const subjects = new Map<HubEventName, Subject<unknown>>(
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
@@ -65,6 +75,7 @@ function setup(join: () => Promise<JoinRoomResponse> = () => Promise.resolve(joi
   const toasts = { show: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
+      provideRouter(ROUTES),
       { provide: SignalrService, useValue: hub },
       { provide: RoomsApi, useValue: rooms },
       { provide: ToastService, useValue: toasts },
@@ -76,7 +87,8 @@ function setup(join: () => Promise<JoinRoomResponse> = () => Promise.resolve(joi
     subjects.get(name)!.next(payload);
   const noSuchSeat = () =>
     emit('GameError', { code: GameErrorCode.NoSuchSeat, message: 'Join the room first.' });
-  return { hub, rooms, toasts, store, session, emit, noSuchSeat };
+  const router = TestBed.inject(Router);
+  return { hub, rooms, toasts, store, session, emit, noSuchSeat, router };
 }
 
 describe('RoomSession', () => {
@@ -232,6 +244,51 @@ describe('RoomSession', () => {
       await session.join('XYZ789', { fresh: true });
 
       expect(session.seatLost()).toBe(false);
+    });
+  });
+
+  describe("leaving the room's pages", () => {
+    it('drops the hub and forgets the seat, so the room stops reaching this tab', async () => {
+      const { hub, store, session, router } = setup();
+      await router.navigateByUrl(`/game/${CODE}`);
+      await session.join(CODE);
+
+      // The header's wordmark, the browser's Back button or a typed URL: anything but the Leave button.
+      await router.navigateByUrl('/');
+
+      expect(hub.disconnect).toHaveBeenCalledOnce();
+      expect(store.myPlayerId()).toBeNull();
+    });
+
+    it("keeps the hub moving between the room's lobby, board and results", async () => {
+      const { hub, session, router } = setup();
+      await router.navigateByUrl(`/lobby/${CODE}`);
+      await session.join(CODE);
+
+      await router.navigateByUrl(`/game/${CODE}`);
+      await router.navigateByUrl(`/results/${CODE}`);
+      await router.navigateByUrl(`/lobby/${CODE}`);
+
+      expect(hub.disconnect).not.toHaveBeenCalled();
+    });
+
+    it("drops the hub on another room's pages", async () => {
+      const { hub, session, router } = setup();
+      await router.navigateByUrl(`/lobby/${CODE}`);
+      await session.join(CODE);
+
+      await router.navigateByUrl('/lobby/XYZ789');
+
+      expect(hub.disconnect).toHaveBeenCalledOnce();
+    });
+
+    it('does nothing when this tab is not in a room', async () => {
+      const { hub, router } = setup();
+      TestBed.inject(RoomSession);
+
+      await router.navigateByUrl('/rules');
+
+      expect(hub.disconnect).not.toHaveBeenCalled();
     });
   });
 });

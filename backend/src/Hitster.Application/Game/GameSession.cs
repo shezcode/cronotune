@@ -86,6 +86,36 @@ public sealed class GameSession
         set => Volatile.Write(ref _phaseDeadlineUtcTicks, value?.UtcTicks ?? NoDeadline);
     }
 
+    // The time PhaseDeadline had left when the last connected seat went (CONTEXT.md "Paused game"). While it is set
+    // PhaseDeadline is null, so the scanner neither starts nor places a turn; seat grace clocks keep running.
+    public TimeSpan? PausedTimeLeft { get; private set; }
+
+    // A game nobody is connected to stands still. Call under the room's lock, after detaching the last seat.
+    public void Pause(DateTimeOffset now)
+    {
+        if (PausedTimeLeft is not null || PhaseDeadline is not { } deadline)
+        {
+            return;
+        }
+
+        PausedTimeLeft = deadline > now ? deadline - now : TimeSpan.Zero;
+        PhaseDeadline = null;
+    }
+
+    // The first seat back restarts the clock with the time that was left. Returns whether the game was paused.
+    // Call under the room's lock.
+    public bool Resume(DateTimeOffset now)
+    {
+        if (PausedTimeLeft is not { } left)
+        {
+            return false;
+        }
+
+        PhaseDeadline = now + left;
+        PausedTimeLeft = null;
+        return true;
+    }
+
     // The game's shuffled tracks, built at StartGame; null in the lobby.
     public DrawPile? DrawPile { get; set; }
 
@@ -283,6 +313,7 @@ public sealed class GameSession
         Id = sessionId;
         Phase = GamePhase.Lobby;
         PhaseDeadline = null;
+        PausedTimeLeft = null;
         DrawPile = null;
         CurrentTrack = null;
         RoundId = null;

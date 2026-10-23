@@ -1,12 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { GameErrorCode, RoomCode } from '../core/api/contract';
 import { RoomsApi } from '../core/api/rooms.api';
 import { SignalrService } from '../core/realtime/signalr.service';
 import { ToastService } from '../shared/ui/toast/toast.service';
 import { GameStore } from './game.store';
+
+/** The pages that show a room: being on one of them is being in that room. */
+const ROOM_PAGES = new Set(['lobby', 'game', 'results']);
 
 export interface JoinOptions {
   /** Joining a room from the home screen: forget whatever room the store held and join over REST. */
@@ -24,6 +28,7 @@ export class RoomSession {
   private readonly hub = inject(SignalrService);
   private readonly store = inject(GameStore);
   private readonly toasts = inject(ToastService);
+  private readonly router = inject(Router);
 
   private recovering = false;
   private refusedWhileRecovering = false;
@@ -40,6 +45,20 @@ export class RoomSession {
         takeUntilDestroyed(inject(DestroyRef)),
       )
       .subscribe(() => void this.recover());
+
+    // Leaving the room's pages by any way but its Leave button (the header's wordmark, Back, a typed URL) leaves
+    // the room as that button does: otherwise the seat stays connected, so the server counts the player as
+    // present and the room's events, sounds included, follow them around the app. Within the grace window the
+    // seat is still theirs to reclaim by coming back.
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe(() => {
+        const code = this.hub.room();
+        if (code && !this.onPageOf(code)) void this.leave();
+      });
   }
 
   async join(code: RoomCode, { fresh = false }: JoinOptions = {}): Promise<void> {
@@ -87,6 +106,16 @@ export class RoomSession {
     } finally {
       this.recovering = false;
     }
+  }
+
+  private onPageOf(code: RoomCode): boolean {
+    const [page, room] = this.router.parseUrl(this.router.url).root.children['primary']?.segments ?? [];
+    return ROOM_PAGES.has(page?.path) && room?.path === code;
+  }
+
+  private async leave(): Promise<void> {
+    await this.hub.disconnect();
+    this.store.reset();
   }
 
   private markSeatLost(): void {
