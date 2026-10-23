@@ -792,6 +792,7 @@ describe('GameBoard', () => {
       emit('GamePaused', { pausedAtUtc: PAUSED_AT });
       await settle();
       expect(q('paused-overlay')!.textContent).toContain('Paused by the host');
+      expect(q('paused-overlay')!.textContent).toContain('The game ends if it stays paused for 30 minutes.');
       expect(q('paused-elapsed')!.textContent).toContain('Paused · 4:12');
       expect(q('pause')).toBeNull();
       expect(q('countdown')).toBeNull();
@@ -808,6 +809,7 @@ describe('GameBoard', () => {
       await settle();
       expect(q('resume')).toBeNull();
       expect(q('paused-overlay')).not.toBeNull();
+      expect(q('paused-overlay')!.textContent).not.toContain('30 minutes');
 
       emit('GameResumed', {});
       await settle();

@@ -668,6 +668,11 @@ public sealed class GameCoordinator(
             {
                 return await CompleteAndPublishAsync(session, null, session.PendingCompletion, cancellationToken);
             }
+            if (session.IsInProgress && session.PausedAt is { } pausedAt
+                && time.GetUtcNow() - pausedAt >= DeadlineDecision.PauseTimeout)
+            {
+                return await CompleteAndPublishAsync(session, null, [Abandon(session)], cancellationToken);
+            }
             var action = DeadlineDecision.Evaluate(
                 session.Phase, session.PhaseDeadline, session.LastActivityAt, time.GetUtcNow());
             if (action == DeadlineAction.EvictOver)
@@ -740,11 +745,7 @@ public sealed class GameCoordinator(
         if ((session.IsPaused ? session.Players.Count : session.Players.Count(player => player.IsConnected))
             < MinimumPlayers)
         {
-            session.Phase = GamePhase.Abandoned;
-            session.PhaseDeadline = null;
-            session.CurrentTrack = null;
-            session.ActivePlayerId = null;
-            events.Add(new GameEnded(null, []));
+            events.Add(Abandon(session));
         }
         else if (session.Phase == GamePhase.AwaitingPlacement
             && leaving.Any(seat => seat.Id == session.ActivePlayerId))
@@ -760,6 +761,15 @@ public sealed class GameCoordinator(
             events.AddRange(_rounds.EndIfDeckExhausted(session));
         }
         return events;
+    }
+
+    private static GameEnded Abandon(GameSession session)
+    {
+        session.Phase = GamePhase.Abandoned;
+        session.PhaseDeadline = null;
+        session.CurrentTrack = null;
+        session.ActivePlayerId = null;
+        return new GameEnded(null, []);
     }
 
     private IReadOnlyList<GameEvent> AutoPlace(GameSession session)

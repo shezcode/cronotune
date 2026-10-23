@@ -503,15 +503,19 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   left); the in-flight round gets a fresh `audioToken`, since the old one may have expired. Grace windows keep
   running meanwhile (unless the game is paused, below); if one expires with nobody connected the session is
   `Abandoned` and the room removed at once, since nobody is there to see the result.
+- **[DECIDED] A Pause lasts at most 30 minutes.** At 30 minutes the deadline scanner abandons the game: no
+  winner or Final standings, the Audit trail records abandonment, and connected clients see the abandoned
+  results. A room with nobody connected is removed immediately. Only the Host’s pause overlay shows:
+  "The game ends if it stays paused for 30 minutes." Other players see no countdown.
 - **[DECIDED] A Pause holds every Seat** (CONTEXT.md "Pause"). While paused no reconnect grace window runs: a
   seat that disconnects, or was already disconnected when the Host paused, is held however long the Pause lasts,
   and the game is not abandoned for too few connected players. A Pause overrides the Empty game: a paused game
-  that everyone disconnects from stays paused, is not abandoned and its room is not removed; someone returning
+  that everyone disconnects from stays paused until the 30-minute limit; someone returning
   does not set the clock going again, only `ResumeGame` does. A returning player takes up a host role left empty,
   so they can resume. On `ResumeGame` every seat still disconnected starts a fresh 2-minute grace window from that
   moment. Leaving on purpose still gives up the seat at once: `LeaveRoom` is accepted while paused, the client
   sends it before dropping its connection, and a held seat still counts towards the 2 players a game needs, so the
-  game is `Abandoned` only when fewer than 2 seats remain (and the room removed if nobody is connected).
+  game is `Abandoned` when fewer than 2 seats remain or the Pause reaches 30 minutes (and the room removed if nobody is connected).
 - Leaving a room's pages in the client by any route (not only its Leave button) drops the hub connection, so
   the server sees the player as disconnected and the room's events stop reaching that tab.
 - **[DECIDED] Same-seat reconnect (in scope).** Reconnection reuses `JoinRoom`, which is **idempotent on

@@ -72,6 +72,7 @@ function elapsedSince(since: string, now: number): string {
       <h2 id="paused-title">Paused by the host</h2>
       <p class="elapsed" data-testid="paused-elapsed">Paused · {{ elapsed() }}</p>
       @if (canResume()) {
+        <p>The game ends if it stays paused for 30 minutes.</p>
         <button #resumeButton appButton variant="primary" type="button" data-testid="resume" (click)="resume.emit()">
           <app-icon name="play" /> Resume
         </button>

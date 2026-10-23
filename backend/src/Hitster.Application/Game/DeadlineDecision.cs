@@ -14,6 +14,8 @@ public static class DeadlineDecision
 {
     public static readonly TimeSpan ReconnectGraceWindow = TimeSpan.FromMinutes(2);
 
+    public static readonly TimeSpan PauseTimeout = TimeSpan.FromMinutes(30);
+
     public static readonly TimeSpan LobbyIdleTimeout = TimeSpan.FromMinutes(30);
 
     // Long enough for a refreshed results page or "Back to lobby"; after it, a game that is over leaves memory.

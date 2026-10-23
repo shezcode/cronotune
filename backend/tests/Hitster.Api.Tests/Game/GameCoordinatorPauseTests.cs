@@ -18,6 +18,57 @@ public sealed partial class GameCoordinatorTests
         return (session, host, guest);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Pause_AtThirtyMinutes_AbandonsAndRemovesOnlyAnEmptyRoom(bool betweenTurns, bool disconnected)
+    {
+        var (session, host, guest) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+        if (!betweenTurns)
+            await _coordinator.BeginTurnAsync(session.RoomCode);
+        await _coordinator.PauseGameAsync(host);
+        if (disconnected)
+        {
+            await _coordinator.DisconnectAsync(guest);
+            await _coordinator.DisconnectAsync(host);
+        }
+        _publisher.Published.Clear();
+        _time.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromTicks(1));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Empty(_storedSessions.Abandoned);
+
+        _time.Advance(TimeSpan.FromTicks(1));
+        var ended = Assert.IsType<GameEnded>(Assert.Single(await _coordinator.ProcessDeadlinesAsync(session.RoomCode)));
+
+        Assert.Null(ended.WinnerId);
+        Assert.Empty(ended.FinalStandings);
+        Assert.Equal(GamePhase.Abandoned, session.Phase);
+        Assert.Null(session.PhaseDeadline);
+        Assert.Null(session.CurrentTrack);
+        Assert.Equal(session.Id, Assert.Single(_storedSessions.Abandoned));
+        Assert.Single(_publisher.Published);
+        Assert.Equal(!disconnected, _registry.TryGet(session.RoomCode, out _));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Single(_storedSessions.Abandoned);
+    }
+
+    [Fact]
+    public async Task Resume_BeforeThirtyMinutes_CancelsThePauseTimeout()
+    {
+        var (session, host, _) = await TurnInProgressAsync();
+        await _coordinator.PauseGameAsync(host);
+        _time.Advance(TimeSpan.FromMinutes(30) - TimeSpan.FromSeconds(1));
+        await _coordinator.ResumeGameAsync(host);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
+        Assert.Equal(GamePhase.AwaitingPlacement, session.Phase);
+        Assert.Empty(_storedSessions.Abandoned);
+    }
+
     [Fact]
     public async Task Pause_MidTurn_TellsTheRoomAndStopsTheTurnClock()
     {

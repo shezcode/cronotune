@@ -5,7 +5,7 @@ namespace Hitster.Api.Tests.Game;
 // A Pause holds every Seat and overrides the Empty game (CONTEXT.md "Pause", "Seat", "Empty game").
 public sealed partial class GameCoordinatorTests
 {
-    private static readonly TimeSpan LongerThanAnyGraceWindow = TimeSpan.FromHours(1);
+    private static readonly TimeSpan LongerThanAnyGraceWindow = TimeSpan.FromMinutes(29);
 
     // A started game with three seats and its first turn under way; Host is the active player.
     private async Task<(GameSession Session, SeatConnection Host, SeatConnection Second, SeatConnection Third)>
@@ -31,7 +31,7 @@ public sealed partial class GameCoordinatorTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task DisconnectedSeat_IsHeldWhilePaused_HoweverLongItStaysAway(bool disconnectedBeforePause)
+    public async Task DisconnectedSeat_IsHeldWhilePaused_UntilThePauseLimit(bool disconnectedBeforePause)
     {
         var (session, host, guest) = await TurnInProgressAsync();
         var seat = session.FindSeat(guest.SeatId)!;
@@ -61,7 +61,7 @@ public sealed partial class GameCoordinatorTests
     }
 
     [Fact]
-    public async Task PausedGameWithNobodyConnected_IsNotAbandonedOrRemoved()
+    public async Task PausedGameWithNobodyConnected_BeforeThePauseLimit_IsNotAbandonedOrRemoved()
     {
         var (session, host, guest) = await TurnInProgressAsync();
         await _coordinator.PauseGameAsync(host);
