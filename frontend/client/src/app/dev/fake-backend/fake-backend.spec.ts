@@ -19,12 +19,15 @@ import {
   JoinRoomResponse,
   LobbyStateResponse,
   LoginResponse,
+  RoundOutcome,
   TokenPairResponse,
 } from '../../core/api/contract';
 import { fakeHttpInterceptor, provideFakeBackend } from './provide-fake-backend';
 import { RoomsApi } from '../../core/api/rooms.api';
 import { PlayerNameService } from '../../core/auth/player-name.service';
 import { FAKE_TRACKS } from './fake-tracks';
+import { AudioOutput } from '../../core/audio/audio-output.service';
+import { OUTCOME_CLIPS, OutcomeCue } from '../../features/game/outcome-cue/outcome-cue';
 
 function seeded(seed: number): () => number {
   return () => {
@@ -157,6 +160,29 @@ describe('fake backend', () => {
 
     expect(s.store.lastError()).toBeNull();
     expect(s.store.gameStarted()).toBe(true);
+  });
+
+  it('plays the Outcome cue for every Round, the timed-out ones and the final one included', async () => {
+    const s = setup(3);
+    const cue = vi.spyOn(TestBed.inject(AudioOutput), 'cue').mockImplementation(() => {});
+    TestBed.inject(OutcomeCue);
+    const outcomes: RoundOutcome[] = [];
+    let timedOut = 0;
+    s.hub.on('RoundResolved').subscribe((e) => {
+      outcomes.push(e.outcome);
+      if (s.store.roundState()?.activePlayerId === s.store.myPlayerId()) timedOut++;
+    });
+    await enterLobby(s, 3);
+    await s.hub.startGame();
+
+    // I never place: each of my Rounds resolves on the Turn duration's timeout.
+    for (let tick = 0; tick < 2000 && s.store.phase() !== 'ended'; tick++) {
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+
+    expect(s.store.phase()).toBe('ended');
+    expect(timedOut).toBeGreaterThan(0);
+    expect(cue.mock.calls.map(([clip]) => clip)).toEqual(outcomes.map((o) => OUTCOME_CLIPS[o]));
   });
 
   it('plays a whole game to GameEnded through the store, with no track identity before RoundResolved', async () => {

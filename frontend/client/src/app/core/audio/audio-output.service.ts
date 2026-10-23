@@ -81,6 +81,29 @@ export class AudioOutput {
     this.el.load();
   }
 
+  /**
+   * Plays a short clip once in place of any track, unless the player muted. A clip is not a track: whatever
+   * stops it (the browser refusing it, a failed load, an interruption) leaves it unheard, with nothing
+   * reported and no retry on the next tap, and a late `stop` of the track it replaced leaves it playing.
+   */
+  cue(clip: string): void {
+    if (this._muted()) return;
+    this.track = null;
+    this.request++;
+    this._blocked.set(false);
+    this.el.src = clip;
+    this.el.load();
+    // An unlock attempt of its own, so a tap while it starts does not swap it for the silent clip.
+    this.unlocking = true;
+    this.el.play().then(
+      () => {
+        this.unlocking = false;
+        this.unlocked = true;
+      },
+      () => (this.unlocking = false), // a cue missed is not worth a hint
+    );
+  }
+
   /** Mutes what is audible; otherwise unmutes and, since this runs in a tap, retries a blocked track. */
   toggleMute(): void {
     const mute = this.audible();
