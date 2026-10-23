@@ -54,6 +54,11 @@ a {
   text-wrap: pretty;
 }
 
+/* One sentence per line on mobile, so "It didn't." never gets split. */
+.sentence {
+  display: block;
+}
+
 ul {
   list-style: none;
   margin: 0;
@@ -103,6 +108,10 @@ nav a:hover {
 
   .tagline {
     font-size: inherit;
+  }
+
+  .sentence {
+    display: inline;
   }
 
   ul {
