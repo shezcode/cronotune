@@ -32,6 +32,7 @@ public sealed class RoundStateMachine(TimeProvider time)
         session.CurrentTrack = drawPile.Draw();
         session.PlacementLocked = false;
         session.HasSkippedThisTurn = false;
+        session.PendingPlacement = null;
         session.ActivePlayerId = next.Id;
         session.LastActiveTurnOrder = next.TurnOrder;
         session.RoundNumber++;

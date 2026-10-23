@@ -108,6 +108,18 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
             new YearInterval(request.LowerBoundYear, request.UpperBoundYear)));
     }
 
+    // An unconfirmed pick: the deadline places the card there unless SubmitPlacement locks another first.
+    public Task SelectPlacement(SubmitPlacementRequest? request)
+    {
+        if (request is null || request.LowerBoundYear > request.UpperBoundYear)
+        {
+            return TellCallerAsync(new GameError(GameErrorCodes.InvalidPlacement, "Submit a valid year interval."));
+        }
+
+        return AsAttachedSeatAsync(seat => coordinator.SelectPlacementAsync(seat,
+            new YearInterval(request.LowerBoundYear, request.UpperBoundYear)));
+    }
+
     public Task UseSkipToken() => AsAttachedSeatAsync(seat => coordinator.UseSkipTokenAsync(seat));
 
     public Task StartGame() => AsAttachedSeatAsync(seat => coordinator.StartGameAsync(seat));

@@ -416,6 +416,34 @@ public sealed class GameCoordinator(
             return Task.FromResult(ResolvePlacement(session, seat, interval));
         }, cancellationToken);
 
+    // The active player's unconfirmed pick, kept so the deadline places the card where they left it. Private to the
+    // caller: nothing is published, since only a confirmed or timed-out placement locks the round.
+    public Task<IReadOnlyList<GameEvent>> SelectPlacementAsync(
+        SeatConnection caller, YearInterval interval, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (!IsPlacementOpen(session))
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.PlacementNotAllowed, "Pick a spot before the turn deadline and before the placement locks.")]);
+            }
+
+            if (session.ActivePlayerId != seat.Id)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can pick a spot.")]);
+            }
+
+            if (!seat.Timeline.PlacementIntervals().Contains(interval))
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.InvalidPlacement, "Choose a gap between adjacent cards or an edge of your timeline.")]);
+            }
+
+            session.PendingPlacement = interval;
+            return Task.FromResult(NoEvents);
+        }, cancellationToken);
+
     private bool IsPlacementOpen(GameSession session) =>
         session.Phase == GamePhase.AwaitingPlacement && !session.PlacementLocked
         && session.CurrentTrack is not null && session.PhaseDeadline is { } deadline && deadline > time.GetUtcNow();
@@ -565,9 +593,11 @@ public sealed class GameCoordinator(
 
     private IReadOnlyList<GameEvent> AutoPlace(GameSession session)
     {
+        // The player's unconfirmed pick if they made one (legal when made, and the timeline cannot change during the
+        // turn), otherwise after the latest card.
         var active = session.FindSeat(session.ActivePlayerId!.Value)!;
-        return ResolvePlacement(session, active,
-            new YearInterval(active.Timeline.Cards.LastOrDefault()?.ReleaseYear, null));
+        return ResolvePlacement(session, active, session.PendingPlacement
+            ?? new YearInterval(active.Timeline.Cards.LastOrDefault()?.ReleaseYear, null));
     }
 
     private IReadOnlyList<GameEvent> StartFailed(Exception exception, GameSession session)

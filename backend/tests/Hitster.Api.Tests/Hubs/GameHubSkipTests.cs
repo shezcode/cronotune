@@ -66,6 +66,32 @@ public sealed partial class GameHubTests
         Assert.Equal("Secret Track Title", returned.GetProperty("track").GetProperty("title").GetString());
     }
     [Fact]
+    public async Task SubmitPlacement_AfterSkip_IsJudgedAgainstTheReplacementTrack()
+    {
+        // Skipped 1990, replacement 1970, timeline [1980]: "before 1980" is right only for the replacement.
+        var (code, host, guest) = await StartedGameAsync();
+        await PreparePlacementAsync(code, host);
+        await SetSessionAsync(code, session => session.DrawPile = new DrawPile(
+            [new Track
+            {
+                DeezerId = 987654321, SpotifyId = "replacement", Title = "Replacement", Artist = "New Artist",
+                ReleaseYear = 1970, YearSource = YearSource.Deezer,
+            }], new Random(0)));
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForAsync("AudioReady", nth: 2);
+
+        await host.Hub.InvokeAsync("SubmitPlacement", new { lowerBoundYear = (int?)null, upperBoundYear = 1980 });
+
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            var resolved = await hub.WaitForAsync("RoundResolved");
+            Assert.Equal("Replacement", resolved.GetProperty("track").GetProperty("title").GetString());
+            Assert.Equal("Correct", resolved.GetProperty("outcome").GetString());
+        }
+    }
+
+    [Fact]
     public async Task UseSkipToken_OncePerTurn_EvenAfterFreshGuess_ResetsOnNextTurn()
     {
         var (code, host, guest) = await StartedGameAsync();

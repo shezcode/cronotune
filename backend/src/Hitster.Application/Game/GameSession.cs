@@ -114,6 +114,10 @@ public sealed class GameSession
     // Reset only when a turn begins; changing CurrentTrack must not permit another skip.
     public bool HasSkippedThisTurn { get; set; }
 
+    // The gap the active player last picked without confirming; the deadline places the card there. Reset only when
+    // a turn begins: the pick is on the timeline, which a skip does not change, so it outlives a skip.
+    public YearInterval? PendingPlacement { get; set; }
+
     public bool HasGuessedCurrentTrack { get; set; }
 
     // Reports the actual award, including false at the cap; RoundResolved consumes this before EndTurn clears the track.
@@ -274,6 +278,7 @@ public sealed class GameSession
         ActivePlayerId = null;
         LastActiveTurnOrder = null;
         HasSkippedThisTurn = false;
+        PendingPlacement = null;
         PlacementLocked = false;
         PendingCompletion = null;
         ResultsSaved = false;
