@@ -122,6 +122,40 @@ public sealed class GameSession
         return true;
     }
 
+    // When the Host paused the game (CONTEXT.md "Pause"); null when it isn't paused. While paused PhaseDeadline is
+    // null, so the scanner neither starts nor places a turn.
+    public DateTimeOffset? PausedAt { get; private set; }
+
+    public bool IsPaused => PausedAt is not null;
+
+    // Between turns or during one: the phases a Pause can stop.
+    public bool IsInProgress => Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement;
+
+    // The time a paused turn had left; Resume gives it back.
+    private TimeSpan _pausedTurnTimeLeft;
+
+    // Call under the room's lock, between turns or during one, when the game isn't already paused.
+    public void Pause(DateTimeOffset now)
+    {
+        _pausedTurnTimeLeft = PhaseDeadline is { } deadline && deadline > now ? deadline - now : TimeSpan.Zero;
+        PausedAt = now;
+        PhaseDeadline = null;
+    }
+
+    // CONTEXT.md "Resume": a turn gets back the time it had left, but at least RoundStateMachine.ShortestTurnTimeLeft;
+    // between turns the full gap restarts. Returns the new deadline. Call under the room's lock, when paused.
+    public DateTimeOffset Resume(DateTimeOffset now)
+    {
+        var deadline = Phase is GamePhase.AwaitingPlacement
+            ? now + (_pausedTurnTimeLeft < RoundStateMachine.ShortestTurnTimeLeft
+                ? RoundStateMachine.ShortestTurnTimeLeft
+                : _pausedTurnTimeLeft)
+            : now + RoundStateMachine.BetweenTurnsPause;
+        PausedAt = null;
+        PhaseDeadline = deadline;
+        return deadline;
+    }
+
     // The game's shuffled tracks, built at StartGame; null in the lobby.
     public DrawPile? DrawPile { get; set; }
 
@@ -320,6 +354,7 @@ public sealed class GameSession
         Phase = GamePhase.Lobby;
         PhaseDeadline = null;
         EmptyGameTimeLeft = null;
+        PausedAt = null;
         DrawPile = null;
         CurrentTrack = null;
         RoundId = null;

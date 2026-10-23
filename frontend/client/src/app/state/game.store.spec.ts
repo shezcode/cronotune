@@ -948,6 +948,75 @@ describe('GameStore', () => {
     });
   });
 
+  describe('pause', () => {
+    const PAUSED_AT = '2026-01-01T00:00:20Z';
+
+    it('GamePaused stops the turn here: no preview, no actions; GameResumed and its batch carry it on', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn());
+      emit('AudioReady', { audioToken: 'tok-1' });
+      expect(store.isMyTurn()).toBe(true);
+
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      expect(store.pausedAt()).toBe(PAUSED_AT);
+      expect(store.audioToken()).toBeNull();
+      expect(store.isMyTurn()).toBe(false);
+      expect(store.phase()).toBe('awaitingPlacement');
+
+      emit('GameResumed', {});
+      emit('AudioReady', { audioToken: 'tok-2' });
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:05:10Z' });
+      expect(store.pausedAt()).toBeNull();
+      expect(store.isMyTurn()).toBe(true);
+      expect(store.audioToken()).toBe('tok-2');
+      expect(store.roundState()?.deadlineUtc).toBe('2026-01-01T00:05:10Z');
+    });
+
+    it('keeps what I did this turn through a pause', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn());
+      store.noteGuessSent();
+
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GameResumed', {});
+
+      expect(store.guessSubmitted()).toBe(true);
+    });
+
+    it('a snapshot while paused lands paused, with the round but no deadline or preview', () => {
+      const { store, emit } = setup();
+      emit('GameState', {
+        ...snapshotOfMyTurn(),
+        currentRound: { activePlayerId: ME, roundNumber: 3, deadlineUtc: null },
+        audioToken: null,
+        pausedAtUtc: PAUSED_AT,
+      });
+
+      expect(store.pausedAt()).toBe(PAUSED_AT);
+      expect(store.phase()).toBe('awaitingPlacement');
+      expect(store.roundState()?.activePlayerId).toBe(ME);
+      expect(store.audioToken()).toBeNull();
+      expect(store.isMyTurn()).toBe(false);
+
+      emit('GameState', snapshotOfMyTurn());
+      expect(store.pausedAt()).toBeNull();
+    });
+
+    it('a game that ends, or a reset, is no longer paused', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GameEnded', { winnerId: null, finalStandings: [] });
+      expect(store.pausedAt()).toBeNull();
+
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      store.reset();
+      expect(store.pausedAt()).toBeNull();
+    });
+  });
+
   describe('identity', () => {
     it('recognises "me" by the seat id from the join response, not the identity id', () => {
       const { store, emit } = setup();

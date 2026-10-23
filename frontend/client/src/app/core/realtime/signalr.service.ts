@@ -138,6 +138,14 @@ export class SignalrService {
     return this.send(HubMethod.ReturnToLobby);
   }
 
+  pauseGame(): Promise<void> {
+    return this.send(HubMethod.PauseGame);
+  }
+
+  resumeGame(): Promise<void> {
+    return this.send(HubMethod.ResumeGame);
+  }
+
   private async open(): Promise<void> {
     const connection = this.createConnection({
       url: `${this.apiBase}${HUB_PATH}`,

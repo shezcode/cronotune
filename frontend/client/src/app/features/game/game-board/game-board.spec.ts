@@ -79,6 +79,8 @@ async function setup({
     selectPlacement: vi.fn().mockResolvedValue(undefined),
     submitGuess: vi.fn().mockResolvedValue(undefined),
     useSkipToken: vi.fn().mockResolvedValue(undefined),
+    pauseGame: vi.fn().mockResolvedValue(undefined),
+    resumeGame: vi.fn().mockResolvedValue(undefined),
   };
   const rooms = {
     lobby: roomGone
@@ -725,5 +727,117 @@ describe('GameBoard', () => {
 
     await vi.advanceTimersByTimeAsync(5000);
     expect(navigate).toHaveBeenCalledWith(['/results', 'ABC123']);
+  });
+
+  describe("the Host's Pause", () => {
+    const PAUSED_AT = '2026-01-01T12:00:00Z';
+
+    it('gives the host a Pause button through the game, from before the first Turn, and nobody else', async () => {
+      const { hub, emit, settle, q, startGame, turn } = await setup();
+      expect(q('pause')).toBeNull(); // the lobby
+
+      await startGame();
+      expect(q('pause')).not.toBeNull(); // the gap before the first Turn
+      await turn('bot');
+      q<HTMLButtonElement>('pause')!.click();
+      expect(hub.pauseGame).toHaveBeenCalledTimes(1);
+
+      emit('HostChanged', { playerId: 'bot' });
+      await settle();
+      expect(q('pause')).toBeNull();
+    });
+
+    it('covers the board with how long it has been paused, no countdown, and Resume for the host only', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(Date.parse(PAUSED_AT) + 252_000);
+      const { hub, emit, settle, q, el, startGame, turn } = await setup();
+      await startGame();
+      await turn('me');
+
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      await settle();
+      expect(q('paused-overlay')!.textContent).toContain('Paused by the host');
+      expect(q('paused-elapsed')!.textContent).toContain('Paused · 4:12');
+      expect(q('pause')).toBeNull();
+      expect(q('countdown')).toBeNull();
+      expect(el.querySelector('app-timeline h2')!.textContent).toContain('Your timeline'); // still visible
+      expect(q<HTMLInputElement>('title')!.disabled).toBe(true);
+
+      vi.advanceTimersByTime(1_000);
+      await settle();
+      expect(q('paused-elapsed')!.textContent).toContain('Paused · 4:13');
+
+      q<HTMLButtonElement>('resume')!.click();
+      expect(hub.resumeGame).toHaveBeenCalledTimes(1);
+      emit('HostChanged', { playerId: 'bot' });
+      await settle();
+      expect(q('resume')).toBeNull();
+      expect(q('paused-overlay')).not.toBeNull();
+
+      emit('GameResumed', {});
+      await settle();
+      expect(q('paused-overlay')).toBeNull();
+      expect(q('countdown')).not.toBeNull();
+    });
+
+    it('announces the pause, and takes the host to Resume and back to Pause after it', async () => {
+      const { emit, settle, q, el, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      expect(document.activeElement).not.toBe(q('pause')); // a game starting takes nobody's focus
+
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      await settle();
+      expect(el.querySelector('.controls [role="status"]')!.textContent).toContain('The host paused the game.');
+      expect(document.activeElement).toBe(q('resume'));
+
+      emit('GameResumed', {});
+      await settle();
+      expect(el.querySelector('.controls [role="status"]')!.textContent!.trim()).toBe('');
+      expect(document.activeElement).toBe(q('pause'));
+    });
+
+    it('stops the preview on Pause and plays the fresh one from the start on Resume', async () => {
+      const { emit, settle, el, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      const output = TestBed.inject(AudioOutput);
+      const play = vi.spyOn(output, 'play');
+      const stop = vi.spyOn(output, 'stop');
+      emit('AudioReady', { audioToken: 'tok-1' });
+      await settle();
+
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      await settle();
+      expect(el.querySelector('app-audio-player')).toBeNull();
+      expect(stop).toHaveBeenCalledWith(expect.stringContaining('/api/audio/tok-1'));
+
+      emit('GameResumed', {});
+      emit('AudioReady', { audioToken: 'tok-2' });
+      emit('DeadlineChanged', { deadlineUtc: '2099-01-01T00:00:10Z' });
+      await settle();
+      expect(play).toHaveBeenLastCalledWith(expect.stringContaining('/api/audio/tok-2'));
+    });
+
+    it('a refresh while paused lands on the overlay, with no preview and no Outcome cue', async () => {
+      const { emit, settle, q, el } = await setup();
+      TestBed.inject(OutcomeCue);
+      const play = vi.spyOn(TestBed.inject(AudioOutput), 'play');
+      const cue = vi.spyOn(TestBed.inject(AudioOutput), 'cue');
+
+      emit('GameState', {
+        ...snapshot({ activePlayerId: 'me', roundNumber: 2, deadlineUtc: null }),
+        audioToken: null,
+        pausedAtUtc: PAUSED_AT,
+      });
+      await settle();
+
+      expect(q('paused-overlay')).not.toBeNull();
+      expect(q('resume')).not.toBeNull();
+      expect(q('countdown')).toBeNull();
+      expect(el.querySelector('app-audio-player')).toBeNull();
+      expect(play).not.toHaveBeenCalled();
+      expect(cue).not.toHaveBeenCalled();
+    });
   });
 });

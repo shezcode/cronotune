@@ -469,7 +469,7 @@ describe('fake backend', () => {
       const locked: unknown[] = [];
       s.hub.on('PlacementLocked').subscribe((p) => locked.push(p));
 
-      expect(Date.parse(s.store.roundState()!.deadlineUtc)).toBe(Date.now() + 30_000);
+      expect(Date.parse(s.store.roundState()!.deadlineUtc!)).toBe(Date.now() + 30_000);
       await vi.advanceTimersByTimeAsync(29_000);
       expect(locked).toHaveLength(0);
       await vi.advanceTimersByTimeAsync(1_000);
@@ -655,11 +655,43 @@ describe('fake backend', () => {
 
       await g.hub.useSkipToken();
 
-      expect(Date.parse(g.store.roundState()!.deadlineUtc)).toBe(Date.now() + 45_000);
+      expect(Date.parse(g.store.roundState()!.deadlineUtc!)).toBe(Date.now() + 45_000);
       await vi.advanceTimersByTimeAsync(44_000); // past the original deadline
       expect(g.store.phase()).toBe('awaitingPlacement');
       await vi.advanceTimersByTimeAsync(1_000);
       expect(g.store.lastReveal()).not.toBeNull();
+    });
+
+    it("pauses the host's game like the server: every clock stops, actions are refused, a resumed Turn gets 10 s", async () => {
+      const g = await startedGame();
+      await vi.advanceTimersByTimeAsync(40_000);
+
+      await g.hub.pauseGame();
+      expect(g.store.pausedAt()).not.toBeNull();
+      expect(g.store.audioToken()).toBeNull();
+      await g.hub.pauseGame();
+      expect(g.lastError()).toBe(GameErrorCode.GamePaused);
+      await g.hub.submitPlacement({ lowerBoundYear: null, upperBoundYear: null });
+      expect(g.lastError()).toBe(GameErrorCode.GamePaused);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(g.store.lastReveal()).toBeNull();
+
+      await g.hub.resumeGame();
+      expect(g.store.pausedAt()).toBeNull();
+      expect(g.store.audioToken()).not.toBeNull();
+      expect(Date.parse(g.store.roundState()!.deadlineUtc!)).toBe(Date.now() + 10_000);
+      await g.hub.resumeGame();
+      expect(g.lastError()).toBe(GameErrorCode.NotPaused);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(g.store.lastReveal()).not.toBeNull();
+
+      // Between turns the gap starts over.
+      await g.hub.pauseGame();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(g.store.phase()).toBe('revealed');
+      await g.hub.resumeGame();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(g.store.phase()).toBe('awaitingPlacement');
     });
   });
 });

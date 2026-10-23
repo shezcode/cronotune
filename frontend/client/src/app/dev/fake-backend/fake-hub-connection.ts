@@ -80,6 +80,12 @@ export class FakeServerHubConnection implements HubConnectionLike {
       case HubMethod.ReturnToLobby:
         this.server.returnToLobby(me);
         break;
+      case HubMethod.PauseGame:
+        this.server.pauseGame(me);
+        break;
+      case HubMethod.ResumeGame:
+        this.server.resumeGame(me);
+        break;
       default:
         throw new Error(`Fake hub: unknown method ${method}`);
     }

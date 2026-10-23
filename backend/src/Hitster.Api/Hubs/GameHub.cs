@@ -136,6 +136,10 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public Task UseSkipToken() => AsAttachedSeatAsync(seat => coordinator.UseSkipTokenAsync(seat));
 
+    public Task PauseGame() => AsAttachedSeatAsync(seat => coordinator.PauseGameAsync(seat));
+
+    public Task ResumeGame() => AsAttachedSeatAsync(seat => coordinator.ResumeGameAsync(seat));
+
     public Task StartGame() => AsAttachedSeatAsync(seat => coordinator.StartGameAsync(seat));
 
     // Every connection stays in the room's group; each attaches to its new seat with its next JoinRoom.

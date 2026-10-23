@@ -174,11 +174,15 @@ export const HubMethod = {
   SelectPlacement: 'SelectPlacement',
   UseSkipToken: 'UseSkipToken',
   ReturnToLobby: 'ReturnToLobby',
+  /** Host only, in a Turn or between Turns (CONTEXT.md "Pause"). */
+  PauseGame: 'PauseGame',
+  /** Host only, while paused (CONTEXT.md "Resume"). */
+  ResumeGame: 'ResumeGame',
 } as const;
 
 // Settled at Gate B: every hub method with a payload takes exactly one object (`JoinRoom(JoinRoomRequest)`
 // and so on in GameHub.cs). Positional arguments make the server throw "an error on the server", and
-// `LeaveRoom`, `StartGame`, `UseSkipToken` and `ReturnToLobby` take none. Property names are camelCase.
+// `LeaveRoom`, `StartGame`, `UseSkipToken`, `ReturnToLobby`, `PauseGame` and `ResumeGame` take none. Property names are camelCase.
 export interface JoinRoomArgs {
   roomCode: RoomCode;
 }
@@ -236,6 +240,8 @@ export const HubEvent = {
   TurnStarted: 'TurnStarted',
   AudioReady: 'AudioReady',
   DeadlineChanged: 'DeadlineChanged',
+  GamePaused: 'GamePaused',
+  GameResumed: 'GameResumed',
   PlacementLocked: 'PlacementLocked',
   RoundResolved: 'RoundResolved',
   TokensChanged: 'TokensChanged',
@@ -345,6 +351,19 @@ export interface DeadlineChangedEvent {
   /** ISO-8601 UTC instant. */
   deadlineUtc: string;
 }
+/**
+ * The Host paused the game (CONTEXT.md "Pause"): the Turn clock, or the gap between Turns, stands still and
+ * every game action is refused (`GamePaused`) until `GameResumed`. Its preview's token is not good again.
+ */
+export interface GamePausedEvent {
+  /** ISO-8601 UTC instant, so the overlay can show how long it has been paused. */
+  pausedAtUtc: string;
+}
+/**
+ * The Host resumed the game (CONTEXT.md "Resume"). An empty object. Mid-Turn it is followed in the same batch by
+ * the Turn's fresh `AudioReady` (its preview plays again from the start) and a `DeadlineChanged`.
+ */
+export type GameResumedEvent = Record<string, never>;
 export interface PlacementLockedEvent extends YearInterval {
   playerId: PlayerId;
 }
@@ -404,7 +423,8 @@ export interface GameEndedEvent {
 export interface CurrentRound {
   activePlayerId: PlayerId;
   roundNumber: number;
-  deadlineUtc: string;
+  /** `null` while the game is paused: the Turn clock stands still. */
+  deadlineUtc: string | null;
 }
 /**
  * Settled at Gate D, sent to the (re)joining caller only, after `PlayerConnectionChanged` (and any
@@ -431,6 +451,8 @@ export interface GameStateEvent {
   /** Lets a player who reconnects mid-Turn size the countdown. */
   turnDurationSeconds: number;
   targetCards: number;
+  /** When the Host paused the game; absent (null) when it isn't paused. */
+  pausedAtUtc?: string | null;
 }
 /**
  * To the room once the host takes a finished (or abandoned) game back to the lobby. The room is a fresh lobby
@@ -473,6 +495,12 @@ export const GameErrorCode = {
   InvalidDeck: 'InvalidDeck',
   InvalidTurnDuration: 'InvalidTurnDuration',
   InvalidTargetCards: 'InvalidTargetCards',
+  /** A game action, or a second `PauseGame`, while the Host has the game paused. */
+  GamePaused: 'GamePaused',
+  /** `ResumeGame` when the game is not paused. */
+  NotPaused: 'NotPaused',
+  /** `PauseGame` outside a game in progress. */
+  PauseNotAllowed: 'PauseNotAllowed',
 } as const;
 
 export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];
@@ -499,6 +527,8 @@ export interface HubEventMap {
   TurnStarted: TurnStartedEvent;
   AudioReady: AudioReadyEvent;
   DeadlineChanged: DeadlineChangedEvent;
+  GamePaused: GamePausedEvent;
+  GameResumed: GameResumedEvent;
   PlacementLocked: PlacementLockedEvent;
   RoundResolved: RoundResolvedEvent;
   TokensChanged: TokensChangedEvent;

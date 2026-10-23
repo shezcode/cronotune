@@ -1,4 +1,6 @@
 .board {
+  /* The paused overlay covers the board, not the header with its Leave. */
+  position: relative;
   display: grid;
   gap: var(--space-4);
   max-width: 90rem;
@@ -80,4 +82,17 @@ h1 {
     grid-column: 2;
     grid-row: 2 / span 2;
   }
+}
+
+.pause {
+  justify-self: start;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

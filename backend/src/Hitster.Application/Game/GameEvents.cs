@@ -80,6 +80,12 @@ public sealed record AudioReady(Guid AudioToken) : GameEvent(Audience.Room);
 // The turn's deadline moved without a new turn starting: a skip restarts it at the full turn duration.
 public sealed record DeadlineChanged(DateTimeOffset DeadlineUtc) : GameEvent(Audience.Room);
 
+// CONTEXT.md "Pause": the Host stopped the clock. PausedAtUtc lets every client show how long it has been paused.
+public sealed record GamePaused(DateTimeOffset PausedAtUtc) : GameEvent(Audience.Room);
+
+// CONTEXT.md "Resume". Mid-turn it is followed by the turn's fresh AudioReady and its DeadlineChanged.
+public sealed record GameResumed() : GameEvent(Audience.Room);
+
 public sealed record PlacementLocked(Guid PlayerId, int? LowerBoundYear, int? UpperBoundYear) : GameEvent(Audience.Room);
 
 public sealed record RoundResolved(
@@ -92,7 +98,8 @@ public sealed record TokensChanged(Guid PlayerId, int Tokens) : GameEvent(Audien
 
 public sealed record PlayerTimeline(Guid PlayerId, IReadOnlyList<CardFace> Cards);
 
-public sealed record CurrentRoundSnapshot(Guid ActivePlayerId, int RoundNumber, DateTimeOffset DeadlineUtc);
+// DeadlineUtc is null while the game is paused: the turn's clock is stopped.
+public sealed record CurrentRoundSnapshot(Guid ActivePlayerId, int RoundNumber, DateTimeOffset? DeadlineUtc);
 
 // Rebuilds the returning caller's board or lobby from public state; never includes the mystery track.
 public sealed record GameState(
@@ -106,7 +113,8 @@ public sealed record GameState(
     AudioMode AudioMode,
     Guid DeckId,
     int TurnDurationSeconds,
-    int TargetCards) : GameEvent(Audience.Caller);
+    int TargetCards,
+    DateTimeOffset? PausedAtUtc) : GameEvent(Audience.Caller);
 
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
@@ -146,4 +154,7 @@ public static class GameErrorCodes
     public const string InvalidDeck = nameof(InvalidDeck);
     public const string InvalidTurnDuration = nameof(InvalidTurnDuration);
     public const string InvalidTargetCards = nameof(InvalidTargetCards);
+    public const string GamePaused = nameof(GamePaused);
+    public const string NotPaused = nameof(NotPaused);
+    public const string PauseNotAllowed = nameof(PauseNotAllowed);
 }

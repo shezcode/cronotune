@@ -77,6 +77,7 @@ export class GameStore {
   private readonly _error = signal<GameErrorEvent | null>(null);
   private readonly _phase = signal<GamePhase>('lobby');
   private readonly _returnedToLobby = signal(false);
+  private readonly _pausedAt = signal<string | null>(null);
 
   readonly players = this._players.asReadonly();
   readonly turnOrder = this._turnOrder.asReadonly();
@@ -106,6 +107,8 @@ export class GameStore {
   });
   readonly lastError = this._error.asReadonly();
   readonly phase = this._phase.asReadonly();
+  /** When the Host paused the game (CONTEXT.md "Pause"), as the server says; null when it isn't paused. */
+  readonly pausedAt = this._pausedAt.asReadonly();
   /**
    * The host took the finished game back to the lobby. Everything the store knew is gone, my seat id
    * included: the lobby's REST join gives me my new seat. Cleared when the next game starts.
@@ -120,10 +123,12 @@ export class GameStore {
   readonly myTimeline = computed(() => this.timelineOf(this.myPlayerId()));
   readonly myTokens = computed(() => this.tokensOf(this.myPlayerId()));
 
-  /** It is my turn to act: I am the active player and have not yet locked a placement. */
+  /** It is my turn to act: I am the active player, have not yet locked a placement and the game isn't paused. */
   readonly isMyTurn = computed(
     () =>
-      this._phase() === 'awaitingPlacement' && this._round()?.activePlayerId === this.myPlayerId(),
+      this._phase() === 'awaitingPlacement' &&
+      this._round()?.activePlayerId === this.myPlayerId() &&
+      this._pausedAt() === null,
   );
 
   /**
@@ -203,6 +208,12 @@ export class GameStore {
         this._round.set({ ...round, deadlineUtc: e.deadlineUtc });
       }
     });
+    on(this.hub.on('GamePaused'), (e) => {
+      this._pausedAt.set(e.pausedAtUtc);
+      // The preview stops; Resume sends a fresh token that plays it again from the start.
+      this._audioToken.set(null);
+    });
+    on(this.hub.on('GameResumed'), () => this._pausedAt.set(null));
     on(this.hub.on('PlacementLocked'), (e) => {
       this._placement.set(e);
       this._phase.set('placementLocked');
@@ -227,6 +238,7 @@ export class GameStore {
     );
     on(this.hub.on('GameEnded'), (e) => {
       this._result.set(e);
+      this._pausedAt.set(null);
       this._phase.set('ended');
     });
     on(this.hub.on('GameState'), (e) => {
@@ -253,6 +265,7 @@ export class GameStore {
       // null between turns: nobody is up until the next TurnStarted.
       this._round.set(e.currentRound && roundOf(e.currentRound));
       this._audioToken.set(e.audioToken ?? null);
+      this._pausedAt.set(e.pausedAtUtc ?? null);
       this._placement.set(null);
       this._reveal.set(null);
       this._result.set(null);
@@ -346,6 +359,7 @@ export class GameStore {
     this._error.set(null);
     this._phase.set('lobby');
     this._returnedToLobby.set(false);
+    this._pausedAt.set(null);
   }
 
   /** What I did this turn that a snapshot cannot tell me. */
