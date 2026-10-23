@@ -75,6 +75,7 @@ async function setup({
     isInRoom: vi.fn(() => false),
     room: vi.fn(() => null),
     disconnect: vi.fn().mockResolvedValue(undefined),
+    leaveRoom: vi.fn().mockResolvedValue(undefined),
     submitPlacement: vi.fn().mockResolvedValue(undefined),
     selectPlacement: vi.fn().mockResolvedValue(undefined),
     submitGuess: vi.fn().mockResolvedValue(undefined),
@@ -713,8 +714,42 @@ describe('GameBoard', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
     await settle();
 
+    expect(hub.leaveRoom).not.toHaveBeenCalled();
     expect(hub.disconnect).toHaveBeenCalledOnce();
     expect(store.myPlayerId()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  it('leaving a paused game gives up the seat with LeaveRoom first, since a Pause holds every seat', async () => {
+    const { el, hub, emit, store, navigate, settle, startGame } = await setup();
+    await startGame();
+    emit('GamePaused', { pausedAtUtc: '2026-01-01T12:00:00Z' });
+    await settle();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="menu-toggle"]')!.click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
+    await settle();
+
+    expect(hub.leaveRoom).toHaveBeenCalledOnce();
+    expect(hub.leaveRoom.mock.invocationCallOrder[0]).toBeLessThan(hub.disconnect.mock.invocationCallOrder[0]);
+    expect(store.myPlayerId()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  it('leaving a paused game still goes when LeaveRoom fails', async () => {
+    const { el, hub, emit, navigate, settle, startGame } = await setup();
+    hub.leaveRoom.mockRejectedValue(new Error('socket down'));
+    await startGame();
+    emit('GamePaused', { pausedAtUtc: '2026-01-01T12:00:00Z' });
+    await settle();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="menu-toggle"]')!.click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
+    await settle();
+
+    expect(hub.disconnect).toHaveBeenCalledOnce();
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
@@ -757,6 +792,7 @@ describe('GameBoard', () => {
       emit('GamePaused', { pausedAtUtc: PAUSED_AT });
       await settle();
       expect(q('paused-overlay')!.textContent).toContain('Paused by the host');
+      expect(q('paused-overlay')!.textContent).toContain('The game ends if it stays paused for 30 minutes.');
       expect(q('paused-elapsed')!.textContent).toContain('Paused · 4:12');
       expect(q('pause')).toBeNull();
       expect(q('countdown')).toBeNull();
@@ -773,6 +809,7 @@ describe('GameBoard', () => {
       await settle();
       expect(q('resume')).toBeNull();
       expect(q('paused-overlay')).not.toBeNull();
+      expect(q('paused-overlay')!.textContent).not.toContain('30 minutes');
 
       emit('GameResumed', {});
       await settle();

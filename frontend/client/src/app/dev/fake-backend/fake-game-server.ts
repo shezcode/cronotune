@@ -283,7 +283,12 @@ export class FakeGameServer {
 
   leaveHub(playerId: PlayerId): void {
     const room = this.room;
-    if (!room || room.started) return;
+    if (!room) return;
+    // Like the server: once started, only a Pause lets a player leave on purpose, since it holds every seat.
+    if (room.started) {
+      if (this.paused && !room.ended) this.removeFromGame(playerId);
+      return;
+    }
     room.players = room.players.filter((p) => p.playerId !== playerId);
     this.emit('PlayerLeft', { playerId });
   }
@@ -541,9 +546,14 @@ export class FakeGameServer {
   /**
    * Stands in for a seat's 2-minute reconnect grace running out (spec §7.6), which no timer here waits for:
    * `PlayerLeft`, `HostChanged` when it was the host's, and `GameEnded` with no winner and no standings once
-   * fewer than two seats stay connected. Dev and test trigger only.
+   * fewer than two seats stay connected. Like the server, nothing runs out while paused. Dev and test trigger only.
    */
   expireGrace(playerId: PlayerId): void {
+    if (!this.paused) this.removeFromGame(playerId);
+  }
+
+  /** A seat leaves a started game for good; while paused the seats held for players away still count. */
+  private removeFromGame(playerId: PlayerId): void {
     const room = this.room;
     const gone = room?.players.find((p) => p.playerId === playerId);
     if (!room || !gone || !room.started || room.ended) return;
@@ -556,7 +566,7 @@ export class FakeGameServer {
       room.hostPlayerId = this.sortedPlayers().find((p) => p.isConnected)?.playerId ?? null;
       this.emit('HostChanged', { playerId: room.hostPlayerId });
     }
-    if (room.players.filter((p) => p.isConnected).length < 2) {
+    if (room.players.filter((p) => this.paused || p.isConnected).length < 2) {
       // Abandoned: nothing is scored, and the turn clock stops.
       this.dispose();
       room.ended = true;

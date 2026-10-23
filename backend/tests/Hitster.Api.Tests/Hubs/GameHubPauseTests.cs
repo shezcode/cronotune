@@ -1,11 +1,52 @@
 using System.Text.Json;
 using Hitster.Api.BackgroundServices;
+using Hitster.Infrastructure.Persistence.Audit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Hitster.Api.Tests.Hubs;
 
 public sealed partial class GameHubTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PauseTimeout_ScannerRecordsAbandonmentAndNotifiesClientsOrRemovesTheEmptyRoom(bool disconnected)
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        Guid sessionId = default;
+        await SetSessionAsync(code, session => sessionId = session.Id);
+        await host.Hub.InvokeAsync("PauseGame");
+        await guest.Hub.WaitForAsync("GamePaused");
+        if (disconnected)
+        {
+            await host.Hub.DisposeAsync();
+            await guest.Hub.DisposeAsync();
+            await WaitUntilNobodyConnectedAsync(code);
+        }
+
+        _time.Advance(TimeSpan.FromMinutes(30));
+        await _factory.Services.GetRequiredService<DeadlineScannerService>().ScanOnceAsync();
+
+        if (disconnected)
+        {
+            Assert.False(IsLive(code));
+        }
+        else
+        {
+            foreach (var hub in new[] { host.Hub, guest.Hub })
+            {
+                var ended = await hub.WaitForAsync("GameEnded");
+                Assert.Equal(JsonValueKind.Null, ended.GetProperty("winnerId").ValueKind);
+                Assert.Empty(ended.GetProperty("finalStandings").EnumerateArray());
+            }
+        }
+        await using var context = _database.CreateDbContext();
+        Assert.False(await context.GameResults.AnyAsync(result => result.SessionId == sessionId));
+        Assert.Equal(GameStatus.Abandoned,
+            (await context.GameSessions.SingleAsync(session => session.Id == sessionId)).Status);
+    }
+
     [Fact]
     public async Task PauseAndResume_MidTurn_ReachTheRoomAndAReturningPlayerSeesThePause()
     {
@@ -47,5 +88,20 @@ public sealed partial class GameHubTests
         Assert.Equal(deadline, (await returning.WaitForAsync("DeadlineChanged")).GetProperty("deadlineUtc").GetDateTimeOffset());
         Assert.Equal(new[] { "GameResumed", "AudioReady", "DeadlineChanged" },
             returning.Received.SkipWhile(e => e.Name != "GameResumed").Select(e => e.Name));
+    }
+
+    [Fact]
+    public async Task LeaveRoom_WhilePaused_GivesUpTheSeatAtOnce()
+    {
+        var (_, host, guest) = await StartedGameAsync();
+        await host.Hub.InvokeAsync("PauseGame");
+        await guest.Hub.WaitForAsync("GamePaused");
+
+        await guest.Hub.InvokeAsync("LeaveRoom");
+
+        await host.Hub.WaitForAsync("PlayerLeft", About(guest.PlayerId));
+        // One seat is left, so the game is abandoned.
+        Assert.Equal(JsonValueKind.Null,
+            (await host.Hub.WaitForAsync("GameEnded")).GetProperty("winnerId").ValueKind);
     }
 }

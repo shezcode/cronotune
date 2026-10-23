@@ -366,7 +366,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | Method | Payload | Notes |
 |---|---|---|
 | `JoinRoom` | `{ roomCode }` | Needs a seat from REST join (`GameError` otherwise); attaches the connection, adds to SignalR group, broadcasts `PlayerJoined`. One live connection per seat: a newer one replaces the old |
-| `LeaveRoom` | — | |
+| `LeaveRoom` | — | In the lobby, and while paused (§7.6); otherwise once a game has started `GameAlreadyStarted`, and the client leaves by dropping its connection |
 | `SetDisplayName` | `{ displayName }` | Lobby only, caller’s seat only. Trimmed to 2–32 characters, no control characters; invalid input returns `InvalidDisplayName` |
 | `SetReady` | `{ ready }` | Lobby only. The host is ready from the moment of seating |
 | `SetAudioMode` | `{ mode }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `mode` is `AllDevices` or `ActivePlayerOnly`; anything else is `InvalidAudioMode`. Broadcasts `AudioModeChanged` when it changes |
@@ -460,8 +460,8 @@ action (`SubmitGuess`, `SelectPlacement`, `SubmitPlacement`, `UseSkipToken`) is 
 at the board and leave. If the Host role passes while paused, the new Host resumes. `ResumeGame` mid-turn gives the
 turn back the time it had left, but never less than 10 s, issues a fresh `AudioReady` (the preview plays again from
 the start) and sends the deadline in `DeadlineChanged`; a skip already used stays used and the unconfirmed pick is
-kept. Between turns it restarts the full 5 s gap. An active seat whose grace window ends while paused discards its
-turn as usual, and the game stays paused between turns.
+kept. Between turns it restarts the full 5 s gap. A Pause holds every seat (§7.6); an active player who leaves
+while paused gives up their turn's track, and the game stays paused between turns.
 
 `StartGame` draws the starting cards and each turn's track from one shuffled draw
 pile, built at start, so no track repeats, and a skipped track goes to the bottom. It fails with `DeckTooSmall`
@@ -501,8 +501,21 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   no turn starts and none is placed for anyone. The first player back sets it going again with the time that
   was left, but a turn gets at least 10 seconds (the gap between turns gets back exactly what it had
   left); the in-flight round gets a fresh `audioToken`, since the old one may have expired. Grace windows keep
-  running meanwhile; if one expires with nobody connected the session is `Abandoned` and the room removed at
-  once, since nobody is there to see the result.
+  running meanwhile (unless the game is paused, below); if one expires with nobody connected the session is
+  `Abandoned` and the room removed at once, since nobody is there to see the result.
+- **[DECIDED] A Pause lasts at most 30 minutes.** At 30 minutes the deadline scanner abandons the game: no
+  winner or Final standings, the Audit trail records abandonment, and connected clients see the abandoned
+  results. A room with nobody connected is removed immediately. Only the Host’s pause overlay shows:
+  "The game ends if it stays paused for 30 minutes." Other players see no countdown.
+- **[DECIDED] A Pause holds every Seat** (CONTEXT.md "Pause"). While paused no reconnect grace window runs: a
+  seat that disconnects, or was already disconnected when the Host paused, is held however long the Pause lasts,
+  and the game is not abandoned for too few connected players. A Pause overrides the Empty game: a paused game
+  that everyone disconnects from stays paused until the 30-minute limit; someone returning
+  does not set the clock going again, only `ResumeGame` does. A returning player takes up a host role left empty,
+  so they can resume. On `ResumeGame` every seat still disconnected starts a fresh 2-minute grace window from that
+  moment. Leaving on purpose still gives up the seat at once: `LeaveRoom` is accepted while paused, the client
+  sends it before dropping its connection, and a held seat still counts towards the 2 players a game needs, so the
+  game is `Abandoned` when fewer than 2 seats remain or the Pause reaches 30 minutes (and the room removed if nobody is connected).
 - Leaving a room's pages in the client by any route (not only its Leave button) drops the hub connection, so
   the server sees the player as disconnected and the room's events stop reaching that tab.
 - **[DECIDED] Same-seat reconnect (in scope).** Reconnection reuses `JoinRoom`, which is **idempotent on
