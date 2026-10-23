@@ -88,9 +88,17 @@ _Avoid_: calling it single-use — it is shared by every player in the room for 
 
 **Audio mode**:
 A room setting the host chooses in the Lobby, locked once the game starts: which devices play a Round's
-preview. `AllDevices` (the default) suits a group playing apart; `ActivePlayerOnly` plays it only on the
+preview and Outcome cue. `AllDevices` (the default) suits a group playing apart; `ActivePlayerOnly` plays it only on the
 active player's device, so a group in one room hears one copy, from whoever's turn it is. Clients enforce
 it; `AudioReady` still reaches the whole room, since the Audio token reveals nothing.
+
+**Outcome cue**:
+The short sound that tells players how a Round went, one for a correct placement and one for an incorrect one,
+played when the Round resolves. Everyone hears the Round's outcome, not their own; it plays only on the
+devices the Audio mode lets play sound, it is silenced by the same mute as the preview, and it is not a
+Room setting. A client that learns of a resolved Round only from a snapshot (a refresh or reconnect) does not
+play it. Naming the title and artist has no cue.
+_Avoid_: "verification sound" — verification is the Deck's Year provenance, not a Round.
 
 **Room settings**:
 The choices the host makes in the Lobby that shape a game: Deck, Audio mode, Turn duration and Target cards.
