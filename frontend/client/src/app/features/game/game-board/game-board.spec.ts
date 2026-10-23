@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
@@ -7,6 +8,7 @@ import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { RoomsApi } from '../../../core/api/rooms.api';
 import { AudioOutput } from '../../../core/audio/audio-output.service';
+import { HubConnectionStatus } from '../../../core/realtime/hub-connection';
 import {
   AudioMode,
   GameErrorCode,
@@ -61,6 +63,7 @@ async function setup({
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
   );
   const hub = {
+    connectionState: signal<HubConnectionStatus>('connected'),
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
     connect: vi.fn().mockResolvedValue(undefined),
     joinRoom: vi.fn().mockResolvedValue(undefined),
@@ -302,6 +305,73 @@ describe('GameBoard', () => {
 
     expect(hub.submitGuess).toHaveBeenCalledWith({ title: 'Song', artist: 'Band' });
     expect(hub.useSkipToken).toHaveBeenCalled();
+  });
+
+  describe('a hub call that fails (the socket is reconnecting)', () => {
+    const notSent = new Error("Cannot send data if the connection is not in the 'Connected' State.");
+
+    it('a rejected guess unlocks the guess panel and tells the player', async () => {
+      const { hub, store, toasts, settle, q, startGame, turn } = await setup();
+      hub.submitGuess.mockRejectedValue(notSent);
+      await startGame();
+      await turn('me');
+
+      q<HTMLInputElement>('title')!.value = 'Song';
+      q<HTMLInputElement>('title')!.dispatchEvent(new Event('input'));
+      q<HTMLInputElement>('artist')!.value = 'Band';
+      q<HTMLInputElement>('artist')!.dispatchEvent(new Event('input'));
+      await settle();
+      q('submit-guess')!.click();
+      await settle();
+
+      expect(hub.submitGuess).toHaveBeenCalled();
+      expect(store.guessSubmitted()).toBe(false);
+      expect(q<HTMLInputElement>('title')!.disabled).toBe(false);
+      expect(toasts.show).toHaveBeenCalledWith(expect.stringContaining('guess'), { kind: 'error' });
+    });
+
+    it('a rejected placement re-enables the timeline and tells the player', async () => {
+      const { hub, toasts, settle, q, zones, startGame, turn } = await setup();
+      hub.submitPlacement.mockRejectedValue(notSent);
+      await startGame();
+      await turn('me');
+
+      zones()[1].click();
+      await settle();
+      q('confirm')!.click();
+      await settle();
+
+      expect(hub.submitPlacement).toHaveBeenCalled();
+      expect(zones().every((z) => !z.disabled)).toBe(true);
+      expect(toasts.show).toHaveBeenCalledWith(expect.stringContaining('placement'), { kind: 'error' });
+    });
+
+    it('a rejected skip tells the player', async () => {
+      const { hub, toasts, emit, settle, q, startGame, turn } = await setup();
+      hub.useSkipToken.mockRejectedValue(notSent);
+      await startGame();
+      await turn('me');
+      emit('TokensChanged', { playerId: 'me', tokens: 1 });
+      await settle();
+
+      q('skip')!.click();
+      await settle();
+
+      expect(toasts.show).toHaveBeenCalledWith(expect.stringContaining('skip'), { kind: 'error' });
+    });
+  });
+
+  it('shows that it is reconnecting while the hub connection is', async () => {
+    const { hub, settle, q } = await setup();
+    expect(q('reconnecting')).toBeNull();
+
+    hub.connectionState.set('reconnecting');
+    await settle();
+    expect(q('reconnecting')!.textContent).toContain('Reconnecting');
+
+    hub.connectionState.set('connected');
+    await settle();
+    expect(q('reconnecting')).toBeNull();
   });
 
   it('keeps the guess locked through a reconnect on the same turn, and a refused repeat locks a fresh tab', async () => {

@@ -43,6 +43,11 @@ const RESULTS_DELAY_MS = 3000;
       <h1>Round {{ store.roundState()?.roundNumber ?? '–' }}</h1>
 
       <div class="controls">
+        <div role="status">
+          @if (reconnecting()) {
+            <span appBadge tone="yellow" data-testid="reconnecting">Reconnecting…</span>
+          }
+        </div>
         @if (store.lastReveal(); as reveal) {
           <app-reveal [reveal]="reveal" [players]="store.players()" />
         }
@@ -104,6 +109,7 @@ export class GameBoard implements OnInit {
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
 
+  protected readonly reconnecting = computed(() => this.hub.connectionState() === 'reconnecting');
   protected readonly playing = computed(
     () =>
       (this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked') &&
@@ -163,18 +169,41 @@ export class GameBoard implements OnInit {
     await this.router.navigate(['/']);
   }
 
-  protected place(zone: YearInterval): void {
+  protected async place(zone: YearInterval): Promise<void> {
     this.placing.set(true);
-    void this.hub.submitPlacement(zone);
+    try {
+      await this.hub.submitPlacement(zone);
+    } catch {
+      this.placing.set(false);
+      this.toastNotSent('Your placement was not sent. Try again.');
+    }
   }
 
-  protected guess(guess: SubmitGuessArgs): void {
+  protected async guess(guess: SubmitGuessArgs): Promise<void> {
     this.store.noteGuessSent();
-    void this.hub.submitGuess(guess);
+    try {
+      await this.hub.submitGuess(guess);
+    } catch {
+      this.store.noteGuessUnsent();
+      this.toastNotSent('Your guess was not sent. Try again.');
+    }
   }
 
-  protected skip(): void {
-    void this.hub.useSkipToken();
+  protected async skip(): Promise<void> {
+    try {
+      await this.hub.useSkipToken();
+    } catch {
+      this.toastNotSent('Your skip was not sent. Try again.');
+    }
+  }
+
+  /**
+   * A hub call rejects only when the socket is down (the server reports refusals as `GameError`), so the
+   * caller undoes what its control assumed and the player can try again. If a call dropped mid-flight did
+   * reach the server, the retry is refused (`GuessAlreadySubmitted`, say) and the store locks again.
+   */
+  private toastNotSent(message: string): void {
+    this.toasts.show(message, { kind: 'error' });
   }
 
   private async endIfFinished(): Promise<void> {
