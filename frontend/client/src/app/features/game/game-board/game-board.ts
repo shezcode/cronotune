@@ -1,5 +1,7 @@
 import { Component, computed, effect, inject, input, linkedSignal, OnInit } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
 import { Router } from '@angular/router';
+import { devPanel } from '../../../../environments/dev-tools';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { Panel } from '../../../shared/ui/panel/panel';
 import { Badge } from '../../../shared/ui/badge/badge';
@@ -29,6 +31,7 @@ const RESULTS_DELAY_MS = 3000;
     AudioPlayer,
     Badge,
     Countdown,
+    NgComponentOutlet,
     GameHeader,
     GuessPanel,
     Panel,
@@ -96,6 +99,10 @@ const RESULTS_DELAY_MS = 3000;
           </li>
         }
       </ul>
+
+      @if (devPanel) {
+        <ng-container *ngComponentOutlet="devPanel; inputs: { roomCode: roomCode() }" />
+      }
     </main>
   `,
 })
@@ -103,6 +110,8 @@ export class GameBoard implements OnInit {
   readonly roomCode = input.required<string>();
 
   protected readonly store = inject(GameStore);
+  /** Dev mode's play-test panel; null outside the `development` build. */
+  protected readonly devPanel = devPanel;
   private readonly rooms = inject(RoomsApi);
   private readonly hub = inject(SignalrService);
   private readonly session = inject(RoomSession);

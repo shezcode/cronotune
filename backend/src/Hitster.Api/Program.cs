@@ -21,6 +21,7 @@ builder.Services.AddHitsterInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddSingleton<GameSessionRegistry>();
 builder.Services.AddScoped<GameCoordinator>();
+builder.Services.AddSingleton(builder.Configuration.GetSection("DevMode").Get<DevModeSettings>() ?? new DevModeSettings());
 builder.Services.AddSingleton<DeadlineScannerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DeadlineScannerService>());
 builder.Services.AddSingleton<IGameEventPublisher, GameEventBroadcaster>();

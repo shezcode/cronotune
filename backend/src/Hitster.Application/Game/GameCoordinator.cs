@@ -18,7 +18,8 @@ public sealed class GameCoordinator(
     IGameEventPublisher publisher,
     IAudioTokenIssuer audio,
     TimeProvider time,
-    ILogger<GameCoordinator> logger)
+    ILogger<GameCoordinator> logger,
+    DevModeSettings? devMode = null)
 {
     public const int MinimumPlayers = 2;
 
@@ -302,12 +303,28 @@ public sealed class GameCoordinator(
             session.Phase = GamePhase.BetweenTurns;
             session.PhaseDeadline = now + RoundStateMachine.BetweenTurnsPause;
 
-            return [new GameStarted(
-                [.. players.Select(Snapshot)],
-                [.. players.Select(player => player.Id)],
-                session.HostSeatId,
-                [.. startingCards.Select(dealt => new StartingCard(
-                    dealt.Player.Id, new CardFace(dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear)))])];
+            List<GameEvent> events =
+            [
+                new GameStarted(
+                    [.. players.Select(Snapshot)],
+                    [.. players.Select(player => player.Id)],
+                    session.HostSeatId,
+                    [.. startingCards.Select(dealt => new StartingCard(
+                        dealt.Player.Id, new CardFace(dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear)))]),
+            ];
+            if (devMode is { Enabled: true, StartingTokens: > 0 })
+            {
+                // GameStarted carries no tokens, so the clients learn the dev-mode allowance as ordinary increases.
+                foreach (var player in players)
+                {
+                    for (var i = 0; i < devMode.StartingTokens; i++)
+                    {
+                        player.AwardToken(); // false once at MaxTokens
+                    }
+                    events.Add(new TokensChanged(player.Id, player.Tokens));
+                }
+            }
+            return events;
         }, cancellationToken);
 
     // Once a game is over, its host takes the room back to the lobby for another game with the same group. The next
