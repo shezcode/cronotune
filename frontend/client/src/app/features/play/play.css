@@ -21,11 +21,11 @@
 }
 
 .host {
-  background: var(--accent-primary);
+  background: var(--accent-cyan);
 }
 
 .join {
-  background: var(--accent-cyan);
+  background: var(--accent-primary);
 }
 
 /* An invite link focuses the whole panel, which is full-bleed: draw its ring inside the edge. */

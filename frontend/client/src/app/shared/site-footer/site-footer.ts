@@ -22,7 +22,11 @@ const LINKS = [
           <a appPanel tone="primary" class="wordmark" routerLink="/" aria-label="Hitster home"
             >Hitster</a
           >
-          <p class="tagline">You swore it came out in '98. It didn't.</p>
+          <p class="tagline">
+            <span class="sentence">You swore it came out in '98.</span>&ngsp;<span class="sentence"
+              >It didn't.</span
+            >
+          </p>
         </div>
         <nav aria-label="Footer">
           <ul>
