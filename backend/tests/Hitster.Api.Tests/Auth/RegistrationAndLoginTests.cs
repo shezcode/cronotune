@@ -127,4 +127,37 @@ public sealed class RegistrationAndLoginTests : IClassFixture<TestDatabase>, IDi
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(email, "Wrong-passw0rd")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(NewEmail(), Password)).StatusCode);
     }
+
+    [Fact]
+    public async Task AfterFiveWrongPasswords_TheAccountIsLockedAndTheRightPasswordIsRefusedToo()
+    {
+        var email = NewEmail();
+        await RegisterAsync(email);
+
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(email, "Wrong-passw0rd")).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(email, Password)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ASuccessfulLogin_ResetsTheFailureCount()
+    {
+        var email = NewEmail();
+        await RegisterAsync(email);
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            await LoginAsync(email, "Wrong-passw0rd");
+        }
+
+        await ReadLoginAsync(await LoginAsync(email, Password));
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            await LoginAsync(email, "Wrong-passw0rd");
+        }
+
+        await ReadLoginAsync(await LoginAsync(email, Password));
+    }
 }

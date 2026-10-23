@@ -18,6 +18,12 @@ the same way `ng serve` does with `proxy.conf.json` in development. The browser 
 the images carry no URL, and NPM needs a single proxy host. `Cors__AllowedOrigins` is still read (step 12.4), but
 only matters if the API is ever exposed on another origin.
 
+The API rate-limits per client IP (spec.md §6), and learns that IP from `X-Forwarded-For`: NPM writes the browser's
+address, the client nginx appends NPM's. It believes the header only from Docker's default address pools
+(`ForwardedHeaders:KnownNetworks` in `appsettings.json`). If `docker network inspect` shows NPM's or the internal
+network on another range, set `ForwardedHeaders__KnownNetworks` on `api`, or every visitor shares one rate-limit
+bucket.
+
 The API applies pending EF migrations at startup (`Database__MigrateOnStartup`); its healthcheck passes once Kestrel
 listens, which is after migrating.
 

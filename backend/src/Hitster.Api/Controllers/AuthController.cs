@@ -5,6 +5,7 @@ using Hitster.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Hitster.Api.Controllers;
 
@@ -14,8 +15,14 @@ namespace Hitster.Api.Controllers;
 public sealed class AuthController(
     IJwtTokenService tokens,
     IRefreshTokenStore refreshTokens,
-    UserManager<ApplicationUser> users) : ControllerBase
+    UserManager<ApplicationUser> users,
+    SignInManager<ApplicationUser> signIn) : ControllerBase
 {
+    // Checking a password against this costs what checking a real account's does (the hash records its own cost).
+    private static readonly ApplicationUser UnknownUser = new() { DisplayName = string.Empty };
+    private static readonly string UnknownUserHash =
+        new PasswordHasher<ApplicationUser>().HashPassword(UnknownUser, Guid.NewGuid().ToString());
+
     public sealed record GuestResponse(string Token, Guid PlayerId, string DisplayName);
 
     public sealed record RegisterRequest(
@@ -34,6 +41,7 @@ public sealed class AuthController(
     public sealed record TokenPairResponse(string AccessToken, string RefreshToken);
 
     [HttpPost("guest")]
+    [EnableRateLimiting(RateLimitPolicies.Guest)]
     public GuestResponse Guest()
     {
         var playerId = Guid.NewGuid();
@@ -42,6 +50,7 @@ public sealed class AuthController(
     }
 
     [HttpPost("register")]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
         var user = new ApplicationUser { UserName = request.Email, Email = request.Email, DisplayName = request.DisplayName };
@@ -67,10 +76,19 @@ public sealed class AuthController(
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
     {
+        // An unknown email and a locked-out account hash anyway, and all three answer 401: neither the status nor the
+        // time taken tells them apart from a wrong password, so neither confirms that the email is registered.
         var user = await users.FindByEmailAsync(request.Email);
-        if (user is null || !await users.CheckPasswordAsync(user, request.Password))
+        if (user is null || await users.IsLockedOutAsync(user))
+        {
+            users.PasswordHasher.VerifyHashedPassword(UnknownUser, UnknownUserHash, request.Password);
+            return Unauthorized();
+        }
+
+        if (!(await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true)).Succeeded)
         {
             return Unauthorized();
         }
