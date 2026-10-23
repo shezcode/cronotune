@@ -28,14 +28,17 @@ export type HubConnectionFactory = (options: HubConnectionOptions) => HubConnect
 /** Roughly the 2-minute reconnect grace window of spec §7.6: 0 s, 2 s, 5 s, then every 10 s. */
 const RECONNECT_DELAYS_MS = [0, 2000, 5000, ...Array<number>(11).fill(10_000)];
 
+/** The real SignalR connection. Exported so the dev-mode hub trace can wrap it. */
+export const createSignalrConnection: HubConnectionFactory = (options) =>
+  new HubConnectionBuilder()
+    .withUrl(options.url, { accessTokenFactory: options.accessTokenFactory })
+    .withAutomaticReconnect(RECONNECT_DELAYS_MS)
+    .build() as HubConnectionLike;
+
 export const HUB_CONNECTION_FACTORY = new InjectionToken<HubConnectionFactory>(
   'HUB_CONNECTION_FACTORY',
   {
     providedIn: 'root',
-    factory: () => (options) =>
-      new HubConnectionBuilder()
-        .withUrl(options.url, { accessTokenFactory: options.accessTokenFactory })
-        .withAutomaticReconnect(RECONNECT_DELAYS_MS)
-        .build() as HubConnectionLike,
+    factory: () => createSignalrConnection,
   },
 );

@@ -10,6 +10,7 @@ import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AudioOutput } from './core/audio/audio-output.service';
 import { devInterceptors, devProviders } from '../environments/dev-backend';
+import { devToolsProviders } from '../environments/dev-tools';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -19,5 +20,6 @@ export const appConfig: ApplicationConfig = {
     // Created up front so the first tap anywhere, the lobby's ready or start included, unlocks game audio.
     provideAppInitializer(() => void inject(AudioOutput)),
     ...devProviders,
+    ...devToolsProviders,
   ],
 };

@@ -112,6 +112,14 @@ jobs:
       # ng test runs Vitest under jsdom (@angular/build:unit-test); --browsers would switch it to browser mode.
       - run: npm run test -- --watch=false
       - run: npm run build -- --configuration production
+      # Dev mode's play-test panel shows the mystery track, so it must stay out of the production bundle. It reaches
+      # the bundle only through environments/dev-tools.dev.ts; this catches anything that imports it another way.
+      - name: Production bundle carries no dev-mode tools
+        run: |
+          if grep -rlE 'app-playtest-panel|/api/dev/' dist/; then
+            echo '::error::The production bundle contains dev-mode play-test code (see environments/dev-tools.ts).'
+            exit 1
+          fi
 
   # Builds the images a PR touches without pushing, so a broken Dockerfile, .dockerignore or nginx.conf fails the PR,
   # not the release. Its layer cache is scoped to the PR, so the publish job on a tag does not see it.

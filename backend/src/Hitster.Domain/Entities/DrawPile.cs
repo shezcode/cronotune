@@ -23,4 +23,7 @@ public class DrawPile
     public Track? Peek() => _tracks.TryPeek(out var track) ? track : null;
 
     public void ReturnToBottom(Track track) => _tracks.Enqueue(track);
+
+    // Top first. A copy, for the dev-mode inspector only: nothing in play may look past Peek.
+    public IReadOnlyList<Track> Snapshot() => [.. _tracks];
 }

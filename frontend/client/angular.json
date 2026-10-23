@@ -63,6 +63,10 @@
                 {
                   "replace": "src/environments/dev-routes.ts",
                   "with": "src/environments/dev-routes.dev.ts"
+                },
+                {
+                  "replace": "src/environments/dev-tools.ts",
+                  "with": "src/environments/dev-tools.dev.ts"
                 }
               ]
             },

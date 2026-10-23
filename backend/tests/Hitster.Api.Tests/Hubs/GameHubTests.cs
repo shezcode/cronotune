@@ -21,14 +21,27 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     private readonly ManualTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly PreviewHttpHandler _previewHttp = new();
     private readonly TestDatabase _database;
-    private readonly AuthApiFactory _factory;
+    private AuthApiFactory? _factoryInstance;
+    private int? _devModeStartingTokens;
     private readonly List<IDisposable> _disposables = [];
     private readonly List<HubClient> _hubClients = [];
 
     public GameHubTests(TestDatabase database)
     {
         _database = database;
-        _factory = new AuthApiFactory { ConnectionString = database.ConnectionString, Time = _time, PreviewHandler = () => _previewHttp, DisableBackgroundServices = true };
+    }
+
+    // Built on first use, so a test can turn dev mode on before anything boots the API.
+    private AuthApiFactory _factory => _factoryInstance ??= new AuthApiFactory
+    {
+        ConnectionString = _database.ConnectionString, Time = _time, PreviewHandler = () => _previewHttp,
+        DisableBackgroundServices = true, DevModeStartingTokens = _devModeStartingTokens,
+    };
+
+    private void UseDevMode(int startingTokens)
+    {
+        Assert.Null(_factoryInstance);
+        _devModeStartingTokens = startingTokens;
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -41,7 +54,10 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
         }
 
         _disposables.ForEach(disposable => disposable.Dispose());
-        await _factory.DisposeAsync();
+        if (_factoryInstance is not null)
+        {
+            await _factoryInstance.DisposeAsync();
+        }
     }
 
     // A guest with a JWT from IJwtTokenService and an HTTP client that sends it.
