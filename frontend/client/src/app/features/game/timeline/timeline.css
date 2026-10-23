@@ -144,13 +144,48 @@ h2 {
   font-weight: var(--font-weight-bold);
 }
 
+/* Where the Round's Track went: the locked gap, and through the reveal the gap an incorrect placement chose. */
+.mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-hard);
+  background: var(--accent-yellow);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.mark strong {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-regular);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* The result bar's colours: wrong in the primary accent, right in cyan. */
+.mark[data-result='incorrect'] {
+  background: var(--accent-primary);
+}
+
 .card {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   border: var(--border);
   box-shadow: var(--shadow-hard);
   background: var(--surface-raised);
   color: var(--ink);
+}
+
+.card.placed {
+  box-shadow: var(--shadow-hard-lg);
+  background: var(--accent-cyan);
 }
 
 .year {
@@ -201,4 +236,13 @@ h2 {
 
 .confirm.not-ready {
   background: var(--surface-raised);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -16,7 +16,7 @@ import { GameHeader } from '../game-header/game-header';
 import { GuessPanel } from '../guess-panel/guess-panel';
 import { Reveal } from '../reveal/reveal';
 import { ResultBar } from '../reveal/result-bar';
-import { Timeline } from '../timeline/timeline';
+import { PlacementMark, Timeline } from '../timeline/timeline';
 
 /** How long the last reveal stays up before the results view takes over. */
 const RESULTS_DELAY_MS = 3000;
@@ -79,8 +79,9 @@ const RESULTS_DELAY_MS = 3000;
       </div>
 
       <app-timeline
-        [showPlacement]="!store.lastReveal() && !shown().watching"
+        [showPlacement]="!store.lastReveal() && !store.placement() && !shown().watching"
         [ownerName]="shown().ownerName"
+        [mark]="mark()"
         [cards]="store.timelineOf(shown().playerId)"
         [disabled]="!store.isMyTurn() || placing()"
         (placed)="place($event)"
@@ -136,6 +137,18 @@ export class GameBoard implements OnInit {
     if (active === undefined || active === me) return { playerId: me, ownerName: null, watching: false };
     const player = this.store.players().find((p) => p.playerId === active);
     return { playerId: active, ownerName: player?.displayName ?? 'Another player', watching: true };
+  });
+  /**
+   * Where the Round's Track went, the same for everyone, the placer included: `PlacementLocked`'s gap, kept
+   * through an incorrect reveal, and after a correct one the Card it became. The store drops the placement on
+   * `TurnStarted` and on a `GameState` snapshot, which takes the mark with it.
+   */
+  protected readonly mark = computed((): PlacementMark | null => {
+    const placement = this.store.placement();
+    if (!placement || placement.playerId !== this.shown().playerId) return null;
+    const reveal = this.store.lastReveal();
+    if (reveal?.outcome === 'Correct') return { result: 'correct', card: reveal.track };
+    return { result: reveal ? 'incorrect' : 'locked', gap: placement };
   });
   /** A placement is in flight: block a second SubmitPlacement until the server answers or the turn moves on. */
   protected readonly placing = linkedSignal<unknown, boolean>({

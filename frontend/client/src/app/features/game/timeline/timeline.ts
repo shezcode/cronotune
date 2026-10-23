@@ -6,7 +6,17 @@ import { placementIntervals } from '../../../core/game/placement-intervals';
 
 type Slot =
   | { kind: 'zone'; key: string; index: number; zone: YearInterval; range: string; phrase: string }
-  | { kind: 'card'; key: string; card: Card };
+  | { kind: 'mark'; key: string; result: 'locked' | 'incorrect'; range: string }
+  | { kind: 'card'; key: string; card: Card; placed: boolean };
+
+/**
+ * Where the Round's Track went, for everyone to see: the locked gap until the reveal, and through it either
+ * that gap again (incorrect) or the Card it became (correct). The unconfirmed pick is never one: it stays the
+ * active player's own.
+ */
+export type PlacementMark =
+  | { result: 'locked' | 'incorrect'; gap: YearInterval }
+  | { result: 'correct'; card: Card };
 
 /**
  * A player's timeline, the viewer's own or another player's, with a drop zone in every gap (spec §10.4).
@@ -71,9 +81,19 @@ type Slot =
                 </span>
               </button>
             </li>
+          } @else if (slot.kind === 'mark') {
+            <li>
+              <div class="mark" data-testid="placed-gap" [attr.data-result]="slot.result">
+                <strong>{{ slot.result === 'locked' ? 'Locked in' : 'Placed here' }}</strong>&ngsp;
+                <span>{{ slot.range }}</span>
+              </div>
+            </li>
           } @else {
             <li>
-              <div class="card" data-testid="card" translate="no">
+              <div class="card" data-testid="card" translate="no" [class.placed]="slot.placed">
+                @if (slot.placed) {
+                  <span class="visually-hidden">Placed correctly:</span>
+                }
                 <strong class="year">{{ slot.card.releaseYear }}</strong>
                 <span class="song">
                   <span class="title">{{ slot.card.title }}</span>
@@ -113,6 +133,8 @@ export class Timeline {
   readonly disabled = input(false);
   /** Resolved rounds keep owned Cards visible without offering another placement. */
   readonly showPlacement = input(true);
+  /** Where the Round's Track went, once its placement has locked. */
+  readonly mark = input<PlacementMark | null>(null);
   /** Emits exactly the payload `SubmitPlacement` needs. */
   readonly placed = output<YearInterval>();
   /** Every pick, before it is confirmed: the turn's deadline places the card at the latest one. */
@@ -125,22 +147,32 @@ export class Timeline {
   });
   protected readonly heading = computed(() => this.whose()[0].toUpperCase() + this.whose().slice(1));
   protected readonly zones = computed(() => placementIntervals(this.cards()));
-  /** Zones and cards interleaved in year order: zone, card, zone, …, card, zone. Cards only when not placing. */
+  /**
+   * Zones and cards interleaved in year order: zone, card, zone, …, card, zone. Cards only when not placing,
+   * but a marked gap shows either way.
+   */
   protected readonly slots = computed<Slot[]>(() => {
     const cards = [...this.cards()].sort((a, b) => a.releaseYear - b.releaseYear);
     const showPlacement = this.showPlacement();
+    const mark = this.mark();
+    const placedId = mark?.result === 'correct' ? cardKey(mark.card) : null;
+    const markedGap = mark?.result === 'correct' ? null : mark;
     const seen = new Map<string, number>();
     return this.zones().flatMap((zone, index): Slot[] => {
-      const zoneSlots: Slot[] = showPlacement
-        ? [{ kind: 'zone', key: `zone:${index}`, index, zone, ...describe(zone) }]
-        : [];
+      const zoneSlots: Slot[] =
+        markedGap && sameGap(markedGap.gap, zone)
+          ? [{ kind: 'mark', key: `mark:${index}`, result: markedGap.result, range: describe(zone).range }]
+          : showPlacement
+            ? [{ kind: 'zone', key: `zone:${index}`, index, zone, ...describe(zone) }]
+            : [];
       const card = cards[index];
       if (!card) return zoneSlots;
       // Identity, not position: an inserted card must get a new row, never rewrite an existing one.
-      const id = `${card.releaseYear}:${card.artist}:${card.title}`;
+      const id = cardKey(card);
       const copy = seen.get(id) ?? 0;
       seen.set(id, copy + 1);
-      return [...zoneSlots, { kind: 'card', key: `card:${id}:${copy}`, card }];
+      const placed = id === placedId && copy === 0;
+      return [...zoneSlots, { kind: 'card', key: `card:${id}:${copy}`, card, placed }];
     });
   });
   /** Kept through the placement's round trip; a new timeline or round starts with no pick. */
@@ -176,6 +208,15 @@ export class Timeline {
   protected label({ phrase }: { phrase: string }, selected: boolean): string {
     return selected ? `Your guess, ${phrase}` : `Place ${phrase}`;
   }
+}
+
+/** A Card's identity: its row key, and how the Card a correct placement became is found. */
+function cardKey(card: Card): string {
+  return `${card.releaseYear}:${card.artist}:${card.title}`;
+}
+
+function sameGap(a: YearInterval, b: YearInterval): boolean {
+  return a.lowerBoundYear === b.lowerBoundYear && a.upperBoundYear === b.upperBoundYear;
 }
 
 /** A gap as visible text ("Between 1985 and 1992") and as the same words mid-sentence. */

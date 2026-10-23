@@ -2,20 +2,21 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { CdkDropList } from '@angular/cdk/drag-drop';
-import { Timeline } from './timeline';
+import { PlacementMark, Timeline } from './timeline';
 import { Card, YearInterval } from '../../../core/api/contract';
 
 const card = (releaseYear: number): Card => ({ title: `T${releaseYear}`, artist: 'A', releaseYear });
 
 @Component({
   imports: [Timeline],
-  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" [showPlacement]="showPlacement()" [ownerName]="ownerName()" (placed)="placements.push($event)" (picked)="picks.push($event)" />`,
+  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" [showPlacement]="showPlacement()" [ownerName]="ownerName()" [mark]="mark()" (placed)="placements.push($event)" (picked)="picks.push($event)" />`,
 })
 class Host {
   cards = signal<Card[]>([card(1985), card(1992), card(2001)]);
   disabled = signal(false);
   showPlacement = signal(true);
   ownerName = signal<string | null>(null);
+  mark = signal<PlacementMark | null>(null);
   placements: YearInterval[] = [];
   picks: YearInterval[] = [];
 }
@@ -31,8 +32,10 @@ async function setup() {
       lowerBoundYear: z.dataset['lower'] === '' ? null : Number(z.dataset['lower']),
       upperBoundYear: z.dataset['upper'] === '' ? null : Number(z.dataset['upper']),
     }));
+  const marked = () => el.querySelector<HTMLElement>('[data-testid="placed-gap"]');
+  const text = (e: Element) => e.textContent!.replace(/\s+/g, ' ').trim();
   const confirm = () => el.querySelector<HTMLButtonElement>('[data-testid="confirm"]');
-  return { fixture, host: fixture.componentInstance, el, zones, bounds, confirm };
+  return { fixture, host: fixture.componentInstance, el, zones, bounds, confirm, marked, text };
 }
 
 describe('Timeline', () => {
@@ -291,5 +294,74 @@ describe('Timeline', () => {
     await fixture.whenStable();
 
     expect(confirm()!.disabled).toBe(true);
+  });
+
+  describe("marks where the Round's Track went", () => {
+    const gap = { lowerBoundYear: 1985, upperBoundYear: 1992 };
+
+    it('marks the locked gap in place of its zone, with nothing left to place', async () => {
+      const { fixture, host, el, zones, confirm, marked, text } = await setup();
+      host.showPlacement.set(false);
+      host.mark.set({ result: 'locked', gap });
+      await fixture.whenStable();
+      expect(zones()).toHaveLength(0);
+      expect(confirm()).toBeNull();
+      expect(marked()!.dataset['result']).toBe('locked');
+      expect(text(marked()!)).toBe('Locked in Between 1985 and 1992');
+      // Between the cards it was placed between.
+      const rows = [...el.querySelectorAll('ol > li')].map((li) => text(li));
+      expect(rows[1]).toBe(text(marked()!));
+      expect(rows[0]).toContain('1985');
+      expect(rows[2]).toContain('1992');
+    });
+
+    it('keeps an incorrect placement\'s gap marked, as text a screen reader reaches', async () => {
+      const { fixture, host, marked, text } = await setup();
+      host.showPlacement.set(false);
+      host.mark.set({ result: 'incorrect', gap });
+      await fixture.whenStable();
+      expect(marked()!.dataset['result']).toBe('incorrect');
+      expect(marked()!.closest('[aria-hidden="true"]')).toBeNull();
+      expect(text(marked()!)).toBe('Placed here Between 1985 and 1992');
+    });
+
+    it('marks an open-ended gap at the end of the timeline', async () => {
+      const { fixture, host, el, marked, text } = await setup();
+      host.showPlacement.set(false);
+      host.mark.set({ result: 'incorrect', gap: { lowerBoundYear: 2001, upperBoundYear: null } });
+      await fixture.whenStable();
+      expect(text(marked()!)).toBe('Placed here After 2001');
+      expect(el.querySelector('ol > li:last-child [data-testid="placed-gap"]')).not.toBeNull();
+    });
+
+    it('marks the locked gap on the placer\'s own timeline too, in place of its zone', async () => {
+      const { fixture, host, zones, marked } = await setup();
+      host.disabled.set(true);
+      host.mark.set({ result: 'locked', gap });
+      await fixture.whenStable();
+      expect(marked()).not.toBeNull();
+      expect(zones()).toHaveLength(3);
+    });
+
+    it('highlights the new Card after a correct placement, and no gap', async () => {
+      const { fixture, host, el, marked } = await setup();
+      host.showPlacement.set(false);
+      host.cards.set([card(1985), card(1990), card(1992), card(2001)]);
+      host.mark.set({ result: 'correct', card: card(1990) });
+      await fixture.whenStable();
+      expect(marked()).toBeNull();
+      const placed = [...el.querySelectorAll<HTMLElement>('[data-testid="card"].placed')];
+      expect(placed).toHaveLength(1);
+      expect(placed[0].querySelector('.year')!.textContent!.trim()).toBe('1990');
+      expect(placed[0].querySelector('.visually-hidden')!.textContent!.trim()).toBe('Placed correctly:');
+    });
+
+    it('marks nothing without a mark', async () => {
+      const { fixture, host, el, marked } = await setup();
+      host.showPlacement.set(false);
+      await fixture.whenStable();
+      expect(marked()).toBeNull();
+      expect(el.querySelector('[data-testid="card"].placed')).toBeNull();
+    });
   });
 });
