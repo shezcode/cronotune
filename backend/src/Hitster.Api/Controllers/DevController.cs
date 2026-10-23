@@ -40,6 +40,9 @@ public sealed class DevController(DevModeSettings devMode, GameSessionRegistry s
             session.RoundNumber,
             session.ActivePlayerId,
             session.PlacementLocked,
+            PendingPlacement = session.PendingPlacement is { } pick
+                ? new { pick.LowerBound, pick.UpperBound }
+                : null,
             session.HasSkippedThisTurn,
             session.HasGuessedCurrentTrack,
             session.TokenAwardedForCurrentTrack,

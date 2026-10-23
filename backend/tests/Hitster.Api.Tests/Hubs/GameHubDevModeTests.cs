@@ -53,6 +53,7 @@ public sealed partial class GameHubTests
                 DeezerId = 987654321, SpotifyId = "replacement", Title = "Replacement", Artist = "New Artist",
                 ReleaseYear = 1970, YearSource = YearSource.Deezer,
             }], new Random(0)));
+        await host.Hub.InvokeAsync("SelectPlacement", new { lowerBoundYear = (int?)null, upperBoundYear = 1980 });
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForAsync("AudioReady", nth: 2);
 
@@ -68,6 +69,8 @@ public sealed partial class GameHubTests
             new (int?, int?, bool)[] { (null, 1980, true), (1980, null, false) },
             room.GetProperty("gaps").EnumerateArray().Select(gap => (
                 Year(gap.GetProperty("lowerBound")), Year(gap.GetProperty("upperBound")), gap.GetProperty("correct").GetBoolean())));
+        Assert.Equal((null, 1980), (Year(room.GetProperty("pendingPlacement").GetProperty("lowerBound")),
+            Year(room.GetProperty("pendingPlacement").GetProperty("upperBound"))));
         var hostRow = room.GetProperty("players").EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == host.PlayerId);
         Assert.Equal(0, hostRow.GetProperty("tokens").GetInt32());
         Assert.True(hostRow.GetProperty("isActive").GetBoolean());

@@ -25,6 +25,7 @@ interface DevRoom {
   roundNumber: number;
   activePlayerId: string | null;
   placementLocked: boolean;
+  pendingPlacement: { lowerBound: number | null; upperBound: number | null } | null;
   hasSkippedThisTurn: boolean;
   hasGuessedCurrentTrack: boolean;
   tokenAwardedForCurrentTrack: boolean;
@@ -180,6 +181,16 @@ const POLL_MS = 1000;
               <tr>
                 <th scope="row">Placement locked</th>
                 <td>{{ r.placementLocked }}</td>
+              </tr>
+              <tr>
+                <th scope="row">Pending pick (deadline places here)</th>
+                <td>
+                  {{
+                    r.pendingPlacement
+                      ? (r.pendingPlacement.lowerBound ?? '−∞') + ' … ' + (r.pendingPlacement.upperBound ?? '+∞')
+                      : 'none: after the latest card'
+                  }}
+                </td>
               </tr>
               <tr>
                 <th scope="row">Skipped this turn</th>
