@@ -106,6 +106,8 @@ describe('SignalrService', () => {
 
     await service.joinRoom('ABC123');
     await service.setReady(true);
+    await service.setTurnDuration(60);
+    await service.setTargetCards(15);
     await service.startGame();
     await service.submitGuess({ title: 'T', artist: 'A' });
     await service.submitPlacement({ lowerBoundYear: 1985, upperBoundYear: 1992 });
@@ -116,6 +118,8 @@ describe('SignalrService', () => {
     expect(connection.invocations).toEqual([
       { method: 'JoinRoom', args: [{ roomCode: 'ABC123' }] },
       { method: 'SetReady', args: [{ ready: true }] },
+      { method: 'SetTurnDuration', args: [{ seconds: 60 }] },
+      { method: 'SetTargetCards', args: [{ targetCards: 15 }] },
       { method: 'StartGame', args: [] },
       { method: 'SubmitGuess', args: [{ title: 'T', artist: 'A' }] },
       { method: 'SubmitPlacement', args: [{ lowerBoundYear: 1985, upperBoundYear: 1992 }] },

@@ -373,6 +373,84 @@ describe('fake backend', () => {
     expect(snapshots[0].hostPlayerId).toBe(me);
   });
 
+  describe('Room settings', () => {
+    it('start at 45 seconds and 10 cards, and every snapshot carries them', async () => {
+      const s = setup();
+      const code = await enterLobby(s, 10);
+      const snapshots: GameStateEvent[] = [];
+      s.hub.on('GameState').subscribe((e) => snapshots.push(e));
+
+      const lobby = () => firstValueFrom(s.http.get<LobbyStateResponse>(`/api/rooms/${code}`));
+      expect(await lobby()).toMatchObject({ turnDurationSeconds: 45, targetCards: 10 });
+      await s.hub.setTurnDuration(60);
+      await s.hub.setTargetCards(15);
+      expect(await lobby()).toMatchObject({ turnDurationSeconds: 60, targetCards: 15 });
+      const joined = await firstValueFrom(s.http.post<JoinRoomResponse>(`/api/rooms/${code}/join`, {}));
+      expect(joined).toMatchObject({ turnDurationSeconds: 60, targetCards: 15 });
+      await s.hub.joinRoom(code);
+      expect(snapshots.at(-1)).toMatchObject({ turnDurationSeconds: 60, targetCards: 15 });
+    });
+
+    it('lets the host change the Turn duration and Target cards, telling the room', async () => {
+      const s = setup();
+      await enterLobby(s, 10);
+
+      await s.hub.setTurnDuration(90);
+      await s.hub.setTargetCards(20);
+
+      expect(s.store.turnDurationSeconds()).toBe(90);
+      expect(s.store.targetCards()).toBe(20);
+    });
+
+    it('refuses a value that is not a preset, and says nothing for a repeat', async () => {
+      const s = setup();
+      await enterLobby(s, 10);
+      const events: string[] = [];
+      s.hub.on('TurnDurationChanged').subscribe(() => events.push('duration'));
+      s.hub.on('TargetCardsChanged').subscribe(() => events.push('target'));
+
+      await s.hub.setTurnDuration(50);
+      expect(s.store.lastError()?.code).toBe(GameErrorCode.InvalidTurnDuration);
+      s.store.clearError();
+      await s.hub.setTargetCards(7);
+      expect(s.store.lastError()?.code).toBe(GameErrorCode.InvalidTargetCards);
+      await s.hub.setTurnDuration(45);
+      await s.hub.setTargetCards(10);
+
+      expect(events).toEqual([]);
+      expect(s.store.turnDurationSeconds()).toBe(45);
+      expect(s.store.targetCards()).toBe(10);
+    });
+
+    it('refuses once the game has started', async () => {
+      const s = setup();
+      await enterLobby(s, 10);
+      await s.hub.startGame();
+      s.store.clearError();
+
+      await s.hub.setTurnDuration(30);
+      expect(s.store.lastError()?.code).toBe(GameErrorCode.GameAlreadyStarted);
+      s.store.clearError();
+      await s.hub.setTargetCards(5);
+      expect(s.store.lastError()?.code).toBe(GameErrorCode.GameAlreadyStarted);
+    });
+
+    it('sets the Turn deadline and the timeout from the room\'s Turn duration', async () => {
+      const s = setup(5);
+      await enterLobby(s, 10);
+      await s.hub.setTurnDuration(30);
+      await s.hub.startGame();
+      const locked: unknown[] = [];
+      s.hub.on('PlacementLocked').subscribe((p) => locked.push(p));
+
+      expect(Date.parse(s.store.roundState()!.deadlineUtc)).toBe(Date.now() + 30_000);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(locked).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(locked).toHaveLength(1);
+    });
+  });
+
   it('auto-places "after the latest card" when the 45 s deadline passes', async () => {
     const s = setup(5);
     await enterLobby(s, 10);

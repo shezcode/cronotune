@@ -37,6 +37,8 @@ const joined = (playerId: string, extra: Partial<JoinRoomResponse> = {}): JoinRo
   players: [player(playerId, 0, { isReady: true })],
   audioMode: 'AllDevices',
   deckId: 'deck-en',
+  turnDurationSeconds: 45,
+  targetCards: 10,
   ...extra,
 });
 

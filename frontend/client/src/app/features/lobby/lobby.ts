@@ -1,10 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DOCUMENT, effect, inject, input, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { Badge } from '../../shared/ui/badge/badge';
 import { Button } from '../../shared/ui/button/button';
-import { Icon } from '../../shared/ui/icon/icon';
-import { Input } from '../../shared/ui/input/input';
 import { Panel } from '../../shared/ui/panel/panel';
 import { AudioMode, DeckDto } from '../../core/api/contract';
 import { RoomsApi } from '../../core/api/rooms.api';
@@ -21,15 +30,23 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
   ActivePlayerOnly: 'only the device of the player whose turn it is',
 };
 
+/** The values the server accepts for the two numeric Room settings. */
+const TURN_DURATIONS = [30, 45, 60, 90];
+const TARGET_CARDS = [5, 10, 15, 20];
+
+/** How long the copy button says "Copied" before it offers the code again. */
+const COPIED_MS = 1500;
+
 @Component({
   selector: 'app-lobby',
-  imports: [Badge, Button, Icon, Input, LobbyHeader, Panel, PlayerNameEditor],
+  imports: [Button, LobbyHeader, Panel, PlayerNameEditor],
   styleUrl: './lobby.css',
+  host: { '(document:mousedown)': 'closeDeckIfOutside($event)' },
   template: `
     <app-lobby-header [roomCode]="roomCode()" (leave)="leave()" />
     @if (session.seatLost()) {
       <main class="lobby">
-        <section class="room" appPanel tone="yellow" size="lg" aria-labelledby="left-heading">
+        <section appPanel tone="yellow" size="lg" aria-labelledby="left-heading">
           <h1 id="left-heading">You left the room</h1>
           <p role="alert" data-testid="seat-lost">
             You were disconnected for too long and could not get your seat back.
@@ -40,124 +57,262 @@ const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
         </section>
       </main>
     } @else {
-        <main class="lobby">
-          <section class="room" appPanel tone="yellow" size="lg" aria-labelledby="room-heading">
-            <div class="room-intro">
-              <h1 id="room-heading">
-                Room <span class="code" data-testid="room-code">{{ roomCode() }}</span>
-              </h1>
-              <button
-                appButton
-                type="button"
-                data-testid="copy-invite"
-                [disabled]="copying()"
-                (click)="copyInvite()"
-              >
-                {{ copying() ? 'Copying…' : 'Copy invite' }}
-              </button>
-              <p role="status">{{ copyFeedback() ?? 'Send the invite to your friends.' }}</p>
-            </div>
+      <main class="lobby">
+        <header class="intro">
+          <span class="eyebrow">Lobby</span>
+          <h1>Waiting for players</h1>
+        </header>
 
-            <div class="controls">
-              @if (store.amHost()) {
-                <label class="deck">
-                  Deck
-                  <select appInput data-testid="deck" (change)="setDeck($event)">
-                    @for (deck of decks(); track deck.id) {
-                      <option [value]="deck.id" [selected]="deck.id === store.deckId()">
-                        {{ deck.name }} ({{ deck.region }})
-                      </option>
+        <section class="room-code" aria-label="Room code">
+          <span class="label">Room code</span>
+          <span class="code" data-testid="room-code">{{ roomCode() }}</span>
+          <div class="room-code-actions">
+            <button
+              appButton
+              type="button"
+              data-testid="copy-invite"
+              [disabled]="copying()"
+              (click)="copyInvite()"
+            >
+              {{ copied() ? '✓ Copied' : 'Copy code' }}
+            </button>
+          </div>
+          <p class="copy-feedback" role="status" [class.visually-hidden]="!copyFailed()">
+            {{ copyFeedback() }}
+          </p>
+        </section>
+
+        <section class="section" aria-labelledby="deck-heading">
+          <div class="section-head">
+            <h2 id="deck-heading">Deck</h2>
+            @if (!store.amHost()) {
+              <span class="note">Chosen by {{ hostName() }}</span>
+            }
+          </div>
+          @if (store.amHost()) {
+            <div class="field">
+              <span id="deck-label" class="label">Deck to play</span>
+              <div #deckWrap class="deck-picker">
+                <button
+                  #deckTrigger
+                  type="button"
+                  class="deck-trigger press"
+                  data-testid="deck"
+                  aria-haspopup="listbox"
+                  aria-labelledby="deck-label"
+                  [attr.aria-expanded]="deckOpen()"
+                  (click)="deckOpen.set(!deckOpen())"
+                  (keydown)="deckKey($event)"
+                >
+                  <span class="deck-text">
+                    <span class="deck-name">{{ currentDeck()?.name ?? 'Loading decks…' }}</span>
+                    @if (currentDeck(); as deck) {
+                      <span class="deck-meta">{{ deckMeta(deck) }}</span>
                     }
-                  </select>
-                </label>
-              } @else if (currentDeck(); as deck) {
-                <p data-testid="deck">Deck: {{ deck.name }} ({{ deck.region }})</p>
-              }
+                  </span>
+                  <span class="deck-caret" aria-hidden="true">{{ deckOpen() ? '▴' : '▾' }}</span>
+                </button>
+                @if (deckOpen()) {
+                  <div class="deck-list" role="listbox" aria-labelledby="deck-label">
+                    @for (deck of decks(); track deck.id) {
+                      <button
+                        type="button"
+                        role="option"
+                        class="deck-option"
+                        [attr.data-testid]="'deck-option-' + deck.id"
+                        [class.selected]="deck.id === store.deckId()"
+                        [attr.aria-selected]="deck.id === store.deckId()"
+                        (click)="pickDeck(deck.id)"
+                      >
+                        <span class="deck-text">
+                          <span class="deck-name">{{ deck.name }}</span>
+                          <span class="deck-meta">{{ deckMeta(deck) }}</span>
+                        </span>
+                        @if (deck.id === store.deckId()) {
+                          <span class="check" aria-hidden="true">✓</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          } @else if (currentDeck(); as deck) {
+            <div class="deck-card" data-testid="deck">
+              <span class="deck-name">{{ deck.name }}</span>
+              <span class="deck-meta">{{ deckMeta(deck) }}</span>
+            </div>
+          }
+        </section>
 
-              @if (store.amHost()) {
-                <div class="audio-mode" role="group" aria-labelledby="audio-mode-label">
-                  <p id="audio-mode-label">Music plays on</p>
+        <section class="section" aria-labelledby="rules-heading">
+          <div class="section-head">
+            <h2 id="rules-heading">Rules</h2>
+            @if (!store.amHost()) {
+              <span class="note">Set by {{ hostName() }}</span>
+            }
+          </div>
+          @if (store.amHost()) {
+            <div class="rules">
+              <div class="field" role="radiogroup" aria-labelledby="turn-duration-label">
+                <span id="turn-duration-label" class="label">Turn duration</span>
+                <div class="segmented">
+                  @for (seconds of turnDurations; track seconds) {
+                    <button
+                      type="button"
+                      role="radio"
+                      class="cell"
+                      [attr.data-testid]="'turn-duration-' + seconds"
+                      [attr.aria-checked]="store.turnDurationSeconds() === seconds"
+                      [class.selected]="store.turnDurationSeconds() === seconds"
+                      (click)="setTurnDuration(seconds)"
+                    >
+                      {{ seconds }} sec
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="field">
+                <span id="target-cards-label" class="label">Target cards</span>
+                <div class="stepper" role="group" aria-labelledby="target-cards-label">
+                  <button
+                    type="button"
+                    class="step"
+                    data-testid="target-cards-fewer"
+                    aria-label="Fewer cards"
+                    [disabled]="fewerCards() === null"
+                    (click)="stepTargetCards(fewerCards())"
+                  >
+                    −
+                  </button>
+                  <span class="stepper-value" aria-live="polite">
+                    <span class="amount" data-testid="target-cards">{{ store.targetCards() }}</span>
+                    <span class="unit">cards</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="step"
+                    data-testid="target-cards-more"
+                    aria-label="More cards"
+                    [disabled]="moreCards() === null"
+                    (click)="stepTargetCards(moreCards())"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div class="field" role="radiogroup" aria-labelledby="audio-mode-label">
+                <span id="audio-mode-label" class="label">Music plays on</span>
+                <div class="segmented">
                   @for (option of audioModes; track option.mode) {
                     <button
-                      appButton
                       type="button"
-                      [variant]="store.audioMode() === option.mode ? 'cyan' : 'secondary'"
+                      role="radio"
+                      class="cell audio"
                       [attr.data-testid]="'audio-mode-' + option.mode"
-                      [attr.aria-pressed]="store.audioMode() === option.mode"
+                      [attr.aria-checked]="store.audioMode() === option.mode"
+                      [class.selected]="store.audioMode() === option.mode"
                       (click)="setAudioMode(option.mode)"
                     >
                       {{ option.label }}
                     </button>
                   }
                 </div>
-              } @else {
-                <p data-testid="audio-mode">Music plays on {{ audioModeLabel() }}.</p>
-              }
-
-              <div class="actions">
-                @if (!store.amHost()) {
-                  <button
-                    appButton
-                    variant="primary"
-                    data-testid="ready"
-                    [attr.aria-pressed]="amReady()"
-                    (click)="toggleReady()"
-                  >
-                    {{ amReady() ? 'Not ready' : "I'm ready" }}
-                  </button>
-                }
-                @if (store.amHost()) {
-                  <button
-                    appButton
-                    variant="primary"
-                    size="lg"
-                    data-testid="start"
-                    [disabled]="!store.canStart()"
-                    (click)="start()"
-                  >
-                    Start game
-                  </button>
-                }
               </div>
             </div>
-          </section>
-
-          <section class="players" aria-labelledby="players-heading">
-            <h2 id="players-heading">Players</h2>
-            <ul>
-              @for (p of store.players(); track p.playerId) {
-                <li appPanel data-testid="player" [class.offline]="!p.isConnected">
-                  <div class="player-name">
-                    {{ p.displayName }}
-                    @if (p.playerId === store.myPlayerId()) {
-                      <span class="you">(you)</span>
-                    }
-                  </div>
-                  <div class="badges">
-                    @if (p.playerId === store.host()) {
-                      <span appBadge tone="yellow"><app-icon name="crown" /> host</span>
-                    }
-                    @if (p.isReady) {
-                      <span appBadge tone="lime">✓ ready</span>
-                    }
-                    @if (p.isConnected) {
-                      <span appBadge tone="cyan"><app-icon name="dot" /> online</span>
-                    } @else {
-                      <span appBadge><app-icon name="cross" /> (offline)</span>
-                    }
-                  </div>
-                  @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
-                    <app-player-name-editor [name]="p.displayName" />
-                  }
-                </li>
-              }
-            </ul>
-          </section>
-
-          @if (error()) {
-            <p class="error" role="alert">{{ error() }}</p>
+          } @else {
+            <dl class="rules-card">
+              <div class="rule">
+                <dt>Turn duration</dt>
+                <dd data-testid="turn-duration">{{ store.turnDurationSeconds() }}s</dd>
+              </div>
+              <div class="rule">
+                <dt>Target cards</dt>
+                <dd data-testid="target-cards">{{ store.targetCards() }}</dd>
+              </div>
+              <div class="rule wide" data-testid="audio-mode">
+                <dt>Audio mode</dt>
+                <dd>Music plays on {{ audioModeLabel() }}.</dd>
+              </div>
+            </dl>
           }
-        </main>
+        </section>
+
+        <section class="section" aria-labelledby="players-heading">
+          <div class="section-head">
+            <h2 id="players-heading">Players</h2>
+            <span class="note">{{ store.readyCount() }} of {{ store.players().length }} ready</span>
+          </div>
+          <ul>
+            @for (p of store.players(); track p.playerId) {
+              <li data-testid="player" [class.offline]="!p.isConnected">
+                <div class="player">
+                  <span class="avatar" aria-hidden="true" [class.me]="p.playerId === store.myPlayerId()">
+                    {{ initialOf(p.displayName) }}
+                  </span>
+                  <span class="player-text">
+                    <span class="player-name">
+                      {{ p.displayName }}
+                      @if (p.playerId === store.myPlayerId()) {
+                        <span class="you">(you)</span>
+                      }
+                    </span>
+                    @if (p.playerId === store.host()) {
+                      <span class="eyebrow">Host</span>
+                    }
+                    @if (!p.isConnected) {
+                      <span class="eyebrow">(offline)</span>
+                    }
+                  </span>
+                  @if (p.isReady) {
+                    <span class="tag ready">✓ Ready</span>
+                  } @else {
+                    <span class="tag">… Waiting</span>
+                  }
+                </div>
+                @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
+                  <div class="editor">
+                    <app-player-name-editor [name]="p.displayName" />
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="actions" aria-label="Actions">
+          @if (!store.amHost()) {
+            <button
+              type="button"
+              class="action press"
+              [class.ready]="amReady()"
+              data-testid="ready"
+              [attr.aria-pressed]="amReady()"
+              (click)="toggleReady()"
+            >
+              {{ amReady() ? "✓ I'm ready" : 'Mark me ready' }}
+            </button>
+            <p class="waiting">Waiting for {{ hostName() }} to start the game.</p>
+          } @else {
+            <button
+              type="button"
+              class="action press start"
+              [class.blocked]="!store.canStart()"
+              data-testid="start"
+              [disabled]="!store.canStart()"
+              (click)="start()"
+            >
+              {{ store.canStart() ? 'Start game' : "Start when everyone's ready" }}
+            </button>
+          }
+        </section>
+
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+      </main>
     }
   `,
 })
@@ -171,9 +326,17 @@ export class Lobby implements OnInit {
   private readonly hub = inject(SignalrService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly deckWrap = viewChild<ElementRef<HTMLElement>>('deckWrap');
+  private readonly deckTrigger = viewChild<ElementRef<HTMLButtonElement>>('deckTrigger');
 
   protected readonly copying = signal(false);
+  protected readonly copied = signal(false);
+  protected readonly copyFailed = signal(false);
   protected readonly copyFeedback = signal<string | null>(null);
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  protected readonly turnDurations = TURN_DURATIONS;
   protected readonly audioModes = Object.entries(AUDIO_MODE_LABELS).map(([mode, label]) => ({
     mode: mode as AudioMode,
     label,
@@ -183,6 +346,17 @@ export class Lobby implements OnInit {
   protected readonly decks = signal<DeckDto[]>([]);
   protected readonly currentDeck = computed(() =>
     this.decks().find((d) => d.id === this.store.deckId()),
+  );
+  protected readonly deckOpen = signal(false);
+  /** The next preset down or up from Target cards, or null at the end. A room made over the API may sit between presets. */
+  protected readonly fewerCards = computed(
+    () => [...TARGET_CARDS].reverse().find((n) => n < this.store.targetCards()) ?? null,
+  );
+  protected readonly moreCards = computed(
+    () => TARGET_CARDS.find((n) => n > this.store.targetCards()) ?? null,
+  );
+  protected readonly hostName = computed(
+    () => this.store.players().find((p) => p.playerId === this.store.host())?.displayName ?? 'the host',
   );
   protected readonly error = signal<string | null>(null);
   protected readonly amReady = computed(
@@ -194,6 +368,7 @@ export class Lobby implements OnInit {
     effect(() => {
       if (this.store.gameStarted()) void this.router.navigate(['/game', this.roomCode()]);
     });
+    this.destroyRef.onDestroy(() => clearTimeout(this.copiedTimer));
   }
 
   ngOnInit(): void {
@@ -204,11 +379,16 @@ export class Lobby implements OnInit {
 
   protected async copyInvite(): Promise<void> {
     this.copying.set(true);
+    this.copyFailed.set(false);
     this.copyFeedback.set(null);
     try {
       await navigator.clipboard.writeText(this.invite());
       this.copyFeedback.set('Invite copied to clipboard.');
+      this.copied.set(true);
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
     } catch {
+      this.copyFailed.set(true);
       this.copyFeedback.set(
         'Could not copy the invite. Select the room code above and copy it manually.',
       );
@@ -223,6 +403,14 @@ export class Lobby implements OnInit {
     return `Join my Hitster game! Code: ${code} — ${joinLink(this.document.location.origin, code)}`;
   }
 
+  protected initialOf(name: string): string {
+    return (name.trim()[0] ?? '?').toUpperCase();
+  }
+
+  protected deckMeta(deck: DeckDto): string {
+    return `${deck.trackCount} songs · ${deck.region}`;
+  }
+
   protected toggleReady(): Promise<void> {
     return this.call(() => this.hub.setReady(!this.amReady()));
   }
@@ -231,12 +419,44 @@ export class Lobby implements OnInit {
     return this.call(() => this.hub.setAudioMode(mode));
   }
 
-  protected setDeck(event: Event): Promise<void> {
-    const select = event.target as HTMLSelectElement;
-    const deckId = select.value;
-    // The picker shows the server's deck: it moves when DeckChanged arrives, and stays put on a refusal.
-    select.value = this.store.deckId() ?? '';
+  protected setTurnDuration(seconds: number): Promise<void> {
+    return this.call(() => this.hub.setTurnDuration(seconds));
+  }
+
+  protected stepTargetCards(targetCards: number | null): Promise<void> | void {
+    if (targetCards === null) return;
+    return this.call(() => this.hub.setTargetCards(targetCards));
+  }
+
+  /** The picker shows the server's deck: it moves when DeckChanged arrives, and stays put on a refusal. */
+  protected pickDeck(deckId: string): Promise<void> {
+    this.closeDeck();
     return this.call(() => this.hub.setDeck(deckId));
+  }
+
+  protected deckKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (this.deckOpen()) this.closeDeck();
+      return;
+    }
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    const decks = this.decks();
+    if (!step || decks.length === 0) return;
+    event.preventDefault();
+    const at = decks.findIndex((d) => d.id === this.store.deckId());
+    const next = decks[(at + step + decks.length) % decks.length];
+    void this.call(() => this.hub.setDeck(next.id));
+  }
+
+  protected closeDeckIfOutside(event: Event): void {
+    if (this.deckOpen() && !this.deckWrap()?.nativeElement.contains(event.target as Node)) {
+      this.deckOpen.set(false);
+    }
+  }
+
+  private closeDeck(): void {
+    this.deckOpen.set(false);
+    this.deckTrigger()?.nativeElement.focus();
   }
 
   protected start(): Promise<void> {

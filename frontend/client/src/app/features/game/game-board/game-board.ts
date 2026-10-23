@@ -58,7 +58,7 @@ const RESULTS_DELAY_MS = 3000;
           <div data-testid="countdown">
             <app-countdown
               [deadlineUtc]="store.roundState()?.deadlineUtc ?? null"
-              [durationSeconds]="45"
+              [durationSeconds]="store.turnDurationSeconds()"
             />
           </div>
         }

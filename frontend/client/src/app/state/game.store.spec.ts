@@ -42,6 +42,8 @@ const seat = (
   playerId = ME,
   audioMode: AudioMode = 'AllDevices',
   deckId = 'deck-en',
+  turnDurationSeconds = 45,
+  targetCards = 10,
 ): void =>
   store.applyJoin({
     sessionId: 's',
@@ -50,6 +52,8 @@ const seat = (
     players,
     audioMode,
     deckId,
+    turnDurationSeconds,
+    targetCards,
   } satisfies JoinRoomResponse);
 
 function setup() {
@@ -99,6 +103,8 @@ const snapshotOfMyTurn = (roundNumber = 3): GameStateEvent => ({
   audioToken: 'live',
   audioMode: 'AllDevices',
   deckId: 'deck-en',
+  turnDurationSeconds: 45,
+  targetCards: 10,
 });
 
 describe('GameStore', () => {
@@ -246,6 +252,44 @@ describe('GameStore', () => {
       seat(store, [player(ME, 0)], ME, ME, 'AllDevices', 'deck-es');
       store.reset();
       expect(store.deckId()).toBeNull();
+    });
+  });
+
+  describe('turn duration', () => {
+    it('defaults to 45, comes from the join response and follows TurnDurationChanged', () => {
+      const { store, emit } = setup();
+      expect(store.turnDurationSeconds()).toBe(45);
+      seat(store, [player(ME, 0)], ME, ME, 'AllDevices', 'deck-en', 60);
+      expect(store.turnDurationSeconds()).toBe(60);
+
+      emit('TurnDurationChanged', { seconds: 30 });
+      expect(store.turnDurationSeconds()).toBe(30);
+    });
+
+    it('reset forgets it', () => {
+      const { store } = setup();
+      seat(store, [player(ME, 0)], ME, ME, 'AllDevices', 'deck-en', 90);
+      store.reset();
+      expect(store.turnDurationSeconds()).toBe(45);
+    });
+  });
+
+  describe('target cards', () => {
+    it('defaults to 10, comes from the join response and follows TargetCardsChanged', () => {
+      const { store, emit } = setup();
+      expect(store.targetCards()).toBe(10);
+      seat(store, [player(ME, 0)], ME, ME, 'AllDevices', 'deck-en', 45, 3);
+      expect(store.targetCards()).toBe(3);
+
+      emit('TargetCardsChanged', { targetCards: 20 });
+      expect(store.targetCards()).toBe(20);
+    });
+
+    it('reset forgets it', () => {
+      const { store } = setup();
+      seat(store, [player(ME, 0)], ME, ME, 'AllDevices', 'deck-en', 45, 20);
+      store.reset();
+      expect(store.targetCards()).toBe(10);
     });
   });
 
@@ -748,6 +792,8 @@ describe('GameStore', () => {
       audioToken: 'live',
       audioMode: 'AllDevices',
       deckId: 'deck-en',
+      turnDurationSeconds: 45,
+      targetCards: 10,
     });
 
     it('replaces the whole projection', () => {
@@ -867,6 +913,8 @@ describe('GameStore', () => {
       audioToken: null,
       audioMode: 'ActivePlayerOnly',
       deckId: 'deck-es',
+      turnDurationSeconds: 90,
+      targetCards: 5,
     });
 
     it('applies the roster, ready flags, host, deck and audio mode without starting a game', () => {
@@ -882,6 +930,8 @@ describe('GameStore', () => {
       expect(store.host()).toBe(BOT);
       expect(store.deckId()).toBe('deck-es');
       expect(store.audioMode()).toBe('ActivePlayerOnly');
+      expect(store.turnDurationSeconds()).toBe(90);
+      expect(store.targetCards()).toBe(5);
       expect(store.gameStarted()).toBe(false);
       expect(store.phase()).toBe('lobby');
     });

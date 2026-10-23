@@ -27,6 +27,10 @@ export type RoundState = CurrentRound;
 /** Seats a game needs (spec §7.1). */
 const MIN_PLAYERS = 2;
 
+/** The Room settings a fresh room starts with, shown until the server says otherwise. */
+const DEFAULT_TURN_DURATION_SECONDS = 45;
+const DEFAULT_TARGET_CARDS = 10;
+
 /** What the server sends when too few seats stayed connected: no winner and no standings. */
 const ABANDONED: GameEndedEvent = { winnerId: null, finalStandings: [] };
 
@@ -63,6 +67,8 @@ export class GameStore {
   private readonly _audioToken = signal<string | null>(null);
   private readonly _audioMode = signal<AudioMode>('AllDevices');
   private readonly _deckId = signal<string | null>(null);
+  private readonly _turnDurationSeconds = signal(DEFAULT_TURN_DURATION_SECONDS);
+  private readonly _targetCards = signal(DEFAULT_TARGET_CARDS);
   private readonly _skipped = signal(false);
   private readonly _guessSubmitted = signal(false);
   private readonly _placement = signal<PlacementLockedEvent | null>(null);
@@ -80,6 +86,10 @@ export class GameStore {
   readonly audioMode = this._audioMode.asReadonly();
   /** The deck the room's next game draws from: a lobby setting of the host's, like the audio mode. */
   readonly deckId = this._deckId.asReadonly();
+  /** Seconds a Turn lasts: a lobby setting of the host's. */
+  readonly turnDurationSeconds = this._turnDurationSeconds.asReadonly();
+  /** Cards that win the game: a lobby setting of the host's. */
+  readonly targetCards = this._targetCards.asReadonly();
   readonly skippedThisTurn = this._skipped.asReadonly();
   /** I already guessed this track. The server takes one per track and a snapshot does not say (Gate D). */
   readonly guessSubmitted = this._guessSubmitted.asReadonly();
@@ -156,6 +166,8 @@ export class GameStore {
     on(this.hub.on('HostChanged'), (e) => this._hostPlayerId.set(e.playerId));
     on(this.hub.on('AudioModeChanged'), (e) => this._audioMode.set(e.mode));
     on(this.hub.on('DeckChanged'), (e) => this._deckId.set(e.deckId));
+    on(this.hub.on('TurnDurationChanged'), (e) => this._turnDurationSeconds.set(e.seconds));
+    on(this.hub.on('TargetCardsChanged'), (e) => this._targetCards.set(e.targetCards));
     on(this.hub.on('PlayerConnectionChanged'), (e) =>
       this.patchPlayer(e.playerId, { isConnected: e.isConnected }),
     );
@@ -229,6 +241,8 @@ export class GameStore {
       this._hostPlayerId.set(e.hostPlayerId);
       this._audioMode.set(e.audioMode);
       this._deckId.set(e.deckId);
+      this._turnDurationSeconds.set(e.turnDurationSeconds);
+      this._targetCards.set(e.targetCards);
       if (lobby) return;
       this._tokens.set({ ...e.tokens });
       this._timelines.set(Object.fromEntries(e.timelines.map((t) => [t.playerId, byYear(t.cards)])));
@@ -270,7 +284,7 @@ export class GameStore {
   }
 
   /**
-   * Seeds my seat, the roster, the host, the audio mode and the deck from the REST join response before hub
+   * Seeds my seat, the roster, the host and the Room settings from the REST join response before hub
    * events take over.
    */
   applyJoin(joined: JoinRoomResponse): void {
@@ -279,6 +293,8 @@ export class GameStore {
     this._hostPlayerId.set(joined.hostPlayerId);
     this._audioMode.set(joined.audioMode);
     this._deckId.set(joined.deckId);
+    this._turnDurationSeconds.set(joined.turnDurationSeconds);
+    this._targetCards.set(joined.targetCards);
   }
 
   /** I just sent a guess; the server takes one per track and never says whether it was right until the reveal. */
@@ -321,6 +337,8 @@ export class GameStore {
     this._audioToken.set(null);
     this._audioMode.set('AllDevices');
     this._deckId.set(null);
+    this._turnDurationSeconds.set(DEFAULT_TURN_DURATION_SECONDS);
+    this._targetCards.set(DEFAULT_TARGET_CARDS);
     this.clearTurnMemory();
     this._placement.set(null);
     this._reveal.set(null);

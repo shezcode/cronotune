@@ -15,6 +15,8 @@ const JOINED: JoinRoomResponse = {
   playerId: 'p1',
   hostPlayerId: 'p1',
   audioMode: 'AllDevices',
+  turnDurationSeconds: 45,
+  targetCards: 10,
   deckId: 'deck-en',
   players: [{ playerId: 'p1', displayName: 'Me', turnOrder: 0, isConnected: true, isReady: false }],
 };
@@ -90,7 +92,7 @@ describe('Play', () => {
     await click('[data-testid="create-room"]');
 
     expect(auth.ensureSession).toHaveBeenCalled();
-    expect(api.createRoom).toHaveBeenCalledWith({ targetCards: 10 });
+    expect(api.createRoom).toHaveBeenCalledWith({});
     expect(session.join).toHaveBeenCalledWith('ABC123', { fresh: true });
     expect(navigate).toHaveBeenCalledWith(['/lobby', 'ABC123']);
   });

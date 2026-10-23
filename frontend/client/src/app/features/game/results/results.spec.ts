@@ -40,6 +40,8 @@ async function setup({ amHost = true, refreshed = false, status = 'Finished', ro
       hostPlayerId: amHost ? 'me' : 'ann',
       players: [ME],
       audioMode: 'AllDevices',
+      turnDurationSeconds: 45,
+      targetCards: 10,
       deckId: 'deck-en',
     }),
   };
@@ -74,6 +76,8 @@ async function setup({ amHost = true, refreshed = false, status = 'Finished', ro
     hostPlayerId: 'me',
     players: [],
     audioMode: 'AllDevices',
+    turnDurationSeconds: 45,
+    targetCards: 10,
     deckId: 'deck-en',
   });
   emit('GameStarted', {
@@ -291,6 +295,8 @@ describe('Results', () => {
         tokens: { me: 2 },
         timelines: [{ playerId: 'me', cards: [] }],
         audioMode: 'AllDevices',
+        turnDurationSeconds: 45,
+        targetCards: 10,
         deckId: 'deck-en',
       });
       await fixture.whenStable();

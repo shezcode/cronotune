@@ -33,6 +33,8 @@ async function setup(players: PlayerDto[]) {
     hostPlayerId: 'me',
     players,
     audioMode: 'AllDevices',
+    turnDurationSeconds: 45,
+    targetCards: 10,
     deckId: 'deck-en',
   });
   const fixture = TestBed.createComponent(LobbyHeader);

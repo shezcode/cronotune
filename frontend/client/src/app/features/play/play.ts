@@ -28,7 +28,6 @@ import {
   RoomCodeInput,
 } from './room-code-input';
 
-const TARGET_CARDS = 10;
 const CODE_INCOMPLETE = 'code-incomplete';
 const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
 const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
@@ -180,7 +179,7 @@ export class Play implements OnInit {
     try {
       await this.auth.ensureSession();
       // The room starts on the default deck; the host can change it in the lobby.
-      const { roomCode } = await this.rooms.createRoom({ targetCards: TARGET_CARDS });
+      const { roomCode } = await this.rooms.createRoom({});
       // POST /api/rooms returns no playerId, so the creator joins like everyone else.
       await this.enter(roomCode);
     } catch {
