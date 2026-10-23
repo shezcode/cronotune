@@ -46,7 +46,8 @@ song was published, as its Wikipedia article gives it.
 
 **Turn**:
 One active player's go. It has one round id and one deadline, set by the room's Turn duration. A skip draws a
-second Track within the same Turn without extending the deadline.
+second Track within the same Turn and restarts the deadline at the full Turn duration, counted from when the
+new Track's preview is ready. At most one skip per Turn, so a Turn lasts at most twice the Turn duration.
 
 **Turn duration**:
 How long the active player has to place the Track before it is placed for them. A Room setting; the host
