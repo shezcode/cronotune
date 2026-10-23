@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { Subject } from 'rxjs';
@@ -9,6 +10,7 @@ import { SignalrService } from '../../../core/realtime/signalr.service';
 import { RoomsApi } from '../../../core/api/rooms.api';
 import { AudioOutput } from '../../../core/audio/audio-output.service';
 import { HubConnectionStatus } from '../../../core/realtime/hub-connection';
+import { Countdown } from '../../../shared/ui/countdown/countdown';
 import {
   AudioMode,
   GameErrorCode,
@@ -615,6 +617,21 @@ describe('GameBoard', () => {
     await startGame();
     await turn('me');
     expect(q('countdown')).not.toBeNull();
+  });
+
+  it.each(['me', 'bot'])('restarts the countdown when a skip moves the deadline (%s up)', async (active) => {
+    const { fixture, emit, settle, startGame, turn } = await setup();
+    await startGame();
+    await turn(active);
+    const countdown = () => fixture.debugElement.query(By.directive(Countdown)).componentInstance as Countdown;
+    expect(countdown().deadlineUtc()).toBe('2099-01-01T00:00:45Z');
+
+    emit('TokensChanged', { playerId: active, tokens: 0 });
+    emit('DeadlineChanged', { deadlineUtc: '2099-01-01T00:01:05Z' });
+    await settle();
+
+    expect(countdown().deadlineUtc()).toBe('2099-01-01T00:01:05Z');
+    expect(countdown().durationSeconds()).toBe(45);
   });
 
   it("shows other players' card counts and tokens", async () => {

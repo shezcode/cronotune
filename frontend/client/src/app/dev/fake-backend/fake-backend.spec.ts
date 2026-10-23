@@ -514,7 +514,7 @@ describe('fake backend', () => {
       expect(g.store.lastReveal()?.tokenAwarded).toBe(false);
     });
 
-    it('reports a skip as the skipper\'s TokensChanged then AudioReady on the same round, once per turn', async () => {
+    it('reports a skip as the skipper\'s TokensChanged, AudioReady then DeadlineChanged on the same round, once per turn', async () => {
       const g = await startedGame();
       const first = g.track();
       await g.hub.submitGuess({ title: first.title, artist: first.artist }); // earns the token to spend
@@ -525,7 +525,7 @@ describe('fake backend', () => {
 
       await g.hub.useSkipToken();
 
-      expect(g.events).toEqual(['TokensChanged', 'AudioReady']);
+      expect(g.events).toEqual(['TokensChanged', 'AudioReady', 'DeadlineChanged']);
       expect(g.store.myTokens()).toBe(0);
       expect(g.store.skippedThisTurn()).toBe(true);
       expect(g.store.roundState()?.roundNumber).toBe(roundNumber);
@@ -540,6 +540,22 @@ describe('fake backend', () => {
       await g.hub.useSkipToken(); // one skip per turn even with a token in hand
       expect(g.lastError()).toBe(GameErrorCode.SkipNotAllowed);
       expect(g.store.myTokens()).toBe(1);
+      expect(g.events.filter((e) => e === 'DeadlineChanged')).toHaveLength(1);
+    });
+
+    it('restarts the turn deadline on a skip, and the timeout places the card at the new one', async () => {
+      const g = await startedGame();
+      const first = g.track();
+      await g.hub.submitGuess({ title: first.title, artist: first.artist });
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      await g.hub.useSkipToken();
+
+      expect(Date.parse(g.store.roundState()!.deadlineUtc)).toBe(Date.now() + 45_000);
+      await vi.advanceTimersByTimeAsync(44_000); // past the original deadline
+      expect(g.store.phase()).toBe('awaitingPlacement');
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(g.store.lastReveal()).not.toBeNull();
     });
   });
 });

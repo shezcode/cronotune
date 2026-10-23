@@ -217,6 +217,7 @@ export const HubEvent = {
   GameStarted: 'GameStarted',
   TurnStarted: 'TurnStarted',
   AudioReady: 'AudioReady',
+  DeadlineChanged: 'DeadlineChanged',
   PlacementLocked: 'PlacementLocked',
   RoundResolved: 'RoundResolved',
   TokensChanged: 'TokensChanged',
@@ -308,6 +309,15 @@ export interface TurnStartedEvent {
  */
 export interface AudioReadyEvent {
   audioToken: string;
+}
+/**
+ * The turn's deadline moved without a new turn: a skip restarts it at the full turn duration, counted from
+ * when the new track's audio was issued (CONTEXT.md "Turn"). Same batch as the skip, after its
+ * `TokensChanged` and `AudioReady`. Same round, active player, audio token and pending pick.
+ */
+export interface DeadlineChangedEvent {
+  /** ISO-8601 UTC instant. */
+  deadlineUtc: string;
 }
 export interface PlacementLockedEvent extends YearInterval {
   playerId: PlayerId;
@@ -455,6 +465,7 @@ export interface HubEventMap {
   GameStarted: GameStartedEvent;
   TurnStarted: TurnStartedEvent;
   AudioReady: AudioReadyEvent;
+  DeadlineChanged: DeadlineChangedEvent;
   PlacementLocked: PlacementLockedEvent;
   RoundResolved: RoundResolvedEvent;
   TokensChanged: TokensChangedEvent;
