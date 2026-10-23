@@ -21,7 +21,13 @@ builder.Services.AddHitsterInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddSingleton<GameSessionRegistry>();
 builder.Services.AddScoped<GameCoordinator>();
-builder.Services.AddSingleton(builder.Configuration.GetSection("DevMode").Get<DevModeSettings>() ?? new DevModeSettings());
+// Dev mode's inspector reveals every room's mystery track. Configuration can come from anywhere (an environment
+// variable in a compose file), so the flag alone is not trusted: outside Development it stops the host instead.
+var devMode = builder.Configuration.GetSection("DevMode").Get<DevModeSettings>() ?? new DevModeSettings();
+if (devMode.Enabled && !builder.Environment.IsDevelopment())
+    throw new InvalidOperationException(
+        $"DevMode is enabled in the {builder.Environment.EnvironmentName} environment; it is allowed only in Development.");
+builder.Services.AddSingleton(devMode);
 builder.Services.AddSingleton<DeadlineScannerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DeadlineScannerService>());
 builder.Services.AddSingleton<IGameEventPublisher, GameEventBroadcaster>();
