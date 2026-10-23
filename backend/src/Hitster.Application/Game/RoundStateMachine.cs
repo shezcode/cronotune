@@ -11,6 +11,9 @@ public sealed class RoundStateMachine(TimeProvider time)
     // spec.md §2.4 and §7.3: the pause before every turn, the first one included.
     public static readonly TimeSpan BetweenTurnsPause = TimeSpan.FromSeconds(5);
 
+    // CONTEXT.md "Empty game" and "Resume": the least a turn gets back when its clock starts again.
+    public static readonly TimeSpan ShortestTurnTimeLeft = TimeSpan.FromSeconds(10);
+
     // Gives the turn to the next seat, draws its track and starts the room's Turn duration. The track stays on the
     // session and never goes into an event (spec.md §7.2).
     public TurnStarted BeginTurn(GameSession session)

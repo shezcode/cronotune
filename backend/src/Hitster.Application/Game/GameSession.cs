@@ -86,33 +86,39 @@ public sealed class GameSession
         set => Volatile.Write(ref _phaseDeadlineUtcTicks, value?.UtcTicks ?? NoDeadline);
     }
 
-    // The time PhaseDeadline had left when the last connected seat went (CONTEXT.md "Paused game"). While it is set
+    // The time PhaseDeadline had left when the last connected seat went (CONTEXT.md "Empty game"). While it is set
     // PhaseDeadline is null, so the scanner neither starts nor places a turn; seat grace clocks keep running.
-    public TimeSpan? PausedTimeLeft { get; private set; }
+    public TimeSpan? EmptyGameTimeLeft { get; private set; }
 
     // A game nobody is connected to stands still. Call under the room's lock, after detaching the last seat.
-    public void Pause(DateTimeOffset now)
+    public void HoldClockWhileEmpty(DateTimeOffset now)
     {
-        if (PausedTimeLeft is not null || PhaseDeadline is not { } deadline)
+        if (EmptyGameTimeLeft is not null || PhaseDeadline is not { } deadline)
         {
             return;
         }
 
-        PausedTimeLeft = deadline > now ? deadline - now : TimeSpan.Zero;
+        EmptyGameTimeLeft = deadline > now ? deadline - now : TimeSpan.Zero;
         PhaseDeadline = null;
     }
 
-    // The first seat back restarts the clock with the time that was left. Returns whether the game was paused.
-    // Call under the room's lock.
-    public bool Resume(DateTimeOffset now)
+    // The first seat back restarts the clock with the time that was left, but a turn gets at least
+    // RoundStateMachine.ShortestTurnTimeLeft so the returning player isn't met by an at-once placement. Returns
+    // whether the game was empty. Call under the room's lock.
+    public bool RestartClockAfterEmpty(DateTimeOffset now)
     {
-        if (PausedTimeLeft is not { } left)
+        if (EmptyGameTimeLeft is not { } left)
         {
             return false;
         }
 
+        if (Phase is GamePhase.AwaitingPlacement && left < RoundStateMachine.ShortestTurnTimeLeft)
+        {
+            left = RoundStateMachine.ShortestTurnTimeLeft;
+        }
+
         PhaseDeadline = now + left;
-        PausedTimeLeft = null;
+        EmptyGameTimeLeft = null;
         return true;
     }
 
@@ -313,7 +319,7 @@ public sealed class GameSession
         Id = sessionId;
         Phase = GamePhase.Lobby;
         PhaseDeadline = null;
-        PausedTimeLeft = null;
+        EmptyGameTimeLeft = null;
         DrawPile = null;
         CurrentTrack = null;
         RoundId = null;

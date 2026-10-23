@@ -483,11 +483,12 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
   grace window** runs; if it expires the player is removed **and their timeline is dropped** (no card
   redistribution) and the game continues. If fewer than 2 connected players remain, the session is
   `Abandoned`.
-- **[DECIDED] An empty game is paused.** When the last connected player disconnects, the turn clock stops: no
-  turn starts and none is placed for anyone. The first player back resumes it with the time that was left (the
-  in-flight round gets a fresh `audioToken`, since the old one may have expired). Grace windows keep running
-  while paused; if one expires with nobody connected the session is `Abandoned` and the room removed at once,
-  since nobody is there to see the result.
+- **[DECIDED] An Empty game stands still.** When the last connected player disconnects, the turn clock stops:
+  no turn starts and none is placed for anyone. The first player back sets it going again with the time that
+  was left, but a turn gets at least 10 seconds (the gap between turns gets back exactly what it had
+  left); the in-flight round gets a fresh `audioToken`, since the old one may have expired. Grace windows keep
+  running meanwhile; if one expires with nobody connected the session is `Abandoned` and the room removed at
+  once, since nobody is there to see the result.
 - Leaving a room's pages in the client by any route (not only its Leave button) drops the hub connection, so
   the server sees the player as disconnected and the room's events stop reaching that tab.
 - **[DECIDED] Same-seat reconnect (in scope).** Reconnection reuses `JoinRoom`, which is **idempotent on

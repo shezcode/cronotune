@@ -53,7 +53,7 @@ public sealed class GameCoordinator(
             var wasConnected = seat.IsConnected;
             var replaced = session.Attach(seat, connectionId);
             // The Audio token may have expired while the game stood still, so the turn's track gets a fresh one.
-            if (session.Resume(time.GetUtcNow()) && session.Phase == GamePhase.AwaitingPlacement
+            if (session.RestartClockAfterEmpty(time.GetUtcNow()) && session.Phase == GamePhase.AwaitingPlacement
                 && session.CurrentTrack is not null)
             {
                 session.CurrentAudioToken = await audio.IssueAsync(session.CurrentTrack.DeezerId, session.RoundId!.Value,
@@ -286,7 +286,7 @@ public sealed class GameCoordinator(
             if (session.Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement
                 && !session.Players.Any(player => player.IsConnected))
             {
-                session.Pause(time.GetUtcNow());
+                session.HoldClockWhileEmpty(time.GetUtcNow());
             }
 
             // After Detach: NextHost only considers connected seats, so it can't name the one who just left. The seat
