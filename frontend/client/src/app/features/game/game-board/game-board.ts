@@ -250,9 +250,14 @@ export class GameBoard implements OnInit {
 
   /**
    * The server refuses `LeaveRoom` once a game has started, so a player leaves by dropping the connection; the
-   * seat goes when the reconnect grace window ends and the others see them as offline until then.
+   * seat goes when the reconnect grace window ends and the others see them as offline until then. A Pause holds
+   * every seat however long it lasts, so leaving a paused game gives it up with `LeaveRoom` first; if that fails
+   * the player still goes, and the seat waits for the Resume's grace window.
    */
   protected async leave(): Promise<void> {
+    if (this.store.pausedAt() !== null) {
+      await this.hub.leaveRoom().catch(() => undefined);
+    }
     await this.hub.disconnect();
     this.store.reset();
     await this.router.navigate(['/']);

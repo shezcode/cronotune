@@ -203,30 +203,4 @@ public sealed partial class GameCoordinatorTests
         Assert.Null(state.PausedAtUtc);
         Assert.Equal(session.PhaseDeadline, state.CurrentRound!.DeadlineUtc);
     }
-
-    [Fact]
-    public async Task ActiveSeatExpiringWhilePaused_LeavesTheGameStillPaused()
-    {
-        var session = AddRoom();
-        var host = await AttachAsync(session, Seat(session, session.CreatorIdentityId, "Host"));
-        var second = await AttachAsync(session, Seat(session, Guid.NewGuid(), "Second"));
-        var third = await AttachAsync(session, Seat(session, Guid.NewGuid(), "Third"));
-        await _coordinator.SetReadyAsync(second, ready: true);
-        await _coordinator.SetReadyAsync(third, ready: true);
-        await _coordinator.StartGameAsync(host);
-        await _coordinator.BeginTurnAsync(session.RoomCode);
-        await _coordinator.PauseGameAsync(host);
-        await _coordinator.DisconnectAsync(host);
-
-        _time.Advance(DeadlineDecision.ReconnectGraceWindow + TimeSpan.FromSeconds(1));
-        await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
-
-        Assert.Equal(GamePhase.BetweenTurns, session.Phase);
-        Assert.Null(session.PhaseDeadline);
-        Assert.Equal(second.SeatId, session.HostSeatId);
-        _time.Advance(TimeSpan.FromMinutes(1));
-        Assert.Empty(await _coordinator.ProcessDeadlinesAsync(session.RoomCode));
-        Assert.IsType<GameResumed>(Assert.Single(await _coordinator.ResumeGameAsync(second)));
-        Assert.Equal(_time.GetUtcNow() + RoundStateMachine.BetweenTurnsPause, session.PhaseDeadline);
-    }
 }

@@ -87,7 +87,8 @@ public sealed class GameSession
     }
 
     // The time PhaseDeadline had left when the last connected seat went (CONTEXT.md "Empty game"). While it is set
-    // PhaseDeadline is null, so the scanner neither starts nor places a turn; seat grace clocks keep running.
+    // PhaseDeadline is null, so the scanner neither starts nor places a turn; seat grace clocks keep running. A paused
+    // game never holds its clock this way: PhaseDeadline is already null, and only Resume sets it going again.
     public TimeSpan? EmptyGameTimeLeft { get; private set; }
 
     // A game nobody is connected to stands still. Call under the room's lock, after detaching the last seat.
@@ -143,9 +144,15 @@ public sealed class GameSession
     }
 
     // CONTEXT.md "Resume": a turn gets back the time it had left, but at least RoundStateMachine.ShortestTurnTimeLeft;
-    // between turns the full gap restarts. Returns the new deadline. Call under the room's lock, when paused.
+    // between turns the full gap restarts. Every seat still disconnected starts a fresh grace window. Returns the new
+    // deadline. Call under the room's lock, when paused.
     public DateTimeOffset Resume(DateTimeOffset now)
     {
+        foreach (var seatId in _disconnectedSince.Keys.ToList())
+        {
+            _disconnectedSince[seatId] = now;
+        }
+
         var deadline = Phase is GamePhase.AwaitingPlacement
             ? now + (_pausedTurnTimeLeft < RoundStateMachine.ShortestTurnTimeLeft
                 ? RoundStateMachine.ShortestTurnTimeLeft
@@ -302,8 +309,9 @@ public sealed class GameSession
     public void StartReconnectGrace(GamePlayer seat, DateTimeOffset now) =>
         _disconnectedSince.TryAdd(seat.Id, now);
 
+    // A Pause holds every seat however long it lasts (CONTEXT.md "Pause"), so none expires while paused.
     public IReadOnlyList<GamePlayer> ExpiredDisconnectedSeats(DateTimeOffset now) =>
-        [.. _players.Where(seat => !seat.IsConnected
+        IsPaused ? [] : [.. _players.Where(seat => !seat.IsConnected
             && _disconnectedSince.TryGetValue(seat.Id, out var disconnectedAt)
             && now - disconnectedAt >= DeadlineDecision.ReconnectGraceWindow)];
 

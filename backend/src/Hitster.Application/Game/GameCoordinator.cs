@@ -76,10 +76,11 @@ public sealed class GameCoordinator(
                 events.Add(TakenOver with { Audience = Audience.Connection(replaced) });
             }
 
-            // A host who kept the role because nobody else was connected hands it over now someone is. Not in the
-            // lobby: there the host keeps the role through their grace window, and seats start unattached anyway.
+            // A host who kept the role because nobody else was connected hands it over now someone is, and a role
+            // left empty (the host left a paused game nobody else was connected to) is taken up. Not in the lobby:
+            // there the host keeps the role through their grace window, and seats start unattached anyway.
             if (session.Phase != GamePhase.Lobby
-                && session.FindSeat(session.HostSeatId ?? Guid.Empty) is { IsConnected: false })
+                && session.FindSeat(session.HostSeatId ?? Guid.Empty) is not { IsConnected: true })
             {
                 events.AddRange(PassHost(session));
             }
@@ -246,12 +247,20 @@ public sealed class GameCoordinator(
             return [new DeckChanged(deckId)];
         }, cancellationToken);
 
-    // Lobby only: during a game a seat is kept until the reconnect grace window ends (chunk 9).
+    // In the lobby, and during a Pause: otherwise a game in progress keeps a seat until its reconnect grace window
+    // ends, but a Pause holds it for as long as it lasts, so a player leaving then gives it up at once (CONTEXT.md
+    // "Seat").
     public async Task<LeaveRoomResult> LeaveRoomAsync(SeatConnection caller, CancellationToken cancellationToken = default)
     {
         var left = false;
         var events = await AsSeatAsync(caller, async (session, seat) =>
         {
+            if (session.IsPaused && session.IsInProgress)
+            {
+                left = true;
+                return RemoveFromGame(session, [seat]);
+            }
+
             if (session.Phase != GamePhase.Lobby)
             {
                 return [AlreadyStarted];
@@ -688,17 +697,12 @@ public sealed class GameCoordinator(
                 return await PublishAsync(roomCode, callerConnectionId: null, removed);
             }
 
-            var expiredSeats = RemoveExpiredSeats(session);
+            var expiredSeats = session.IsInProgress
+                ? RemoveFromGame(session, session.ExpiredDisconnectedSeats(time.GetUtcNow()))
+                : NoEvents;
             if (expiredSeats.Count > 0)
             {
-                var published = await CompleteAndPublishAsync(session, null, expiredSeats, cancellationToken);
-                // A game abandoned with nobody connected has nobody to show the results to, so it leaves memory now.
-                // Its audit row was written as it ended.
-                if (session.Phase == GamePhase.Abandoned && !session.Players.Any(player => player.IsConnected))
-                {
-                    sessions.Remove(roomCode);
-                }
-                return published;
+                return await CompleteAndPublishAsync(session, null, expiredSeats, cancellationToken);
             }
 
             IReadOnlyList<GameEvent> events = action switch
@@ -712,16 +716,12 @@ public sealed class GameCoordinator(
         return result.Found ? result.Value! : NoEvents;
     }
 
-    private IReadOnlyList<GameEvent> RemoveExpiredSeats(GameSession session)
+    // Seats leave a game in progress for good, by grace expiry or, while paused, on purpose. Their timelines go with
+    // them (spec.md §7.6). Call under the room's lock.
+    private IReadOnlyList<GameEvent> RemoveFromGame(GameSession session, IReadOnlyList<GamePlayer> leaving)
     {
-        if (session.Phase is not (GamePhase.BetweenTurns or GamePhase.AwaitingPlacement))
-        {
-            return NoEvents;
-        }
-
-        var expired = session.ExpiredDisconnectedSeats(time.GetUtcNow());
         List<GameEvent> events = [];
-        foreach (var seat in expired)
+        foreach (var seat in leaving)
         {
             var wasHost = session.HostSeatId == seat.Id;
             session.RemoveSeat(seat);
@@ -731,12 +731,14 @@ public sealed class GameCoordinator(
                 events.AddRange(PassHost(session));
             }
         }
-        if (expired.Count == 0)
+        if (leaving.Count == 0)
         {
             return events;
         }
 
-        if (session.Players.Count(player => player.IsConnected) < MinimumPlayers)
+        // A Pause holds the seats of players who are away, so they still count towards the game until Resume.
+        if ((session.IsPaused ? session.Players.Count : session.Players.Count(player => player.IsConnected))
+            < MinimumPlayers)
         {
             session.Phase = GamePhase.Abandoned;
             session.PhaseDeadline = null;
@@ -745,7 +747,7 @@ public sealed class GameCoordinator(
             events.Add(new GameEnded(null, []));
         }
         else if (session.Phase == GamePhase.AwaitingPlacement
-            && expired.Any(seat => seat.Id == session.ActivePlayerId))
+            && leaving.Any(seat => seat.Id == session.ActivePlayerId))
         {
             // The departed seat cannot place or own this track. Discard it and continue from its turn order.
             session.CurrentTrack = null;
@@ -911,6 +913,12 @@ public sealed class GameCoordinator(
         var published = await PublishAsync(session.RoomCode, callerConnectionId, events);
         if (ended is not null)
         {
+            // A game abandoned with nobody connected has nobody to show the results to, so it leaves memory now. Its
+            // audit row was written as it ended.
+            if (session.Phase == GamePhase.Abandoned && !session.Players.Any(player => player.IsConnected))
+            {
+                sessions.Remove(session.RoomCode);
+            }
             session.PendingCompletion = null;
             // The eviction clock runs from the end, even when the scanner ended the game with no client call.
             session.LastActivityAt = time.GetUtcNow();

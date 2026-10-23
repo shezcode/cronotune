@@ -48,4 +48,19 @@ public sealed partial class GameHubTests
         Assert.Equal(new[] { "GameResumed", "AudioReady", "DeadlineChanged" },
             returning.Received.SkipWhile(e => e.Name != "GameResumed").Select(e => e.Name));
     }
+
+    [Fact]
+    public async Task LeaveRoom_WhilePaused_GivesUpTheSeatAtOnce()
+    {
+        var (_, host, guest) = await StartedGameAsync();
+        await host.Hub.InvokeAsync("PauseGame");
+        await guest.Hub.WaitForAsync("GamePaused");
+
+        await guest.Hub.InvokeAsync("LeaveRoom");
+
+        await host.Hub.WaitForAsync("PlayerLeft", About(guest.PlayerId));
+        // One seat is left, so the game is abandoned.
+        Assert.Equal(JsonValueKind.Null,
+            (await host.Hub.WaitForAsync("GameEnded")).GetProperty("winnerId").ValueKind);
+    }
 }

@@ -310,6 +310,32 @@ describe('fake backend', () => {
       expect(g.store.host()).toBe('bot-1');
     });
 
+    it('a Pause holds every seat: no grace runs out while paused', async () => {
+      const g = await inGame();
+      await g.hub.pauseGame();
+      g.events.length = 0;
+
+      g.server.expireGrace('bot-1');
+
+      expect(g.events).toEqual([]);
+      expect(g.store.players().map((p) => p.playerId)).toContain('bot-1');
+    });
+
+    it('leaving a paused game gives up the seat at once, counting the seats held, like the server', async () => {
+      const g = await inGame();
+      const me = g.store.myPlayerId()!;
+      await g.hub.pauseGame();
+      g.events.length = 0;
+
+      await g.hub.leaveRoom();
+
+      // The bot's is the one seat left, so the game is abandoned.
+      expect(g.events.map((e) => e.event)).toEqual(['PlayerLeft', 'HostChanged', 'GameEnded']);
+      expect(g.events[0].payload).toEqual({ playerId: me });
+      expect(g.events[1].payload).toEqual({ playerId: 'bot-1' });
+      expect(g.store.abandoned()).toBe(true);
+    });
+
     it('stops the clock: nothing more happens in an abandoned game', async () => {
       const g = await inGame();
       g.server.expireGrace('bot-1');
