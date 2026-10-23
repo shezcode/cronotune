@@ -288,8 +288,8 @@ Never expose deck track listings to clients. That's the answer key.
 
 ```
 POST   /api/rooms                   { deckId?, targetCards } → { roomCode, sessionId }
-POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[], audioMode, deckId }
-GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, targetCards, audioMode, hostPlayerId, players[] }
+POST   /api/rooms/{code}/join       → { sessionId, playerId, hostPlayerId, players[], audioMode, deckId, turnDurationSeconds }
+GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, targetCards, audioMode, hostPlayerId, players[], turnDurationSeconds }
 ```
 
 **[DECIDED]** Join rules:

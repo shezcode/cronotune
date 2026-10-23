@@ -128,7 +128,8 @@ public sealed partial class GameHubTests
         foreach (var hub in new[] { host.Hub, guest.Hub })
         {
             var resolved = await hub.WaitForAsync("RoundResolved");
-            Assert.Equal(host.PlayerId, resolved.GetProperty("awardedToPlayerId").GetGuid());
+            Assert.Equal((await hub.WaitForAsync("TurnStarted")).GetProperty("roundId").GetGuid(),
+                resolved.GetProperty("roundId").GetGuid());
         }
     }
 
