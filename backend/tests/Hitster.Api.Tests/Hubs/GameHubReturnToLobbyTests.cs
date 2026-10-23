@@ -138,7 +138,8 @@ public sealed partial class GameHubTests
     }
 
     // A two-player game the host has just won; both clients have seen GameEnded.
-    private async Task<(string Code, Guid SessionId, Player Host, Player Guest)> EndedGameAsync(int? turnDurationSeconds = null)
+    private async Task<(string Code, Guid SessionId, Player Host, Player Guest)> EndedGameAsync(
+        int? turnDurationSeconds = null, int? targetCards = null)
     {
         var (code, sessionId, host, guest) = await LobbyAsync();
         if (turnDurationSeconds is { } seconds)
@@ -146,10 +147,15 @@ public sealed partial class GameHubTests
             await host.Hub.InvokeAsync("SetTurnDuration", new { seconds });
             await guest.Hub.WaitForAsync("TurnDurationChanged");
         }
+        if (targetCards is { } chosen)
+        {
+            await host.Hub.InvokeAsync("SetTargetCards", new { targetCards = chosen });
+            await guest.Hub.WaitForAsync("TargetCardsChanged");
+        }
         await guest.Hub.InvokeAsync("SetReady", new { ready = true });
         await host.Hub.InvokeAsync("StartGame");
         await host.Hub.WaitForAsync("GameStarted");
-        await SetSessionAsync(code, session => AddCards(session.FindSeat(host.PlayerId)!, 9));
+        await SetSessionAsync(code, session => AddCards(session.FindSeat(host.PlayerId)!, (targetCards ?? 10) - 1));
         _time.Advance(TimeSpan.FromSeconds(5));
         await _factory.Services.GetRequiredService<DeadlineScannerService>().ScanOnceAsync();
         await host.Hub.WaitForAsync("TurnStarted");

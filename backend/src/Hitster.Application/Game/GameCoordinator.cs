@@ -182,6 +182,31 @@ public sealed class GameCoordinator(
             return Task.FromResult<IReadOnlyList<GameEvent>>([new TurnDurationChanged(seconds)]);
         }, cancellationToken);
 
+    // A lobby setting of the host's, like the audio mode. The hub has already refused a value outside the presets.
+    public Task<IReadOnlyList<GameEvent>> SetTargetCardsAsync(
+        SeatConnection caller, int targetCards, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+            }
+
+            if (seat.Id != session.HostSeatId)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotHost, "Only the host can change the target cards.")]);
+            }
+
+            if (session.TargetCards == targetCards)
+            {
+                return Task.FromResult(NoEvents);
+            }
+
+            session.TargetCards = targetCards;
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new TargetCardsChanged(targetCards)]);
+        }, cancellationToken);
+
     // A lobby setting of the host's, like the audio mode: only a deck on offer (active) can be chosen. Whether it is
     // big enough for the room is StartGame's call (DeckTooSmall), since the room can still grow.
     public Task<IReadOnlyList<GameEvent>> SetDeckAsync(
@@ -675,7 +700,8 @@ public sealed class GameCoordinator(
             currentRound is not null ? session.CurrentAudioToken : null,
             session.AudioMode,
             session.DeckId,
-            session.TurnDurationSeconds);
+            session.TurnDurationSeconds,
+            session.TargetCards);
     }
 
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the

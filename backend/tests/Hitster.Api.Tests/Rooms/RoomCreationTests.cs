@@ -103,6 +103,26 @@ public sealed class RoomCreationTests : IClassFixture<TestDatabase>, IDisposable
             .SingleAsync());
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(7)]
+    [InlineData(20)]
+    public async Task Create_WithAnyTargetCardsFromTwoToTwenty_KeepsIt(int targetCards)
+    {
+        await AuthorizeAsync();
+        var deck = await AddDeckAsync();
+
+        var response = await _client.PostAsJsonAsync("/api/rooms", new { deckId = deck.Id, targetCards });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await using var context = _database.CreateDbContext();
+        Assert.Equal(targetCards, await context.GameSessions
+            .Where(session => session.Id == body.GetProperty("sessionId").GetGuid())
+            .Select(session => session.TargetCards)
+            .SingleAsync());
+    }
+
     [Fact]
     public async Task Create_ManyRooms_GivesEachAUniqueValidCodeAndSessionId()
     {

@@ -62,6 +62,8 @@ public sealed record DeckChanged(Guid DeckId) : GameEvent(Audience.Room);
 
 public sealed record TurnDurationChanged(int Seconds) : GameEvent(Audience.Room);
 
+public sealed record TargetCardsChanged(int TargetCards) : GameEvent(Audience.Room);
+
 public sealed record GameStarted(
     IReadOnlyList<SeatSnapshot> Players,
     IReadOnlyList<Guid> TurnOrder,
@@ -103,7 +105,8 @@ public sealed record GameState(
     Guid? AudioToken,
     AudioMode AudioMode,
     Guid DeckId,
-    int TurnDurationSeconds) : GameEvent(Audience.Caller);
+    int TurnDurationSeconds,
+    int TargetCards) : GameEvent(Audience.Caller);
 
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
@@ -142,4 +145,5 @@ public static class GameErrorCodes
     public const string InvalidAudioMode = nameof(InvalidAudioMode);
     public const string InvalidDeck = nameof(InvalidDeck);
     public const string InvalidTurnDuration = nameof(InvalidTurnDuration);
+    public const string InvalidTargetCards = nameof(InvalidTargetCards);
 }

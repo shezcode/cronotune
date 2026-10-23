@@ -38,7 +38,7 @@ public sealed class RoomsController(
 
     public sealed record JoinRoomResponse(
         Guid SessionId, Guid PlayerId, Guid? HostPlayerId, IReadOnlyList<PlayerDto> Players, string AudioMode, Guid DeckId,
-        int TurnDurationSeconds);
+        int TurnDurationSeconds, int TargetCards);
 
     public sealed record LobbyDeckDto(Guid Id, string Name, string Region);
 
@@ -140,7 +140,7 @@ public sealed class RoomsController(
         var joined = await liveSessions.WithSessionAsync(roomCode, session =>
             Task.FromResult(session.TrySeat(identityId, isGuest, displayName, out var seat)
                 ? new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session), session.AudioMode.ToString(),
-                    session.DeckId, session.TurnDurationSeconds)
+                    session.DeckId, session.TurnDurationSeconds, session.TargetCards)
                 : null), cancellationToken);
         if (!joined.Found)
         {
