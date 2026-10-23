@@ -411,7 +411,8 @@ public sealed class GameCoordinator(
             session.HasSkippedThisTurn = true;
             session.DrawPile!.ReturnToBottom(session.CurrentTrack!);
             session.CurrentTrack = session.DrawPile.Draw();
-            return await WithAudioAsync(session, [new TokensChanged(seat.Id, seat.Tokens)], cancellationToken);
+            var events = await WithAudioAsync(session, [new TokensChanged(seat.Id, seat.Tokens)], cancellationToken);
+            return [.. events, new DeadlineChanged(StartTurnClock(session))];
         }, cancellationToken);
 
     public Task<IReadOnlyList<GameEvent>> SubmitPlacementAsync(
@@ -725,9 +726,7 @@ public sealed class GameCoordinator(
         if (events.Any(gameEvent => gameEvent is TurnStarted))
         {
             events = await WithAudioAsync(session, events, cancellationToken);
-            // The turn's time runs from when it is announced, so a slow preview fetch can't eat into it.
-            var deadline = time.GetUtcNow() + RoundStateMachine.TurnDuration;
-            session.PhaseDeadline = deadline;
+            var deadline = StartTurnClock(session);
             events = events.Select(gameEvent =>
                 gameEvent is TurnStarted started ? started with { DeadlineUtc = deadline } : gameEvent).ToList();
         }
@@ -763,6 +762,14 @@ public sealed class GameCoordinator(
             session.DrawPile = null;
         }
         return published;
+    }
+
+    // The turn's time runs from when its track's audio is issued, so a slow preview fetch can't eat into it.
+    private DateTimeOffset StartTurnClock(GameSession session)
+    {
+        var deadline = time.GetUtcNow() + RoundStateMachine.TurnDuration;
+        session.PhaseDeadline = deadline;
+        return deadline;
     }
 
     // Called under the room lock: a skip or placement cannot replace the track while its preview is resolving.

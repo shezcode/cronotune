@@ -136,7 +136,7 @@ public sealed partial class GameHubTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Reconnect_AfterSkip_UsesReplacementAudioOrNullWhenUnavailable(bool available)
+    public async Task Reconnect_AfterSkip_UsesReplacementAudioOrNullWhenUnavailable_AndTheRestartedDeadline(bool available)
     {
         var (code, host, guest) = await StartedGameAsync();
         var original = (await host.Hub.WaitForAsync("AudioReady")).GetProperty("audioToken").GetGuid();
@@ -148,13 +148,18 @@ public sealed partial class GameHubTests
             // A fresh Deezer id bypasses the preview URL cache.
             await SetSessionAsync(code, session => session.DrawPile = new DrawPile([MysteryTrack()], new Random(0)));
         }
+        _time.Advance(TimeSpan.FromSeconds(20));
         await host.Hub.InvokeAsync("UseSkipToken");
+        var restarted = await host.Hub.WaitForAsync("DeadlineChanged");
         var returning = await ConnectAsync(guest.Guest);
 
         await returning.InvokeAsync("JoinRoom", new { roomCode = code });
 
         var state = await returning.WaitForAsync("GameState");
         Assert.Equal(host.PlayerId, state.GetProperty("currentRound").GetProperty("activePlayerId").GetGuid());
+        Assert.Equal(_time.GetUtcNow().AddSeconds(45), state.GetProperty("currentRound").GetProperty("deadlineUtc").GetDateTimeOffset());
+        Assert.Equal(restarted.GetProperty("deadlineUtc").GetDateTimeOffset(),
+            state.GetProperty("currentRound").GetProperty("deadlineUtc").GetDateTimeOffset());
         if (available)
         {
             var replacement = (await host.Hub.WaitForAsync("AudioReady", nth: 2)).GetProperty("audioToken").GetGuid();

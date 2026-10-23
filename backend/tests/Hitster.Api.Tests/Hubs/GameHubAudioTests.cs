@@ -55,7 +55,7 @@ public sealed partial class GameHubTests
     }
 
     [Fact]
-    public async Task Skip_AndNextTurn_IssueFreshTokensWithoutChangingTheSkipDeadline()
+    public async Task Skip_AndNextTurn_IssueFreshTokens_AndTheSkipKeepsTheRoundId()
     {
         var (_, host, guest) = await StartedGameAsync();
         var first = (await host.Hub.WaitForAsync("AudioReady")).GetProperty("audioToken").GetGuid();

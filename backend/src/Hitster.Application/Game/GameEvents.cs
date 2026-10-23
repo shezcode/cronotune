@@ -73,6 +73,9 @@ public sealed record TurnStarted(Guid RoundId, Guid ActivePlayerId, int RoundNum
 // Only the opaque credential crosses the wire; preview URL and track identity stay on the server.
 public sealed record AudioReady(Guid AudioToken) : GameEvent(Audience.Room);
 
+// The turn's deadline moved without a new turn starting: a skip restarts it at the full turn duration.
+public sealed record DeadlineChanged(DateTimeOffset DeadlineUtc) : GameEvent(Audience.Room);
+
 public sealed record PlacementLocked(Guid PlayerId, int? LowerBoundYear, int? UpperBoundYear) : GameEvent(Audience.Room);
 
 public sealed record RoundResolved(
