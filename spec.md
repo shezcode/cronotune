@@ -271,6 +271,10 @@ POST   /api/auth/refresh            { refreshToken } → { accessToken, refreshT
 POST   /api/auth/logout             { refreshToken } → 204
 ```
 
+Rate limits, per client IP and fixed one-minute windows, answer 429 past the limit: 10 for login and register
+together, 20 guest tokens, 10 room creations, 60 room lookups and joins together. After five wrong passwords in a row
+an account refuses logins for 15 minutes, with the same 401 as a wrong password.
+
 ### Decks
 
 ```
@@ -776,6 +780,8 @@ Also raise the proxy read timeout; the default will kill idle hub connections be
 | `Jwt__Key`, `Jwt__Issuer` | env |
 | `Cors__AllowedOrigins` | env, exact origins, comma-separated — never `*`, it breaks credentialed SignalR (the API refuses to start with one) |
 | `Database__MigrateOnStartup` | set to `true` by the production compose file only |
+| `ForwardedHeaders__KnownNetworks` | appsettings (`172.16.0.0/12, 192.168.0.0/16`, Docker's default pools): the proxies whose `X-Forwarded-For` is believed, so the rate limits see the client's IP |
+| `RateLimits__<policy>__PermitLimit`, `__Window` | optional overrides of the §6 rate limits (`auth`, `guest`, `room-creation`, `room-access`) |
 
 Every compose variable is listed, without values, in `.env.example`.
 

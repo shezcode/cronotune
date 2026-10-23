@@ -5,6 +5,7 @@ using Hitster.Domain.Rules;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Hitster.Domain.ValueObjects;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Hitster.Api.Controllers;
 
@@ -52,6 +53,7 @@ public sealed class RoomsController(
 
     // Readable without a seat, so a client can show the lobby before (or instead of) joining.
     [HttpGet("{code}")]
+    [EnableRateLimiting(RateLimitPolicies.RoomAccess)]
     public async Task<ActionResult<LobbyStateResponse>> Get(string code, CancellationToken cancellationToken)
     {
         if (!RoomCode.TryParse(code, out var roomCode))
@@ -106,6 +108,7 @@ public sealed class RoomsController(
     public sealed record JoinRoomRequest(string? DisplayName);
 
     [HttpPost("{code}/join")]
+    [EnableRateLimiting(RateLimitPolicies.RoomAccess)]
     public async Task<ActionResult<JoinRoomResponse>> Join(
         string code, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] JoinRoomRequest? request,
         CancellationToken cancellationToken)
@@ -145,6 +148,7 @@ public sealed class RoomsController(
     }
 
     [HttpPost]
+    [EnableRateLimiting(RateLimitPolicies.RoomCreation)]
     public async Task<ActionResult<CreateRoomResponse>> Create(
         CreateRoomRequest request, CancellationToken cancellationToken)
     {

@@ -5,9 +5,11 @@ using Hitster.Api.BackgroundServices;
 using Hitster.Application.Auth;
 using Hitster.Application.Game;
 using Hitster.Infrastructure;
+using Hitster.Infrastructure.Identity;
 using Hitster.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -43,7 +45,13 @@ builder.Services.Configure<IdentityOptions>(options =>
     options.User.RequireUniqueEmail = true;
     options.Password.RequiredLength = 8;
     options.Password.RequireNonAlphanumeric = false;
+    // Password guessing: after five wrong passwords in a row the account refuses logins for 15 minutes. The rate
+    // limit bounds guesses per client address; this bounds them per account, whatever the addresses.
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 });
+// Only for its password check with lockout; tokens, not its cookies, carry the sign-in.
+new IdentityBuilder(typeof(ApplicationUser), typeof(IdentityRole<Guid>), builder.Services).AddSignInManager();
 builder.Services.AddSingleton<IJwtTokenService>(sp => new JwtTokenService(jwtOptions, sp.GetRequiredService<TimeProvider>()));
 
 // One scheme validates guest and user tokens: they differ only in claims (spec.md §3).
@@ -84,13 +92,28 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyMethod()
     .AllowCredentials()));
 
+// Per-client-IP rate limits (RateLimitPolicies), with the client IP read through the proxies (ProxyNetworks).
+var proxyNetworks = ProxyNetworks.Read(builder.Configuration);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.ForwardLimit = null; // two proxies (NPM, then the client's nginx); trust ends at the first unknown address
+    foreach (var network in proxyNetworks)
+    {
+        options.KnownIPNetworks.Add(network);
+    }
+});
+builder.Services.AddHitsterRateLimits(builder.Configuration);
+
 // Every endpoint needs a token unless it opts out with [AllowAnonymous] (spec.md §6). This covers the hub too.
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Configure the HTTP request pipeline. Forwarded headers come first, so everything after sees the client's address.
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
@@ -108,6 +131,7 @@ app.UseHttpsRedirection();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 app.MapHub<GameHub>(GameHub.Path);
 
