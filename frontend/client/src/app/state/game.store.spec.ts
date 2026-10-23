@@ -370,6 +370,46 @@ describe('GameStore', () => {
       expect(store.skippedThisTurn()).toBe(true);
     });
 
+    it('DeadlineChanged after a skip restarts the deadline and leaves the rest of the turn alone', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn());
+      emit('TokensChanged', { playerId: ME, tokens: 1 });
+      emit('TokensChanged', { playerId: ME, tokens: 0 });
+      emit('AudioReady', { audioToken: 'tok-2' });
+
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+
+      expect(store.roundState()).toEqual({
+        activePlayerId: ME,
+        roundNumber: 1,
+        deadlineUtc: '2026-01-01T00:01:05Z',
+      });
+      expect(store.audioToken()).toBe('tok-2');
+      expect(store.skippedThisTurn()).toBe(true);
+      expect(store.phase()).toBe('awaitingPlacement');
+    });
+
+    it('DeadlineChanged reaches the room: it restarts the deadline on somebody else’s turn too', () => {
+      const { store, emit } = setup();
+      emit('TurnStarted', turn(BOT));
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+      expect(store.roundState()?.deadlineUtc).toBe('2026-01-01T00:01:05Z');
+      expect(store.roundState()?.activePlayerId).toBe(BOT);
+    });
+
+    it('DeadlineChanged with no turn in progress is ignored', () => {
+      const { store, emit } = setup();
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+      expect(store.roundState()).toBeNull();
+      expect(store.phase()).toBe('lobby');
+
+      emit('TurnStarted', turn());
+      emit('PlacementLocked', { playerId: ME, lowerBoundYear: 1990, upperBoundYear: null });
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+      expect(store.roundState()?.deadlineUtc).toBe('2026-01-01T00:00:45Z');
+      expect(store.phase()).toBe('placementLocked');
+    });
+
     it('a skip whose new preview cannot be resolved leaves no audio token (no AudioReady follows)', () => {
       const { store, emit } = setup();
       emit('TurnStarted', turn());

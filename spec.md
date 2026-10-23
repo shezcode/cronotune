@@ -368,7 +368,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
 | `SelectPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only, before placement and the deadline; the interval must be a gap of their timeline (`InvalidPlacement`). Records an unconfirmed pick, the latest one winning, for the deadline to place; publishes nothing. A skip keeps it; the next turn clears it |
-| `UseSkipToken` | — | Active player, before placement, once per turn |
+| `UseSkipToken` | — | Active player, before placement and the deadline, once per turn, needs a token (`SkipNotAllowed` otherwise, no token spent). Restarts the turn's deadline (§7.3) |
 | `ReturnToLobby` | — | Host only, once the game has ended or been abandoned (`GameNotOver` otherwise). The room becomes a fresh lobby: new seats, in the same turn order, for the players still connected, each waiting for its owner to attach again. A failed audit write returns `ReturnToLobbyFailed` and changes nothing |
 
 ### 7.2 Server → client
@@ -386,6 +386,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |
 | `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
+| `DeadlineChanged` | `{ deadlineUtc }` — the turn's new deadline after a skip (§7.3); same turn, so no new `roundId` | room |
 | `PlacementLocked` | `{ playerId, lowerBoundYear, upperBoundYear }` | room |
 | `RoundResolved` | `{ roundId, track: { title, artist, releaseYear }, outcome, awardedToPlayerId, tokenAwarded }` | room |
 | `TokensChanged` | `{ playerId, tokens }` | room |
@@ -430,8 +431,14 @@ Lobby
 **[DECIDED]** The session stores four phases: `Lobby`, `BetweenTurns`, `AwaitingPlacement`, `Ended`. `TurnStarted`
 and `RoundResolved` are events, and `Resolving` is not stored because resolution runs to completion under the
 session lock. One `PhaseDeadline` drives the scanner (§7.5). `StartGame` enters `BetweenTurns` for the 5 s
-that precede the first `TurnStarted`. A skip keeps the turn's `roundId`, `roundNumber` and deadline, and
-sends a new `AudioReady`. `StartGame` draws the starting cards and each turn's track from one shuffled draw
+that precede the first `TurnStarted`. A skip keeps the turn's `roundId`, `roundNumber`, active player and
+pending `SelectPlacement` pick, sends a new `AudioReady`, and restarts the deadline at the full turn duration,
+counted from when the new track's audio is issued (the same rule as a turn start). The room learns the new
+deadline from `DeadlineChanged`, sent after `TokensChanged` and `AudioReady` in the same batch. One skip per turn
+means a turn lasts at most twice the turn duration. A skip at or after the deadline is `SkipNotAllowed` and
+spends no token; one racing the scanner is decided by the room lock, with no grace window.
+
+`StartGame` draws the starting cards and each turn's track from one shuffled draw
 pile, built at start, so no track repeats, and a skipped track goes to the bottom. It fails with `DeckTooSmall`
 if the deck has fewer playable tracks than players + 10.
 

@@ -381,7 +381,7 @@ export class FakeGameServer {
       return this.error(GameErrorCode.SkipNotAllowed, 'Skipping needs a token and is allowed once per turn.');
     }
 
-    // A skip is TokensChanged then AudioReady, on the same round: no TurnStarted, same roundId.
+    // A skip is TokensChanged, AudioReady then DeadlineChanged, on the same round: no TurnStarted, same roundId.
     this.tokens.set(playerId, held - 1);
     this.emit('TokensChanged', { playerId, tokens: held - 1 });
     this.deck.push(round.track); // back to the bottom of the deck
@@ -391,6 +391,10 @@ export class FakeGameServer {
     round.tokenAwarded = false;
     round.audioToken = this.newAudioToken();
     this.emit('AudioReady', { audioToken: round.audioToken });
+    // The new track gets the full turn duration; the pick, if any, stays.
+    round.deadlineUtc = this.deadlineFromNow();
+    this.after(this.options.placementMs, () => this.autoPlace(round, false));
+    this.emit('DeadlineChanged', { deadlineUtc: round.deadlineUtc });
   }
 
   submitPlacement(playerId: PlayerId, claim: YearInterval): void {
@@ -479,12 +483,11 @@ export class FakeGameServer {
 
   private startTurn(playerId: PlayerId): void {
     const roundNumber = ++this.roundCounter;
-    const deadline = new Date(Date.now() + this.options.placementMs);
     this.round = {
       roundId: `round-${roundNumber}`,
       roundNumber,
       activePlayerId: playerId,
-      deadlineUtc: deadline.toISOString(),
+      deadlineUtc: this.deadlineFromNow(),
       track: this.draw(),
       audioToken: this.newAudioToken(),
       guessed: false,
@@ -507,9 +510,16 @@ export class FakeGameServer {
     this.after(this.options.placementMs, () => this.autoPlace(round, false));
   }
 
+  /** A full turn duration from now: a turn's deadline, and a skip's restarted one. */
+  private deadlineFromNow(): string {
+    return new Date(Date.now() + this.options.placementMs).toISOString();
+  }
+
   /** Bot move, or the 45 s timeout: the player's unconfirmed pick, else "after the latest card" (spec §2.4). */
   private autoPlace(round: Round, bot: boolean): void {
     if (this.round !== round || round.locked) return;
+    // A timeout from before a skip: the restarted deadline has its own.
+    if (!bot && Date.now() < Date.parse(round.deadlineUtc)) return;
     if (!bot && round.pick) return this.resolve(round, round.pick);
     const timeline = this.timelines.get(round.activePlayerId)!;
     const zones = bot

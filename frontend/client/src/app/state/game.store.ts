@@ -184,6 +184,13 @@ export class GameStore {
       this._phase.set('awaitingPlacement');
     });
     on(this.hub.on('AudioReady'), (e) => this._audioToken.set(e.audioToken));
+    on(this.hub.on('DeadlineChanged'), (e) => {
+      // A skip restarts the clock on the same turn; with no open turn there is no clock to restart.
+      const round = this._round();
+      if (round && this._phase() === 'awaitingPlacement') {
+        this._round.set({ ...round, deadlineUtc: e.deadlineUtc });
+      }
+    });
     on(this.hub.on('PlacementLocked'), (e) => {
       this._placement.set(e);
       this._phase.set('placementLocked');

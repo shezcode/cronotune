@@ -95,6 +95,18 @@ describe('Countdown bar', () => {
     expect(bar().style.width).toBe('50%');
   });
 
+  it('refills when the deadline restarts at the full duration (a skip)', async () => {
+    const { fixture, bar, tick } = setup('2026-01-01T00:00:45Z', 45);
+    await tick(30_000);
+    expect(bar().style.width).toBe(`${(15 / 45) * 100}%`);
+
+    fixture.componentInstance.deadline.set('2026-01-01T00:01:15Z');
+    fixture.detectChanges();
+
+    expect(bar().style.width).toBe('100%');
+    expect(bar().dataset['level']).toBe('calm');
+  });
+
   it('starts full when no duration is given', () => {
     const { bar } = setup('2026-01-01T00:00:30Z');
     expect(bar().style.width).toBe('100%');

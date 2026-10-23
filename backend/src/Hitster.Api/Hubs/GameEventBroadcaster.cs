@@ -57,6 +57,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             FinalStandings = ended.FinalStandings.Select(standing => new { standing.PlayerId, standing.Cards, standing.FinalRank }),
         },
         AudioReady audio => new { audio.AudioToken },
+        DeadlineChanged changed => new { changed.DeadlineUtc },
         PlacementLocked locked => new { locked.PlayerId, locked.LowerBoundYear, locked.UpperBoundYear },
         RoundResolved resolved => new
         {
