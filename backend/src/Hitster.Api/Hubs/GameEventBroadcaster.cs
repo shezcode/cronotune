@@ -36,6 +36,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
         HostChanged changed => new { changed.PlayerId },
         AudioModeChanged changed => new { Mode = changed.Mode.ToString() },
         DeckChanged changed => new { changed.DeckId },
+        TargetCardsChanged changed => new { changed.TargetCards },
         GameStarted started => new
         {
             Players = started.Players.Select(player => new
@@ -93,6 +94,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             state.AudioToken,
             AudioMode = state.AudioMode.ToString(),
             state.DeckId,
+            state.TargetCards,
         },
         ReturnedToLobby => new { },
         GameError error => new { error.Code, error.Message },
