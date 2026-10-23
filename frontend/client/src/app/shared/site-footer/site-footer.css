@@ -16,19 +16,17 @@
 }
 
 .bar {
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-4);
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-5);
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .brand {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   min-width: 0;
 }
 
@@ -43,7 +41,7 @@ a {
   transform: rotate(-3deg);
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   line-height: var(--line-height-tight);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -51,6 +49,7 @@ a {
 
 .tagline {
   margin: 0;
+  font-size: var(--text-sm);
   font-weight: var(--font-weight-bold);
   text-wrap: pretty;
 }
@@ -61,7 +60,8 @@ ul {
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-1);
 }
 
 nav a {
@@ -69,7 +69,7 @@ nav a {
   align-items: center;
   min-height: 44px;
   box-sizing: border-box;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-1);
   border: var(--border-width) solid transparent;
   transition: border-color var(--duration-fast) var(--ease-snap);
 }
@@ -79,6 +79,42 @@ nav a:hover {
 }
 
 .copyright {
-  padding: 0 var(--space-4) var(--space-5);
+  padding: 0 var(--space-4) var(--space-3);
   font-size: var(--text-sm);
+}
+
+@media (min-width: 48rem) {
+  .bar {
+    padding: var(--space-6) var(--space-4);
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .brand {
+    gap: var(--space-4);
+  }
+
+  .wordmark {
+    font-size: var(--text-2xl);
+  }
+
+  .tagline {
+    font-size: inherit;
+  }
+
+  ul {
+    justify-content: flex-start;
+    gap: var(--space-2);
+  }
+
+  nav a {
+    padding: 0 var(--space-3);
+  }
+
+  .copyright {
+    padding-bottom: var(--space-5);
+  }
 }
