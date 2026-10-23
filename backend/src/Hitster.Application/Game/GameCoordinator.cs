@@ -52,6 +52,13 @@ public sealed class GameCoordinator(
 
             var wasConnected = seat.IsConnected;
             var replaced = session.Attach(seat, connectionId);
+            // The Audio token may have expired while the game stood still, so the turn's track gets a fresh one.
+            if (session.Resume(time.GetUtcNow()) && session.Phase == GamePhase.AwaitingPlacement
+                && session.CurrentTrack is not null)
+            {
+                session.CurrentAudioToken = await audio.IssueAsync(session.CurrentTrack.DeezerId, session.RoundId!.Value,
+                    session.Id, cancellationToken);
+            }
             List<GameEvent> events = [];
             if (session.Phase == GamePhase.Lobby)
             {
@@ -274,6 +281,12 @@ public sealed class GameCoordinator(
             if (session.Phase is GamePhase.Lobby or GamePhase.BetweenTurns or GamePhase.AwaitingPlacement)
             {
                 session.StartReconnectGrace(seat, time.GetUtcNow());
+            }
+            // Nobody is left to play: turns stop until someone returns, or the grace windows end the game.
+            if (session.Phase is GamePhase.BetweenTurns or GamePhase.AwaitingPlacement
+                && !session.Players.Any(player => player.IsConnected))
+            {
+                session.Pause(time.GetUtcNow());
             }
 
             // After Detach: NextHost only considers connected seats, so it can't name the one who just left. The seat
@@ -601,7 +614,14 @@ public sealed class GameCoordinator(
             var expiredSeats = RemoveExpiredSeats(session);
             if (expiredSeats.Count > 0)
             {
-                return await CompleteAndPublishAsync(session, null, expiredSeats, cancellationToken);
+                var published = await CompleteAndPublishAsync(session, null, expiredSeats, cancellationToken);
+                // A game abandoned with nobody connected has nobody to show the results to, so it leaves memory now.
+                // Its audit row was written as it ended.
+                if (session.Phase == GamePhase.Abandoned && !session.Players.Any(player => player.IsConnected))
+                {
+                    sessions.Remove(roomCode);
+                }
+                return published;
             }
 
             IReadOnlyList<GameEvent> events = action switch

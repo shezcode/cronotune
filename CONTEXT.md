@@ -104,6 +104,16 @@ Room setting. A client that learns of a resolved Round only from a snapshot (a r
 play it. Naming the title and artist has no cue.
 _Avoid_: "verification sound" — verification is the Deck's Year provenance, not a Round.
 
+**Pause**:
+The Host's suspension of a game in progress, at any moment, mid-Turn included; only the Host's Resume ends it.
+While paused no game action is accepted (only the Host's Resume and players leaving), and every Seat is held
+whether or not its owner is connected. A Pause that lasts too long abandons the game.
+_Avoid_: "stop", "restart", "freeze" — stop and restart read as ending a game and starting a new one.
+
+**Resume**:
+The Host's act that ends a Pause and carries the same game on from where it was. A Seat still disconnected
+then starts a fresh reconnect grace window.
+
 **Room settings**:
 The choices the host makes in the Lobby that shape a game: Deck, Audio mode, Turn duration and Target cards.
 Only the Host can change them, only in the Lobby; every player sees the current values, read-only, and they
@@ -130,7 +140,8 @@ data that outlives a session.
 A player's place in a game, keyed by their durable identity (`user_id` or `guest_id`). A returning
 player reclaims their Seat — same timeline, tokens, and turn order — by re-presenting the same identity;
 `JoinRoom` is idempotent on it. A Seat survives a disconnect only within the live server process and only
-until the reconnect grace window expires, in the Lobby as in a game. Leaving on purpose gives up the Seat at
+until the reconnect grace window expires, in the Lobby as in a game; a Pause holds it however long the
+disconnect lasts. Leaving on purpose gives up the Seat at
 once.
 
 **Identity id**:
@@ -141,6 +152,12 @@ _Avoid_: calling it the player id; the auth endpoint's `playerId` is this value.
 In a room or game, the id of a Seat. It names a place in one room, so the same identity has a different
 Player id in each room it joins. Every room and hub payload that says `playerId` means this.
 _Avoid_: confusing it with the Identity id.
+
+**Paused game**:
+A game nobody is connected to stands still: no Turn starts and none is placed for anyone. The first player
+back resumes it with the time the clock had left. Each Seat's reconnect grace window keeps running meanwhile,
+and if one runs out with nobody back, the game is abandoned and the room removed.
+_Avoid_: calling a single player's absence a pause; the game goes on without a disconnected player.
 
 **Lobby**:
 The pre-game phase of a room. Seats exist only in memory here; they reach Postgres when the game starts.

@@ -131,6 +131,87 @@ public sealed partial class GameHubTests
         Assert.False(guest.Hub.HasReceived("TurnStarted"));
     }
 
+    [Fact]
+    public async Task EmptyRoom_PausesTheTurnClock_AndTheFirstToReturnResumesWithTheTimeLeft()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        var turn = await guest.Hub.WaitForAsync("TurnStarted");
+        var firstToken = (await guest.Hub.WaitForAsync("AudioReady")).GetProperty("audioToken").GetGuid();
+        _time.Advance(TimeSpan.FromSeconds(30));
+        await host.Hub.DisposeAsync();
+        await guest.Hub.DisposeAsync();
+        await WaitUntilNobodyConnectedAsync(code);
+
+        // The absent active player's grace clock keeps running, so the turn's 15 s left must fit in what remains.
+        // Inside the grace window, past the turn's deadline and the Audio token's lifetime.
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        for (var i = 0; i < 6; i++)
+        {
+            _time.Advance(TimeSpan.FromSeconds(16));
+            await scanner.ScanOnceAsync();
+        }
+        var returning = await ConnectAsync(guest.Guest);
+        await returning.InvokeAsync("JoinRoom", new { roomCode = code });
+
+        var state = await returning.WaitForAsync("GameState");
+        var round = state.GetProperty("currentRound");
+        Assert.Equal(turn.GetProperty("roundNumber").GetInt32(), round.GetProperty("roundNumber").GetInt32());
+        Assert.Equal(host.PlayerId, round.GetProperty("activePlayerId").GetGuid());
+        Assert.Equal(_time.GetUtcNow().AddSeconds(15), round.GetProperty("deadlineUtc").GetDateTimeOffset());
+        var token = state.GetProperty("audioToken").GetGuid();
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await guest.Guest.Http.GetAsync($"/api/audio/{firstToken}")).StatusCode);
+        Assert.True((await guest.Guest.Http.GetAsync($"/api/audio/{token}")).IsSuccessStatusCode);
+
+        _time.Advance(TimeSpan.FromSeconds(14));
+        await scanner.ScanOnceAsync();
+        Assert.False(returning.HasReceived("RoundResolved"));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+        Assert.Equal(turn.GetProperty("roundId").GetGuid(),
+            (await returning.WaitForAsync("RoundResolved")).GetProperty("roundId").GetGuid());
+    }
+
+    [Fact]
+    public async Task EmptyRoom_NobodyReturningWithinGrace_AbandonsAndRemovesTheGame()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        Guid sessionId = default;
+        await SetSessionAsync(code, session => sessionId = session.Id);
+        await host.Hub.DisposeAsync();
+        await guest.Hub.DisposeAsync();
+        await WaitUntilNobodyConnectedAsync(code);
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(TimeSpan.FromMinutes(2) - TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await guest.Guest.Http.GetAsync($"/api/rooms/{code}")).StatusCode);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await guest.Guest.Http.GetAsync($"/api/rooms/{code}")).StatusCode);
+        Assert.True(RoomCode.TryParse(code, out var roomCode));
+        Assert.DoesNotContain(_factory.Services.GetRequiredService<GameSessionRegistry>().Snapshot(),
+            session => session.RoomCode == roomCode);
+        await using var context = _database.CreateDbContext();
+        Assert.Equal(GameStatus.Abandoned,
+            (await context.GameSessions.SingleAsync(session => session.Id == sessionId)).Status);
+    }
+
+    // Nobody is left to hear PlayerConnectionChanged, so this watches live truth for the last disconnect to land.
+    private async Task WaitUntilNobodyConnectedAsync(string code)
+    {
+        var connected = -1;
+        for (var attempt = 0; attempt < 200 && connected != 0; attempt++)
+        {
+            if (attempt > 0)
+            {
+                await Task.Delay(10);
+            }
+            await SetSessionAsync(code, session => connected = session.Players.Count(player => player.IsConnected));
+        }
+        Assert.Equal(0, connected);
+    }
+
     // Live truth is a public application boundary: the reconnect snapshot arrives in step 9.3.
     // Capture values under the registry lock so a disconnect mutation cannot hide behind shared references.
     private async Task<(Guid Id, Guid IdentityId, int TurnOrder, int Tokens, string Cards)> SeatStateAsync(
