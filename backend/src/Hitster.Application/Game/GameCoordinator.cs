@@ -157,6 +157,31 @@ public sealed class GameCoordinator(
             return Task.FromResult<IReadOnlyList<GameEvent>>([new AudioModeChanged(mode)]);
         }, cancellationToken);
 
+    // A lobby setting of the host's, like the audio mode. The hub has already checked the value is a preset.
+    public Task<IReadOnlyList<GameEvent>> SetTurnDurationAsync(
+        SeatConnection caller, int seconds, CancellationToken cancellationToken = default) =>
+        AsSeatAsync(caller, (session, seat) =>
+        {
+            if (session.Phase != GamePhase.Lobby)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>([AlreadyStarted]);
+            }
+
+            if (seat.Id != session.HostSeatId)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.NotHost, "Only the host can change the turn duration.")]);
+            }
+
+            if (session.TurnDurationSeconds == seconds)
+            {
+                return Task.FromResult(NoEvents);
+            }
+
+            session.TurnDurationSeconds = seconds;
+            return Task.FromResult<IReadOnlyList<GameEvent>>([new TurnDurationChanged(seconds)]);
+        }, cancellationToken);
+
     // A lobby setting of the host's, like the audio mode: only a deck on offer (active) can be chosen. Whether it is
     // big enough for the room is StartGame's call (DeckTooSmall), since the room can still grow.
     public Task<IReadOnlyList<GameEvent>> SetDeckAsync(
@@ -649,7 +674,8 @@ public sealed class GameCoordinator(
             currentRound,
             currentRound is not null ? session.CurrentAudioToken : null,
             session.AudioMode,
-            session.DeckId);
+            session.DeckId,
+            session.TurnDurationSeconds);
     }
 
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the
@@ -767,7 +793,7 @@ public sealed class GameCoordinator(
     // The turn's time runs from when its track's audio is issued, so a slow preview fetch can't eat into it.
     private DateTimeOffset StartTurnClock(GameSession session)
     {
-        var deadline = time.GetUtcNow() + RoundStateMachine.TurnDuration;
+        var deadline = time.GetUtcNow() + session.TurnDuration;
         session.PhaseDeadline = deadline;
         return deadline;
     }

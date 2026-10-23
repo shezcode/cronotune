@@ -45,6 +45,14 @@ public sealed class GameSession
     // Chosen by the host in the lobby; a return to the lobby keeps it for the next game.
     public AudioMode AudioMode { get; set; } = AudioMode.AllDevices;
 
+    // spec.md §2.4: the Turn duration the host may choose from in the lobby.
+    public static readonly IReadOnlyList<int> TurnDurationPresets = [30, 45, 60, 90];
+
+    // Chosen by the host in the lobby (one of TurnDurationPresets); a return to the lobby keeps it for the next game.
+    public int TurnDurationSeconds { get; set; } = 45;
+
+    public TimeSpan TurnDuration => TimeSpan.FromSeconds(TurnDurationSeconds);
+
     public GamePhase Phase { get; set; } = GamePhase.Lobby;
 
     // Set by the registry when the room is dropped; work that waited for the lock checks it before running.

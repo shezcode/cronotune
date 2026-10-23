@@ -37,7 +37,8 @@ public sealed class RoomsController(
     }
 
     public sealed record JoinRoomResponse(
-        Guid SessionId, Guid PlayerId, Guid? HostPlayerId, IReadOnlyList<PlayerDto> Players, string AudioMode, Guid DeckId);
+        Guid SessionId, Guid PlayerId, Guid? HostPlayerId, IReadOnlyList<PlayerDto> Players, string AudioMode, Guid DeckId,
+        int TurnDurationSeconds);
 
     public sealed record LobbyDeckDto(Guid Id, string Name, string Region);
 
@@ -49,7 +50,8 @@ public sealed class RoomsController(
         int TargetCards,
         string AudioMode,
         Guid? HostPlayerId,
-        IReadOnlyList<PlayerDto> Players);
+        IReadOnlyList<PlayerDto> Players,
+        int TurnDurationSeconds);
 
     // Readable without a seat, so a client can show the lobby before (or instead of) joining.
     [HttpGet("{code}")]
@@ -64,7 +66,7 @@ public sealed class RoomsController(
         // Read under the room's lock so the roster, host and status are one moment; the deck lookup waits outside it.
         var read = await liveSessions.WithSessionAsync(roomCode, session => Task.FromResult(
             (session.Id, session.DeckId, session.TargetCards, session.AudioMode, session.Phase, session.HostSeatId,
-                Players: Roster(session))),
+                session.TurnDurationSeconds, Players: Roster(session))),
             cancellationToken);
         if (!read.Found)
         {
@@ -86,7 +88,8 @@ public sealed class RoomsController(
             lobby.TargetCards,
             lobby.AudioMode.ToString(),
             lobby.HostSeatId,
-            lobby.Players);
+            lobby.Players,
+            lobby.TurnDurationSeconds);
     }
 
     // spec.md §4.1: the first English deck by name, or the first deck of any region when there is no English one.
@@ -137,7 +140,7 @@ public sealed class RoomsController(
         var joined = await liveSessions.WithSessionAsync(roomCode, session =>
             Task.FromResult(session.TrySeat(identityId, isGuest, displayName, out var seat)
                 ? new JoinRoomResponse(session.Id, seat.Id, session.HostSeatId, Roster(session), session.AudioMode.ToString(),
-                    session.DeckId)
+                    session.DeckId, session.TurnDurationSeconds)
                 : null), cancellationToken);
         if (!joined.Found)
         {

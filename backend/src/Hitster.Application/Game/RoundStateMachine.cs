@@ -8,13 +8,10 @@ namespace Hitster.Application.Game;
 // a wrong one is a bug, not a race. Call under the room's lock.
 public sealed class RoundStateMachine(TimeProvider time)
 {
-    // spec.md §2.4.
-    public static readonly TimeSpan TurnDuration = TimeSpan.FromSeconds(45);
-
     // spec.md §2.4 and §7.3: the pause before every turn, the first one included.
     public static readonly TimeSpan BetweenTurnsPause = TimeSpan.FromSeconds(5);
 
-    // Gives the turn to the next seat, draws its track and starts the 45 s. The track stays on the session and never
+    // Gives the turn to the next seat, draws its track and starts the room's Turn duration. The track stays on the session and never
     // goes into an event (spec.md §7.2).
     public TurnStarted BeginTurn(GameSession session)
     {
@@ -28,7 +25,7 @@ public sealed class RoundStateMachine(TimeProvider time)
                 players)
             : players.MinBy(player => player.TurnOrder)!;
 
-        var deadline = time.GetUtcNow() + TurnDuration;
+        var deadline = time.GetUtcNow() + session.TurnDuration;
         session.CurrentTrack = drawPile.Draw();
         session.PlacementLocked = false;
         session.HasSkippedThisTurn = false;

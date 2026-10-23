@@ -103,7 +103,7 @@ clients render their own countdown without needing clock sync beyond a few hundr
 
 | Phase | Limit | On expiry |
 |---|---|---|
-| Title/artist guess + placement | 45 s | Placement auto-submitted where the active player last picked without confirming (`SelectPlacement`), or "after latest card" if they picked nothing; counts as a normal attempt |
+| Title/artist guess + placement | Turn duration: 30, 45 (default), 60 or 90 s, set by the host in the lobby | Placement auto-submitted where the active player last picked without confirming (`SelectPlacement`), or "after latest card" if they picked nothing; counts as a normal attempt |
 | Between rounds | 5 s | Next turn starts |
 
 (The challenge window is deferred with the challenge feature — §2.3.)
@@ -308,6 +308,9 @@ GET    /api/rooms/{code}            → { roomCode, sessionId, status, deck, tar
 - A lobby is removed when its last seat leaves, and one with no activity for 30 minutes is removed too.
 - `audioMode` is `AllDevices` (the default) or `ActivePlayerOnly`: which devices play a round's preview.
   The host sets it in the lobby with `SetAudioMode` (§7.1), and a return to the lobby keeps it.
+- `turnDurationSeconds` is the Turn duration: 30, 45 (the default), 60 or 90. The host sets it in the lobby with
+  `SetTurnDuration` (§7.1), and a return to the lobby keeps it. It is on `GET /api/rooms/{code}`, the join response
+  and the `GameState` snapshot.
 - `deckId` is the deck the game will draw from. `POST /api/rooms` without one uses the default deck (§4.1); an
   unknown or inactive one is 404. The host changes it in the lobby with `SetDeck` (§7.1), and a return to the
   lobby keeps it. `GET /api/rooms/{code}`'s `deck` is the room's current one, and `game_sessions.deck_id` records
@@ -363,6 +366,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `SetDisplayName` | `{ displayName }` | Lobby only, caller’s seat only. Trimmed to 2–32 characters, no control characters; invalid input returns `InvalidDisplayName` |
 | `SetReady` | `{ ready }` | Lobby only. The host is ready from the moment of seating |
 | `SetAudioMode` | `{ mode }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `mode` is `AllDevices` or `ActivePlayerOnly`; anything else is `InvalidAudioMode`. Broadcasts `AudioModeChanged` when it changes |
+| `SetTurnDuration` | `{ seconds }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `seconds` must be 30, 45, 60 or 90; anything else is `InvalidTurnDuration`. Broadcasts `TurnDurationChanged` when it changes |
 | `SetDeck` | `{ deckId }` | Host only (`NotHost`), lobby only (`GameAlreadyStarted`). `deckId` must be an active deck's; anything else is `InvalidDeck`. Broadcasts `DeckChanged` when it changes. Whether the deck is big enough is `StartGame`'s call (`DeckTooSmall`) |
 | `StartGame` | — | Host only, ≥2 seats, every seat connected and ready |
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
@@ -383,6 +387,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `HostChanged` | `{ playerId }` | room |
 | `AudioModeChanged` | `{ mode }` | room, including caller |
 | `DeckChanged` | `{ deckId }` | room, including caller |
+| `TurnDurationChanged` | `{ seconds }` | room, including caller |
 | `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |
 | `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
@@ -392,13 +397,13 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
-| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId }` — in the lobby `timelines` and `currentRound` are empty | reconnecting caller only |
+| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId, turnDurationSeconds }` — in the lobby `timelines` and `currentRound` are empty | reconnecting caller only |
 | `ReturnedToLobby` | `{}` — every seat id is now stale: a client joins again over REST (idempotent on identity) for its new seat, then sends `JoinRoom` | room |
 | `GameError` | `{ code, message }` | caller |
 
 `GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
 `GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`,
-`InvalidAudioMode`, `InvalidDeck`.
+`InvalidAudioMode`, `InvalidDeck`, `InvalidTurnDuration`.
 Chunks 7 and 9 add their own. A client
 shows `message` and need not branch on a code, except that `SeatTakenOver` means "do not reconnect".
 
@@ -415,7 +420,7 @@ Lobby
   └─ StartGame ──▶ TurnStarted
                       │
                       ▼
-                  AwaitingPlacement ──(45s timeout)──▶ auto-place
+                  AwaitingPlacement ──(Turn duration timeout)──▶ auto-place
                       │  SubmitPlacement
                       ▼
                   Resolving
@@ -609,7 +614,7 @@ Round starts
   → server generates audioToken = GUID
   → server caches: audioToken → { audio bytes, roundId, sessionId, expiresAt = now+90s }
   → broadcasts AudioReady { audioToken }        ← the ONLY thing the client gets
-  → the turn's 45 s start once the audio is ready, so a slow fetch can't shorten the turn
+  → the turn's clock (the Turn duration) starts once the audio is ready, so a slow fetch can't shorten the turn
   → starts a background prefetch of the track at the top of the draw pile, outside the room lock
 
 Client

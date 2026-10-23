@@ -24,6 +24,8 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
 
     public sealed record SetDeckRequest(Guid? DeckId);
 
+    public sealed record SetTurnDurationRequest(int? Seconds);
+
     public sealed record SubmitGuessRequest(string? Title, string? Artist);
 
     public sealed record SubmitPlacementRequest(int? LowerBoundYear, int? UpperBoundYear);
@@ -83,6 +85,11 @@ public sealed class GameHub(GameCoordinator coordinator, IGameEventPublisher pub
         request?.DeckId is { } deckId
             ? AsAttachedSeatAsync(seat => coordinator.SetDeckAsync(seat, deckId))
             : TellCallerAsync(new GameError(GameErrorCodes.InvalidDeck, "Choose one of the decks on offer."));
+
+    public Task SetTurnDuration(SetTurnDurationRequest? request) =>
+        request?.Seconds is { } seconds && GameSession.TurnDurationPresets.Contains(seconds)
+            ? AsAttachedSeatAsync(seat => coordinator.SetTurnDurationAsync(seat, seconds))
+            : TellCallerAsync(new GameError(GameErrorCodes.InvalidTurnDuration, "Choose 30, 45, 60 or 90 seconds."));
 
     public Task SubmitGuess(SubmitGuessRequest? request)
     {
