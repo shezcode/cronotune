@@ -93,6 +93,8 @@ interface Round {
   tokenAwarded: boolean;
   skipped: boolean;
   locked: boolean;
+  /** The active player's unconfirmed pick, which a skip keeps; the timeout places the card there. */
+  pick?: YearInterval;
 }
 
 const normalise = (s: string) =>
@@ -404,6 +406,19 @@ export class FakeGameServer {
     this.resolve(round, claim);
   }
 
+  /** Like the hub: kept for the deadline, nothing published. */
+  selectPlacement(playerId: PlayerId, claim: YearInterval): void {
+    if (claim.lowerBoundYear !== null && claim.upperBoundYear !== null && claim.lowerBoundYear > claim.upperBoundYear) {
+      return this.error(GameErrorCode.InvalidPlacement, 'Submit a valid year interval.');
+    }
+    const round = this.activeRound(playerId, GameErrorCode.PlacementNotAllowed);
+    if (!round) return;
+    if (!isLegalPlacement(this.timelines.get(playerId)!, claim)) {
+      return this.error(GameErrorCode.InvalidPlacement, 'Choose a gap between adjacent cards or an edge of your timeline.');
+    }
+    round.pick = claim;
+  }
+
   /** Like the server, but seat ids here are derived from the identity, so they survive the return. */
   returnToLobby(playerId: PlayerId): void {
     const room = this.room;
@@ -492,9 +507,10 @@ export class FakeGameServer {
     this.after(this.options.placementMs, () => this.autoPlace(round, false));
   }
 
-  /** Bot move, or the 45 s timeout: "after the latest card" counts as a normal attempt (spec §2.4). */
+  /** Bot move, or the 45 s timeout: the player's unconfirmed pick, else "after the latest card" (spec §2.4). */
   private autoPlace(round: Round, bot: boolean): void {
     if (this.round !== round || round.locked) return;
+    if (!bot && round.pick) return this.resolve(round, round.pick);
     const timeline = this.timelines.get(round.activePlayerId)!;
     const zones = bot
       ? Array.from({ length: timeline.length + 1 }, (_, i) => i)

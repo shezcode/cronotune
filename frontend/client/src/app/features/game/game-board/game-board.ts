@@ -80,6 +80,7 @@ const RESULTS_DELAY_MS = 3000;
         [cards]="store.myTimeline()"
         [disabled]="!store.isMyTurn() || placing()"
         (placed)="place($event)"
+        (picked)="pick($event)"
       >
         <app-result-bar [reveal]="store.lastReveal()" />
       </app-timeline>
@@ -177,6 +178,14 @@ export class GameBoard implements OnInit {
       this.placing.set(false);
       this.toastNotSent('Your placement was not sent. Try again.');
     }
+  }
+
+  /**
+   * Tells the server the pick so the deadline places the card there. No toast if it fails: the socket is down,
+   * which the reconnecting badge shows, and confirming the pick is still the way to place.
+   */
+  protected pick(zone: YearInterval): void {
+    this.hub.selectPlacement(zone).catch(() => undefined);
   }
 
   protected async guess(guess: SubmitGuessArgs): Promise<void> {

@@ -57,6 +57,9 @@ export class FakeServerHubConnection implements HubConnectionLike {
       case HubMethod.SubmitPlacement:
         this.server.submitPlacement(me, arg as SubmitPlacementArgs);
         break;
+      case HubMethod.SelectPlacement:
+        this.server.selectPlacement(me, arg as SubmitPlacementArgs);
+        break;
       case HubMethod.UseSkipToken:
         this.server.useSkipToken(me);
         break;

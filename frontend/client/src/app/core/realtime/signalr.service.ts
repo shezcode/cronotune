@@ -118,6 +118,10 @@ export class SignalrService {
     return this.send(HubMethod.SubmitPlacement, args);
   }
 
+  selectPlacement(args: SubmitPlacementArgs): Promise<void> {
+    return this.send(HubMethod.SelectPlacement, args);
+  }
+
   useSkipToken(): Promise<void> {
     return this.send(HubMethod.UseSkipToken);
   }

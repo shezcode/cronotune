@@ -9,13 +9,14 @@ const card = (releaseYear: number): Card => ({ title: `T${releaseYear}`, artist:
 
 @Component({
   imports: [Timeline],
-  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" [showPlacement]="showPlacement()" (placed)="placements.push($event)" />`,
+  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" [showPlacement]="showPlacement()" (placed)="placements.push($event)" (picked)="picks.push($event)" />`,
 })
 class Host {
   cards = signal<Card[]>([card(1985), card(1992), card(2001)]);
   disabled = signal(false);
   showPlacement = signal(true);
   placements: YearInterval[] = [];
+  picks: YearInterval[] = [];
 }
 
 async function setup() {
@@ -34,6 +35,23 @@ async function setup() {
 }
 
 describe('Timeline', () => {
+  it('reports every pick before it is confirmed, and none while disabled', async () => {
+    const { host, fixture, zones } = await setup();
+    zones()[1].click();
+    zones()[3].click();
+    await fixture.whenStable();
+    expect(host.picks).toEqual([
+      { lowerBoundYear: 1985, upperBoundYear: 1992 },
+      { lowerBoundYear: 2001, upperBoundYear: null },
+    ]);
+    expect(host.placements).toEqual([]);
+
+    host.disabled.set(true);
+    await fixture.whenStable();
+    zones()[0].click();
+    expect(host.picks).toHaveLength(2);
+  });
+
   it('renders one drop zone per gap with the exact SubmitPlacement bounds', async () => {
     const { bounds } = await setup();
     expect(bounds()).toEqual([

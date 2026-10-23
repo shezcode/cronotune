@@ -162,6 +162,8 @@ export const HubMethod = {
   StartGame: 'StartGame',
   SubmitGuess: 'SubmitGuess',
   SubmitPlacement: 'SubmitPlacement',
+  /** An unconfirmed pick: where the turn's deadline places the card unless `SubmitPlacement` comes first. */
+  SelectPlacement: 'SelectPlacement',
   UseSkipToken: 'UseSkipToken',
   ReturnToLobby: 'ReturnToLobby',
 } as const;

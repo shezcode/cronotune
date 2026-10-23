@@ -103,7 +103,7 @@ clients render their own countdown without needing clock sync beyond a few hundr
 
 | Phase | Limit | On expiry |
 |---|---|---|
-| Title/artist guess + placement | 45 s | Placement auto-submitted as "after latest card"; counts as a normal attempt |
+| Title/artist guess + placement | 45 s | Placement auto-submitted where the active player last picked without confirming (`SelectPlacement`), or "after latest card" if they picked nothing; counts as a normal attempt |
 | Between rounds | 5 s | Next turn starts |
 
 (The challenge window is deferred with the challenge feature — §2.3.)
@@ -363,6 +363,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `StartGame` | — | Host only, ≥2 seats, every seat connected and ready |
 | `SubmitGuess` | `{ title, artist }` | Optional, active player only, before placement |
 | `SubmitPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only |
+| `SelectPlacement` | `{ lowerBoundYear, upperBoundYear }` | Active player only, before placement and the deadline; the interval must be a gap of their timeline (`InvalidPlacement`). Records an unconfirmed pick, the latest one winning, for the deadline to place; publishes nothing. A skip keeps it; the next turn clears it |
 | `UseSkipToken` | — | Active player, before placement, once per turn |
 | `ReturnToLobby` | — | Host only, once the game has ended or been abandoned (`GameNotOver` otherwise). The room becomes a fresh lobby: new seats, in the same turn order, for the players still connected, each waiting for its owner to attach again. A failed audit write returns `ReturnToLobbyFailed` and changes nothing |
 
