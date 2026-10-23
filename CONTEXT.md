@@ -46,7 +46,8 @@ song was published, as its Wikipedia article gives it.
 
 **Turn**:
 One active player's go. It has one round id and one deadline, set by the room's Turn duration. A skip draws a
-second Track within the same Turn without extending the deadline.
+second Track within the same Turn and restarts the deadline at the full Turn duration, counted from when the
+new Track's preview is ready. At most one skip per Turn, so a Turn lasts at most twice the Turn duration.
 
 **Turn duration**:
 How long the active player has to place the Track before it is placed for them. A Room setting; the host
@@ -64,7 +65,9 @@ Starting cards and every Round's Track come from it, so no Track appears twice; 
 bottom.
 
 **Timeline**:
-A player's ordered, owned Cards. Its length is the win condition.
+A player's ordered, owned Cards. Its length is the win condition. Every Timeline is public: during a Turn
+everyone watches the active player's, from the start of the Turn until the next one starts, Round outcome
+included.
 
 **Target cards**:
 How many Cards a Timeline must hold to win. A Room setting the host picks in the Lobby.
@@ -74,7 +77,8 @@ A Track a player owns on their Timeline. A player earns a Card by placing a Trac
 
 **Placement**:
 An active player's attempt to slot the current Track into their own Timeline, expressed as a year
-interval (lower/upper bound), never as a positional index.
+interval (lower/upper bound), never as a positional index. Until confirmed (or placed by the deadline) the
+pick is private to the active player; once it locks, the whole room sees the gap it chose.
 
 **Token (game token)**:
 An in-play currency a player earns by correctly naming a Track's title and artist on their turn, spent

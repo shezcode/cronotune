@@ -235,17 +235,108 @@ describe('GameBoard', () => {
     // Also summed up in the timeline, where the player just placed the card.
     expect(el.querySelector('app-timeline [data-testid="result-bar"]')!.textContent).toContain('Correct');
 
-    // Next turn belongs to the bot: reveal gone, gaps back but not mine to use.
+    // Next turn belongs to the bot: reveal gone, and the board watches the bot's timeline without gaps.
     await turn('bot', 2);
     expect(q('outcome')).toBeNull();
     expect(q('result-bar')).toBeNull();
-    expect(zones().length).toBeGreaterThan(0);
-    expect(zones().every((z) => z.disabled)).toBe(true);
+    expect(zones()).toHaveLength(0);
     expect(q('confirm')).toBeNull();
 
     // My turn again: interactive again.
     await turn('me', 3);
     expect(zones().every((z) => !z.disabled)).toBe(true);
+  });
+
+  describe("follows the active player's timeline", () => {
+    const heading = (el: HTMLElement) => el.querySelector('app-timeline h2')!.textContent!.trim();
+    const cards = (el: HTMLElement) =>
+      [...el.querySelectorAll('app-timeline [data-testid="card"] .title')].map((c) => c.textContent!.trim());
+
+    it("shows another player's cards during their turn, with nothing to place", async () => {
+      const { el, q, zones, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      expect(heading(el)).toBe("BOT's timeline");
+      expect(el.querySelector('app-timeline ol')!.getAttribute('aria-label')).toBe("BOT's timeline");
+      expect(cards(el)).toEqual(['Theirs']);
+      expect(el.querySelector('app-timeline .mystery-track')).toBeNull();
+      expect(zones()).toHaveLength(0);
+      expect(q('confirm')).toBeNull();
+    });
+
+    it('shows my own timeline on my turn, ready to place', async () => {
+      const { el, zones, startGame, turn } = await setup();
+      await startGame();
+      await turn('me');
+      expect(heading(el)).toBe('Your timeline');
+      expect(cards(el)).toEqual(['Mine']);
+      expect(el.querySelector('app-timeline .mystery-track')).not.toBeNull();
+      expect(zones().every((z) => !z.disabled)).toBe(true);
+    });
+
+    it('keeps the player who just placed through the reveal, and switches on the next TurnStarted', async () => {
+      const { el, emit, settle, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      emit('PlacementLocked', { playerId: 'bot', lowerBoundYear: 2000, upperBoundYear: null });
+      emit('RoundResolved', { ...resolved, awardedToPlayerId: 'bot' });
+      emit('TimelineChanged', {
+        playerId: 'bot',
+        cards: [
+          { title: 'Theirs', artist: 'B', releaseYear: 2000 },
+          { title: 'Billie Jean', artist: 'Michael Jackson', releaseYear: 1983 },
+        ],
+      });
+      await settle();
+      expect(heading(el)).toBe("BOT's timeline");
+      expect(cards(el)).toEqual(['Billie Jean', 'Theirs']);
+      expect(el.querySelector('app-timeline [data-testid="result-bar"]')!.textContent).toContain('Correct');
+
+      await turn('me', 2);
+      expect(heading(el)).toBe('Your timeline');
+      expect(cards(el)).toEqual(['Mine']);
+    });
+
+    it('shows my own timeline from a snapshot between turns, which does not say who just played', async () => {
+      const { el, emit, settle } = await setup();
+      emit('GameState', snapshot());
+      await settle();
+      expect(heading(el)).toBe('Your timeline');
+      expect(cards(el)).toEqual(['Mine']);
+    });
+
+    it("shows the active player's timeline from a snapshot mid-turn, and mine from one between turns", async () => {
+      const { el, emit, settle, zones, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      emit('GameState', snapshot({ activePlayerId: 'bot', roundNumber: 1, deadlineUtc: '2099-01-01T00:00:45Z' }));
+      await settle();
+      expect(heading(el)).toBe("BOT's timeline");
+      expect(zones()).toHaveLength(0);
+
+      emit('GameState', snapshot());
+      await settle();
+      expect(heading(el)).toBe('Your timeline');
+      expect(cards(el)).toEqual(['Mine']);
+    });
+
+    it('offers nothing to place during the turn of a player the roster does not know', async () => {
+      const { el, q, zones, startGame, turn } = await setup();
+      await startGame();
+      await turn('ghost');
+      expect(heading(el)).toBe("Another player's timeline");
+      expect(cards(el)).toEqual([]);
+      expect(zones()).toHaveLength(0);
+      expect(q('confirm')).toBeNull();
+    });
+
+    it('leaves the scoreboard listing everyone', async () => {
+      const { q, startGame, turn } = await setup();
+      await startGame();
+      await turn('bot');
+      expect(q('scoreboard')!.textContent).toContain('ME');
+      expect(q('scoreboard')!.textContent).toContain('BOT');
+    });
   });
 
   describe('in ActivePlayerOnly', () => {

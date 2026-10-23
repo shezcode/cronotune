@@ -9,12 +9,13 @@ const card = (releaseYear: number): Card => ({ title: `T${releaseYear}`, artist:
 
 @Component({
   imports: [Timeline],
-  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" [showPlacement]="showPlacement()" (placed)="placements.push($event)" (picked)="picks.push($event)" />`,
+  template: `<app-timeline [cards]="cards()" [disabled]="disabled()" [showPlacement]="showPlacement()" [ownerName]="ownerName()" (placed)="placements.push($event)" (picked)="picks.push($event)" />`,
 })
 class Host {
   cards = signal<Card[]>([card(1985), card(1992), card(2001)]);
   disabled = signal(false);
   showPlacement = signal(true);
+  ownerName = signal<string | null>(null);
   placements: YearInterval[] = [];
   picks: YearInterval[] = [];
 }
@@ -88,6 +89,16 @@ describe('Timeline', () => {
     host.cards.set([card(1990)]);
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="count"]')!.textContent!.trim()).toBe('1 card');
+  });
+
+  it("names another player's timeline in its heading and label", async () => {
+    const { fixture, host, el } = await setup();
+    expect(el.querySelector('ol')!.getAttribute('aria-label')).toBe('Your timeline');
+    host.ownerName.set('Alex');
+    await fixture.whenStable();
+    expect(el.querySelector('h2')!.textContent!.trim()).toBe("Alex's timeline");
+    expect(el.querySelector('ol')!.getAttribute('aria-label')).toBe("Alex's timeline");
+    expect(el.querySelector('[data-testid="confirm"]')!.textContent!.trim()).toBe("Pick a spot on Alex's timeline");
   });
 
   it('shows each card as a row with its year, title and artist', async () => {

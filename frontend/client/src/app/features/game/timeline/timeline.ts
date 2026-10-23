@@ -9,9 +9,9 @@ type Slot =
   | { kind: 'card'; key: string; card: Card };
 
 /**
- * A player's timeline with a drop zone in every gap (spec §10.4). Each zone carries the
- * `{ lowerBoundYear, upperBoundYear }` that `SubmitPlacement` needs, so no index-to-bounds translation
- * exists anywhere. Placing works by dragging the Mystery Track onto a zone, or on touch devices by
+ * A player's timeline, the viewer's own or another player's, with a drop zone in every gap (spec §10.4).
+ * Each zone carries the `{ lowerBoundYear, upperBoundYear }` that `SubmitPlacement` needs, so no
+ * index-to-bounds translation exists anywhere. Placing works by dragging the Mystery Track onto a zone, or on touch devices by
  * tapping a zone and confirming.
  *
  * Cards are tracked by identity, never by position, and opted out of page translation: Google
@@ -26,7 +26,7 @@ type Slot =
     <div cdkDropListGroup class="timeline">
       <div class="head">
         <div class="heading">
-          <h2>Your timeline</h2>
+          <h2>{{ heading() }}</h2>
           <span class="count" data-testid="count">
             {{ cards().length }} {{ cards().length === 1 ? 'card' : 'cards' }}
           </span>
@@ -45,7 +45,7 @@ type Slot =
         }
       </div>
 
-      <ol class="track" aria-label="Your timeline">
+      <ol class="track" [attr.aria-label]="heading()">
         @for (slot of slots(); track slot.key) {
           @if (slot.kind === 'zone') {
             <li>
@@ -97,7 +97,7 @@ type Slot =
           [disabled]="disabled() || selected() === null"
           (click)="confirm()"
         >
-          {{ selected() === null ? 'Pick a spot on your timeline' : 'Place card here' }}
+          {{ selected() === null ? 'Pick a spot on ' + whose() : 'Place card here' }}
         </button>
       }
       <!-- Whatever the board shows in the confirm button's place once the round resolves. -->
@@ -108,6 +108,8 @@ type Slot =
 export class Timeline {
   /** The owned cards (any order; zones are derived from their years). */
   readonly cards = input.required<readonly Card[]>();
+  /** Whose timeline it is: another player's display name, or null for the viewer's own. */
+  readonly ownerName = input<string | null>(null);
   readonly disabled = input(false);
   /** Resolved rounds keep owned Cards visible without offering another placement. */
   readonly showPlacement = input(true);
@@ -116,6 +118,12 @@ export class Timeline {
   /** Every pick, before it is confirmed: the turn's deadline places the card at the latest one. */
   readonly picked = output<YearInterval>();
 
+  /** "your timeline" or "Alex's timeline", mid-sentence. */
+  protected readonly whose = computed(() => {
+    const owner = this.ownerName();
+    return owner === null ? 'your timeline' : `${owner}'s timeline`;
+  });
+  protected readonly heading = computed(() => this.whose()[0].toUpperCase() + this.whose().slice(1));
   protected readonly zones = computed(() => placementIntervals(this.cards()));
   /** Zones and cards interleaved in year order: zone, card, zone, …, card, zone. Cards only when not placing. */
   protected readonly slots = computed<Slot[]>(() => {
