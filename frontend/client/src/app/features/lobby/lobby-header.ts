@@ -1,19 +1,10 @@
-import {
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { GameStore } from '../../state/game.store';
 
 /**
- * The lobby's sticky header on one line: the wordmark, the room's status (its code and a ready meter with
- * one segment per seat) and a menu with the rules and leaving the room.
+ * The lobby's sticky header on one line: the wordmark, a ready meter with one segment per seat and a menu
+ * with the rules and leaving the room. The room code is left to the lobby itself, which already shows it.
  */
 @Component({
   selector: 'app-lobby-header',
@@ -27,10 +18,6 @@ import { GameStore } from '../../state/game.store';
 
         <div class="status" role="status">
           <span class="visually-hidden">{{ statusLabel() }}</span>
-          <div class="code" aria-hidden="true">
-            <span class="label">Room</span>
-            <span class="value" data-testid="header-room-code">{{ roomCode() }}</span>
-          </div>
           <div class="ready" aria-hidden="true">
             <div class="ready-row">
               <span class="label">Ready</span>
@@ -83,7 +70,6 @@ import { GameStore } from '../../state/game.store';
   `,
 })
 export class LobbyHeader {
-  readonly roomCode = input.required<string>();
   /** The player asked to leave; the lobby owns telling the hub and going home. */
   readonly leave = output<void>();
 
@@ -98,7 +84,7 @@ export class LobbyHeader {
     Array.from({ length: this.seats() }, (_, i) => i < this.ready()),
   );
   protected readonly statusLabel = computed(
-    () => `Room ${this.roomCode()}. ${this.ready()} of ${this.seats()} players ready.`,
+    () => `${this.ready()} of ${this.seats()} players ready.`,
   );
 
   protected close(refocus = false): void {

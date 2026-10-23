@@ -8,6 +8,7 @@ import { GameBoard } from './game-board';
 import { GameStore } from '../../../state/game.store';
 import { SignalrService } from '../../../core/realtime/signalr.service';
 import { RoomsApi } from '../../../core/api/rooms.api';
+import { OUTCOME_CLIPS, OutcomeCue } from '../outcome-cue/outcome-cue';
 import { AudioOutput } from '../../../core/audio/audio-output.service';
 import { HubConnectionStatus } from '../../../core/realtime/hub-connection';
 import { Countdown } from '../../../shared/ui/countdown/countdown';
@@ -199,6 +200,30 @@ describe('GameBoard', () => {
       expect(store.phase()).toBe('revealed');
       expect(toasts.show).not.toHaveBeenCalled();
     });
+  });
+
+  it("plays the Outcome cue in place of the Round's preview, which neither cuts it off nor is held up by it", async () => {
+    const { emit, settle, startGame, turn, el } = await setup();
+    TestBed.inject(OutcomeCue); // the app creates it up front
+    await startGame();
+    await turn('me');
+    emit('AudioReady', { audioToken: 'tok-1' });
+    await settle();
+    const play = vi.mocked(HTMLMediaElement.prototype.play);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const audio = () => play.mock.contexts.at(-1) as HTMLAudioElement;
+
+    emit('RoundResolved', resolved);
+    await settle();
+    expect(el.querySelector('app-audio-player')).toBeNull();
+    expect(audio().getAttribute('src')).toBe(OUTCOME_CLIPS.Correct);
+    expect(pause).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="audio-blocked"]')).toBeNull();
+
+    await turn('bot', 2);
+    emit('AudioReady', { audioToken: 'tok-2' });
+    await settle();
+    expect(audio().getAttribute('src')).toContain('/api/audio/tok-2');
   });
 
   it('drives a whole round: turn, audio, placement, lock, reveal, next turn', async () => {

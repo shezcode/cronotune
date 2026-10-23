@@ -228,6 +228,100 @@ describe('AudioOutput', () => {
     expect(pause).toHaveBeenCalledOnce();
   });
 
+  describe('cue', () => {
+    it('plays a clip on the same element in place of the track, and the track stopping late does not cut it', async () => {
+      const { output, audio, play, pause } = setup();
+      output.play('preview');
+      const element = audio();
+      await settle();
+
+      output.cue('/sounds/correct.wav');
+      output.stop('preview');
+      await settle();
+
+      expect(audio()).toBe(element);
+      expect(element.getAttribute('src')).toBe('/sounds/correct.wav');
+      expect(play).toHaveBeenCalledTimes(2);
+      expect(pause).not.toHaveBeenCalled();
+    });
+
+    it('plays nothing for a muted player, and the next cue after unmuting plays', async () => {
+      const { output, audio, play } = setup();
+      output.play('preview');
+      await settle();
+      output.toggleMute();
+      play.mockClear();
+
+      output.cue('/sounds/correct.wav');
+      expect(play).not.toHaveBeenCalled();
+      expect(audio().getAttribute('src')).toBe('preview');
+
+      output.toggleMute();
+      play.mockClear();
+      output.cue('/sounds/incorrect.wav');
+      expect(play).toHaveBeenCalledOnce();
+      expect(audio().getAttribute('src')).toBe('/sounds/incorrect.wav');
+    });
+
+    it('a blocked cue stays silent: not reported as blocked, and not retried on the next tap', async () => {
+      const { output, play, tapAnywhere } = setup(blocked);
+
+      output.cue('/sounds/correct.wav');
+      await settle();
+      expect(output.blocked()).toBe(false);
+
+      play.mockClear();
+      play.mockResolvedValue(undefined);
+      await tapAnywhere();
+      await settle();
+      expect(play).toHaveBeenCalledOnce();
+      expect(play.mock.contexts[0]).toHaveProperty('src', expect.stringMatching(/^data:audio\/wav/));
+    });
+
+    it('a tap while a cue is starting does not swap it for the silent unlock clip', async () => {
+      const { output, audio, play, tapAnywhere } = setup();
+      play.mockImplementationOnce(() => new Promise<void>(() => {}));
+      output.cue('/sounds/correct.wav');
+
+      await tapAnywhere();
+
+      expect(play).toHaveBeenCalledOnce();
+      expect(audio().getAttribute('src')).toBe('/sounds/correct.wav');
+    });
+
+    it('a cue interrupted or failing to load reports nothing, and the next track takes the element', async () => {
+      const { output, audio } = setup();
+      output.cue('/sounds/correct.wav');
+      await settle();
+
+      audio().dispatchEvent(new Event('pause'));
+      audio().dispatchEvent(new Event('error'));
+      expect(output.blocked()).toBe(false);
+      expect(output.unavailable()).toBe(false);
+
+      output.play('next');
+      expect(audio().getAttribute('src')).toBe('next');
+    });
+
+    it('a preview refused before the cue does not flag the cue as blocked', async () => {
+      let refuse: (reason: Error) => void = () => {};
+      const { output, play } = setup();
+      play.mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            refuse = reject;
+          }),
+      );
+      output.play('preview');
+      output.cue('/sounds/correct.wav');
+
+      refuse(new DOMException('blocked', 'NotAllowedError'));
+      await settle();
+
+      expect(output.blocked()).toBe(false);
+    });
+  });
+
   it('tracks progress and seeks', () => {
     const { output, audio } = setup();
     output.play('a');
