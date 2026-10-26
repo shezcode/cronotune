@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { Button } from '../../../shared/ui/button/button';
+import { Icon } from '../../../shared/ui/icon/icon';
 import { AudioOutput } from '../../../core/audio/audio-output.service';
 
 /**
@@ -8,7 +9,7 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
  */
 @Component({
   selector: 'app-personal-volume',
-  imports: [Button],
+  imports: [Button, Icon],
   host: { '[class.attached]': 'attached()' },
   template: `
     <button
@@ -19,10 +20,11 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
       (click)="output.toggleMute()"
       [attr.aria-label]="output.audible() ? 'Mute audio' : 'Unmute audio'"
     >
-      {{ output.audible() ? 'Mute' : 'Unmute' }}
+      <app-icon [name]="output.audible() ? 'sound' : 'muted'" />
     </button>
     <label>
       <span class="caption"><span class="visually-hidden">Personal </span>volume</span>
+      <span class="level" aria-hidden="true">{{ level() }}%</span>
       <input
         #slider
         type="range"
@@ -34,7 +36,6 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
         [attr.aria-valuetext]="level() + '%'"
         (input)="output.setVolume(+slider.value)"
       />
-      <span class="level" aria-hidden="true">{{ level() }}%</span>
     </label>
   `,
   styles: `
@@ -50,7 +51,6 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
       border: var(--border);
       border-radius: var(--radius);
       box-shadow: var(--shadow-hard-lg);
-      container-type: inline-size;
     }
 
     :host(.attached) {
@@ -59,41 +59,48 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
 
     .mute {
       flex: none;
-      min-width: 84px;
-      min-height: 44px;
-      padding: 0 var(--space-2);
-      font-size: var(--text-xs);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      font-size: 22px;
     }
 
     .mute.muted {
       background: var(--accent-yellow);
     }
 
+    /* The caption and level share a row above a full-width slider. */
     label {
       flex: 1;
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      row-gap: var(--space-2);
       min-width: 0;
     }
 
-    .caption {
-      flex: none;
+    .caption,
+    .level {
       font-size: var(--text-xs);
       font-weight: var(--font-weight-bold);
-      text-transform: uppercase;
       letter-spacing: 0.08em;
     }
 
-    /* A 44px touch target around a 16px track; the thumb stands proud of it. The fill stops at the thumb's
-       centre, which travels half a thumb in from either end. */
+    .level {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .caption {
+      text-transform: uppercase;
+    }
+
+    /* A 24px target, the thumb's height, around a 16px track. The fill stops at the thumb's centre, which
+       travels half a thumb in from either end. */
     input {
       --thumb: 16px;
-      flex: 1;
+      grid-column: 1 / -1;
       min-width: 0;
-      height: 44px;
+      height: 24px;
       margin: 0;
       appearance: none;
       background: transparent;
@@ -139,28 +146,6 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
       border: var(--border);
       border-radius: 0;
       background: var(--accent-yellow);
-    }
-
-    .level {
-      flex: none;
-      min-width: 3.2em;
-      font-family: var(--font-display);
-      font-size: var(--text-lg);
-      line-height: 1;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* On a phone the slider needs the caption's room; the label still names it. */
-    @container (max-width: 22rem) {
-      .caption {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
     }
 
     .visually-hidden {

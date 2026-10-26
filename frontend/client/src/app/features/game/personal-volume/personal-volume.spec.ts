@@ -41,13 +41,13 @@ describe('PersonalVolume', () => {
     const button = el.querySelector('button')!;
     expect(slider.value).toBe('0');
     expect(slider.getAttribute('aria-valuetext')).toBe('0%');
-    expect(button.textContent).toContain('Unmute');
+    expect(button.getAttribute('aria-label')).toBe('Unmute audio');
     expect(button.classList).toContain('muted');
 
     button.click();
     await fixture.whenStable();
     expect(slider.value).toBe('32');
-    expect(button.textContent).toContain('Mute');
+    expect(button.getAttribute('aria-label')).toBe('Mute audio');
   });
 
   it('joins the panel above it when attached', async () => {
