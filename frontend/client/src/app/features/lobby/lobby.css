@@ -13,6 +13,13 @@
   box-sizing: border-box;
 }
 
+.setup,
+.roster {
+  display: grid;
+  gap: var(--space-6);
+  align-content: start;
+}
+
 h1,
 h2,
 p,
@@ -485,4 +492,40 @@ li.offline {
   border: var(--border);
   font-weight: var(--font-weight-bold);
   overflow-wrap: anywhere;
+}
+
+/* Desktop: the room set-up on the left, the players and the start button on the right. The players
+   section is a subgrid over the page's two rows, so its heading sits level with the h1 and its list
+   starts level with the room code. */
+@media (min-width: 60rem) {
+  .lobby.columns {
+    max-width: 960px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-7);
+  }
+
+  .intro {
+    grid-area: 1 / 1;
+  }
+
+  .setup {
+    grid-area: 2 / 1;
+  }
+
+  .players {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    grid-template-rows: subgrid;
+    /* Take the page's row gap, not the section's, or the list drifts off the room code. */
+    row-gap: normal;
+  }
+
+  .players .section-head {
+    align-self: end;
+  }
+
+  .error {
+    grid-column: 1 / -1;
+  }
 }
