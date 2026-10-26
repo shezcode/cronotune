@@ -11,14 +11,28 @@ Deezer id. Its most important attribute is its release year.
 _Avoid_: Song, tune.
 
 **Deck**:
-A curated, region-scoped set of Tracks mirroring one physical Hitster edition. Only decks past the
-activation threshold are playable. Three decks ship: HITSTER Español (Spanish) and two English decks,
-HITSTER US and HITSTER Platinum; the first English deck by name is the default. A room starts on the default
-deck, and the host can change it in the Lobby; it is locked once the game starts.
+A region-scoped set of Tracks a game draws from: an Edition deck or a Mix. Only decks of at least the minimum
+deck size are offered. A room starts on the English Mix, and the host can change the deck in the Lobby; it is
+locked once the game starts. Regions are Spanish and English.
 
-**Deck activation threshold**:
-The quality bar a Deck must clear before it can be played: at least 95% of its Tracks year-verified.
-A Deck below the bar is not offered to players.
+**Edition deck**:
+A Deck mirroring one physical Hitster edition, such as HITSTER Español, HITSTER US or HITSTER Platinum.
+
+**Mix**:
+The Deck holding every Playable track of every Edition deck in its region, each once. Nobody curates it: adding
+an edition grows it.
+_Avoid_: "all songs", "pool"; and counting a Track twice because two editions share it.
+
+**Playable track**:
+A Track that can be drawn into a game: it has a Deezer preview and a verified year. A Track whose year is only
+guessed stays in the catalogue but is never drawn, until a Manual year or a later vote verifies it.
+_Avoid_: calling a Track with a preview but a guessed year playable.
+
+**Minimum deck size**:
+The fewest Playable tracks a Deck must hold to be offered to players: 200. A big enough room can still need more
+(the game refuses to start on too small a deck).
+_Avoid_: "activation threshold" — the old bar of 95% of a Deck's Tracks year-verified, retired once guessed
+years stopped being drawn.
 
 **Year provenance**:
 Where a Track's release year came from. Four sources vote: MusicBrainz (the recording's first release),
