@@ -23,6 +23,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/faq/faq').then((m) => m.Faq),
   },
   {
+    path: 'contact',
+    loadComponent: () => import('./features/contact/contact').then((m) => m.Contact),
+  },
+  {
     path: 'login',
     loadComponent: () => import('./features/auth/auth').then((m) => m.Auth),
   },

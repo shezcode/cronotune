@@ -282,6 +282,22 @@
     "2381111681946598764": "No",
     "1536087519743707362": "Cerrar aviso",
     "2710165956248878025": "Te has desconectado y has vuelto a unirte a la sala.",
-    "678035950571627849": "No se ha podido volver a la sala. Recarga la página para intentarlo de nuevo."
+    "678035950571627849": "No se ha podido volver a la sala. Recarga la página para intentarlo de nuevo.",
+    "7080486612606778476": "Informe de error",
+    "8429316238784832901": "Comentarios",
+    "954414678343093263": "Solicitud de retirada",
+    "6185035155992471587": "Otra cosa",
+    "78777743957964058": "Di hola",
+    "5582994934851241721": "¿Has encontrado un error, tienes una idea o necesitas que retiremos una canción? Escríbenos.",
+    "8203367621031610680": "Tu nombre",
+    "5885452247889934944": "Tema",
+    "8066608938393600549": "Mensaje",
+    "5849192610546307853": "Escribir el correo",
+    "6078144477177462670": "✓ Tu aplicación de correo debería abrirse con el mensaje listo para enviar.",
+    "7391494935128429838": " ¿Prefieres tu propia aplicación de correo? Escribe a {$START_LINK}{$INTERPOLATION}{$CLOSE_LINK}. ",
+    "1875540170962793170": " ¿Quieres informar de un error? También puedes {$START_LINK}abrir una incidencia en GitHub{$CLOSE_LINK}. ",
+    "7546235570022150987": "Escribe tu nombre.",
+    "8161597657251780256": "Escribe un mensaje.",
+    "5014055158751570272": "Ese mensaje es demasiado largo para enviarlo por correo. Acórtalo."
   }
 }

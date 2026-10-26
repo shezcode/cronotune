@@ -1,11 +1,11 @@
 import { Component } from '@angular/core';
 
 /**
- * A native text input or select with a thick border. It is marked as an error with
+ * A native text input, textarea or select with a thick border. It is marked as an error with
  * `aria-invalid="true"`, so the state screen readers hear and the one users see stay the same.
  */
 @Component({
-  selector: 'input[appInput], select[appInput]',
+  selector: 'input[appInput], select[appInput], textarea[appInput]',
   styles: `
     :host {
       box-sizing: border-box;
@@ -19,6 +19,10 @@ import { Component } from '@angular/core';
       background: var(--surface-raised);
       border: var(--border);
       border-radius: var(--radius);
+    }
+
+    :host(textarea) {
+      resize: vertical;
     }
 
     :host::placeholder {

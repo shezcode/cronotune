@@ -282,6 +282,22 @@
     "2381111681946598764": "Nope",
     "1536087519743707362": "Dismiss",
     "2710165956248878025": "You were disconnected and rejoined the room.",
-    "678035950571627849": "Could not rejoin the room. Refresh to try again."
+    "678035950571627849": "Could not rejoin the room. Refresh to try again.",
+    "7080486612606778476": "Bug report",
+    "8429316238784832901": "Feedback",
+    "954414678343093263": "Takedown request",
+    "6185035155992471587": "Something else",
+    "78777743957964058": "Say hello",
+    "5582994934851241721": "Found a bug, have an idea, or need a track taken down? Write to us.",
+    "8203367621031610680": "Your name",
+    "5885452247889934944": "Topic",
+    "8066608938393600549": "Message",
+    "5849192610546307853": "Write the email",
+    "6078144477177462670": "✓ Your email app should open with the message ready to send.",
+    "7391494935128429838": " Prefer your own email app? Write to {$START_LINK}{$INTERPOLATION}{$CLOSE_LINK}. ",
+    "1875540170962793170": " Reporting a bug? You can also {$START_LINK}open an issue on GitHub{$CLOSE_LINK}. ",
+    "7546235570022150987": "Enter your name.",
+    "8161597657251780256": "Write a message.",
+    "5014055158751570272": "That message is too long to send by email. Shorten it."
   }
 }
