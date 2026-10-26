@@ -15,8 +15,8 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  column-gap: var(--space-3);
   gap: var(--space-5);
+  column-gap: var(--space-3);
 }
 
 a {
@@ -44,6 +44,11 @@ ul {
 
 .menu-toggle {
   padding: 0 var(--space-3);
+}
+
+/* The language toggle sits at the right end: beside the menu button, or after "Play now" on wide screens. */
+app-language-picker {
+  margin-left: auto;
 }
 
 .press {
@@ -194,12 +199,5 @@ ul {
 
   .actions {
     gap: var(--space-3);
-  }
-}
-
-@media (max-width: 599px) {
-  app-language-picker {
-    order: 3;
-    flex-basis: 100%;
   }
 }

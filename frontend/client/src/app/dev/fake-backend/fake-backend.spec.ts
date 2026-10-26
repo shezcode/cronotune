@@ -693,8 +693,11 @@ describe('fake backend', () => {
       }
       await s.hub.setReady(true);
       await s.hub.startGame();
-      const first = TestBed.inject(FakeGameServer)['round']!.track;
+      const server = TestBed.inject(FakeGameServer);
+      const first = server['round']!.track;
       await s.hub.submitGuess({ title: first.title, artist: first.artist });
+      // A correct guess pays its token only at the reveal, so the skip needs one already held.
+      server['tokens'].set(s.store.myPlayerId()!, 1);
 
       await s.hub.useSkipToken();
       await s.hub.pauseGame();

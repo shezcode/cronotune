@@ -7,10 +7,11 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 To start a local development server, run:
 
 ```bash
-ng serve
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Once the server is running, open your browser and navigate to `http://localhost:4200/` (it redirects to `/en/`; see
+[Interface languages](#interface-languages)). For the fake backend, run `npm run start:fake` instead. The application will automatically reload whenever you modify any of the source files.
 
 ## Code scaffolding
 
@@ -61,18 +62,22 @@ For more information on using the Angular CLI, including detailed command refere
 ### Interface languages
 
 The UI ships in English (`/en/`) and Spanish (`/es/`), using Angular's built-in
-`@angular/localize` and separate locale builds. Choose **English / Español** in the
+`@angular/localize` and separate locale builds. Choose **EN / ES** with the toggle in the
 site header. The URL keeps the choice through navigation and refreshes; changing
-language reloads the same route, including its query parameters. Old unprefixed
-links (including room invitations) redirect to English. Both builds use the same
+language reloads the same route, including its query parameters. Unprefixed links
+(including room invitations) redirect to the locale last chosen with the toggle (the
+`hitster_locale` cookie), else the first of English/Spanish in the browser's
+`Accept-Language`, else English. Both builds use the same
 API and browser identity. The language picker is on the site pages, before joining
 a room, so switching languages does not interrupt a live turn.
 
 `npm run build` builds both production locales. The nginx config serves both SPA
-fallbacks and the shared root-relative audio/font assets. For local development,
-`npm start` serves English; `npm start -- --configuration spanish` serves Spanish.
-Switch between dev-server configurations to change language locally; the language
-links themselves target the production URL structure.
+fallbacks and the shared root-relative audio/font assets. `npm start` reproduces that
+layout locally (`scripts/serve-locales.mjs`): English on :4200 under `/en/`, Spanish on
+:4201 under `/es/`, and `proxy.locales.mjs` makes :4200 proxy `/es/` to the Spanish server
+and redirect unprefixed paths, as nginx does. Open :4200 and the language picker switches
+builds, as in production. The Spanish server runs with `prebundle: false` because both
+dev servers would otherwise overwrite the same Vite dependency cache.
 
 UI copy uses template `i18n` / `i18n-aria-label` markers and `$localize` for TypeScript
 messages. Run `npm run extract-i18n` after editing copy, then update

@@ -34,8 +34,6 @@ const LINKS = [
           >Hitster</a
         >
 
-        <app-language-picker />
-
         <nav class="wide-only nav" aria-label="Main" i18n-aria-label>
           <ul>
             @for (link of links; track link.path) {
@@ -89,6 +87,8 @@ const LINKS = [
           }
           <a appButton variant="primary" routerLink="/play" i18n>Play now</a>
         </div>
+
+        <app-language-picker />
 
         <button
           type="button"
