@@ -30,6 +30,7 @@ describe('PersonalVolume', () => {
   });
 
   it('reads 0% while muted and offers to unmute, then restores the kept level', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     const fixture = TestBed.createComponent(PersonalVolume);
     const output = TestBed.inject(AudioOutput);
