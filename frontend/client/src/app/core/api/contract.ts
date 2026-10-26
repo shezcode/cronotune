@@ -505,7 +505,7 @@ export const GameErrorCode = {
 
 export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];
 
-/** The client shows `message` and branches on no code except `SeatTakenOver`. */
+/** The client localizes display copy by `code`; `message` remains available for diagnostics. */
 export interface GameErrorEvent {
   code: GameErrorCodeValue;
   message: string;

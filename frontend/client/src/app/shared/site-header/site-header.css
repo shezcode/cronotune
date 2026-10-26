@@ -14,6 +14,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
   gap: var(--space-5);
 }
 
@@ -192,5 +194,12 @@ ul {
 
   .actions {
     gap: var(--space-3);
+  }
+}
+
+@media (max-width: 599px) {
+  app-language-picker {
+    order: 3;
+    flex-basis: 100%;
   }
 }

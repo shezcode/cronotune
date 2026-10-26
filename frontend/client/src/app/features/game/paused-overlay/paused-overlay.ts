@@ -69,11 +69,19 @@ function elapsedSince(since: string, now: number): string {
   `,
   template: `
     <section appPanel tone="yellow" size="lg" class="card" aria-labelledby="paused-title">
-      <h2 id="paused-title">Paused by the host</h2>
-      <p class="elapsed" data-testid="paused-elapsed">Paused · {{ elapsed() }}</p>
+      <h2 id="paused-title" i18n>Paused by the host</h2>
+      <p class="elapsed" data-testid="paused-elapsed" i18n>Paused · {{ elapsed() }}</p>
       @if (canResume()) {
-        <p>The game ends if it stays paused for 30 minutes.</p>
-        <button #resumeButton appButton variant="primary" type="button" data-testid="resume" (click)="resume.emit()">
+        <p i18n>The game ends if it stays paused for 30 minutes.</p>
+        <button
+          #resumeButton
+          appButton
+          variant="primary"
+          type="button"
+          data-testid="resume"
+          (click)="resume.emit()"
+          i18n
+        >
           <app-icon name="play" /> Resume
         </button>
       }
@@ -89,7 +97,9 @@ export class PausedOverlay {
   readonly resume = output<void>();
 
   private readonly now = signal(Date.now());
-  private readonly resumeButton = viewChild('resumeButton', { read: ElementRef<HTMLButtonElement> });
+  private readonly resumeButton = viewChild('resumeButton', {
+    read: ElementRef<HTMLButtonElement>,
+  });
   protected readonly elapsed = computed(() => elapsedSince(this.pausedAtUtc(), this.now()));
 
   constructor() {

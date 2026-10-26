@@ -61,7 +61,7 @@ const PHASES: Phase[] = [
 ];
 
 const SCORES = [
-  { name: 'You', from: 9, to: 10, me: true },
+  { name: $localize`You`, from: 9, to: 10, me: true },
   { name: 'Maya', from: 7, to: 7, me: false },
   { name: 'Jonas', from: 6, to: 6, me: false },
 ];
@@ -94,15 +94,20 @@ type Segment = 'place' | 'exit' | 'scores' | 'final' | 'reset';
       role="img"
       aria-label="A mystery track is placed between Dancing Queen (1976) and Hey Ya! (2003). It is Billie Jean from 1982: correct. Your score goes to 10 of 10 and you win."
       [style.--move]="moveMs() + 'ms'"
+      i18n-aria-label
     >
       <div class="cards" [class.gone]="segment() !== 'place'">
         <div class="card" [style.transform]="place(phase().abbaTop, 0, -2)">
           <span class="year">1976</span>
-          <span class="track"><b>Dancing Queen</b><span>ABBA</span></span>
+          <span class="track"
+            ><b translate="no">Dancing Queen</b><span translate="no">ABBA</span></span
+          >
         </div>
         <div class="card" [style.transform]="place(phase().outkastTop, 0, -1)">
           <span class="year">2003</span>
-          <span class="track"><b>Hey Ya!</b><span>OutKast</span></span>
+          <span class="track"
+            ><b translate="no">Hey Ya!</b><span translate="no">OutKast</span></span
+          >
         </div>
         <div
           class="card mystery-track"
@@ -111,17 +116,19 @@ type Segment = 'place' | 'exit' | 'scores' | 'final' | 'reset';
         >
           @if (phase().revealed) {
             <span class="year">1982</span>
-            <span class="track"><b>Billie Jean</b><span>Michael Jackson</span></span>
+            <span class="track"
+              ><b translate="no">Billie Jean</b><span translate="no">Michael Jackson</span></span
+            >
           } @else {
             <span class="year">?</span>
-            <span class="track"><b>Mystery track</b><span>Where does it fit?</span></span>
+            <span class="track"><b i18n>Mystery track</b><span i18n>Where does it fit?</span></span>
           }
-          <span class="stamp correct" [class.shown]="phase().revealed">✓ Correct!</span>
+          <span class="stamp correct" [class.shown]="phase().revealed" i18n>✓ Correct!</span>
         </div>
       </div>
 
       <div class="scores" [class.shown]="segment() === 'scores' || segment() === 'final'">
-        <span class="scores-tag">Scores</span>
+        <span class="scores-tag" i18n>Scores</span>
         @for (player of scores(); track player.name) {
           <div
             class="score"
@@ -139,7 +146,7 @@ type Segment = 'place' | 'exit' | 'scores' | 'final' | 'reset';
               }
             </div>
             @if (player.me) {
-              <span class="stamp win" [class.shown]="player.won">You win!</span>
+              <span class="stamp win" [class.shown]="player.won" i18n>You win!</span>
             }
           </div>
         }

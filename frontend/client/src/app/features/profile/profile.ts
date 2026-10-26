@@ -35,7 +35,7 @@ import { SiteHeader } from '../../shared/site-header/site-header';
     <app-site-header />
     <main>
       <h1>{{ auth.displayName() }}</h1>
-      <p>Your stats and match history will show up here.</p>
+      <p i18n>Your stats and match history will show up here.</p>
     </main>
     <app-site-footer />
   `,

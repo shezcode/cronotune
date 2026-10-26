@@ -16,6 +16,7 @@ import { Component, computed, input, model } from '@angular/core';
       [style.--progress]="progress() + '%'"
       [attr.aria-valuetext]="elapsed().toFixed(0) + ' of ' + duration().toFixed(0) + ' seconds'"
       (input)="seek($event)"
+      i18n-aria-label
     />
   `,
 })

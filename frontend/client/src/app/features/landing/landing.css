@@ -56,11 +56,7 @@ em {
   container-type: inline-size;
 }
 
-/*
- * One sentence per line, never wrapped, as big as the column allows. The longest line,
- * "BUILD THE TIMELINE." with its highlight padding, is 7.47em wide in Anton, so 13cqi fills
- * the column with a little slack.
- */
+/* Scale with the column and allow longer translations to wrap. */
 h1 {
   font-size: min(var(--display-xl), 13cqi);
   line-height: 0.95;
@@ -68,16 +64,17 @@ h1 {
 
 .line {
   display: block;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .keep-together {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 /* A highlighter stroke across the lower half of the word. */
 .mark {
   --mark: var(--accent-yellow);
+  box-decoration-break: clone;
   padding: 0 0.04em;
   background: linear-gradient(transparent 58%, var(--mark) 58% 92%, transparent 92%);
 }

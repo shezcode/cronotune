@@ -29,8 +29,8 @@ import {
 } from './room-code-input';
 
 const CODE_INCOMPLETE = 'code-incomplete';
-const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
-const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
+const SOMETHING_WENT_WRONG = $localize`Something went wrong. Please try again.`;
+const ROOM_UNAVAILABLE = $localize`This room is full or its game has already started.`;
 
 /** /play: split screen with "host a game" on one side and "join by code" on the other. */
 @Component({
@@ -43,9 +43,9 @@ const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
       <section class="panel host" aria-labelledby="host-heading">
         <div class="panel-body">
           <div class="intro">
-            <span class="eyebrow">Start a new room</span>
-            <h1 id="host-heading">Host a game</h1>
-            <p>
+            <span class="eyebrow" i18n>Start a new room</span>
+            <h1 id="host-heading" i18n>Host a game</h1>
+            <p i18n>
               You get a room code to share and pick the deck in the lobby. Everyone joins from their
               own phone.
             </p>
@@ -65,7 +65,7 @@ const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
             [disabled]="busy()"
             (click)="create()"
           >
-            {{ creating() ? 'Creating room…' : 'Create room' }}
+            {{ creating() ? creatingRoomLabel : createRoomLabel }}
           </button>
         </div>
       </section>
@@ -79,12 +79,12 @@ const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
       >
         <form class="panel-body" [formRoot]="joinForm">
           <div class="intro">
-            <span class="eyebrow">Got a code?</span>
-            <h2 id="join-heading">Join a game</h2>
-            <p>Ask the host for the {{ codeLength }}-character room code.</p>
+            <span class="eyebrow" i18n>Got a code?</span>
+            <h2 id="join-heading" i18n>Join a game</h2>
+            <p i18n>Ask the host for the {{ codeLength }}-character room code.</p>
           </div>
 
-          <label class="field">
+          <label class="field" i18n>
             Room code
             <app-room-code-input [formField]="joinForm.code" />
           </label>
@@ -112,6 +112,8 @@ const ROOM_UNAVAILABLE = 'This room is full or its game has already started.';
   `,
 })
 export class Play implements OnInit {
+  protected readonly creatingRoomLabel = $localize`Creating room…`;
+  protected readonly createRoomLabel = $localize`Create room`;
   /** The `code` query parameter (JOIN_CODE_PARAM) of an invite link, bound by the router. */
   readonly code = input<string>();
 
@@ -158,8 +160,8 @@ export class Play implements OnInit {
         .find((e) => e.kind === ROOM_NOT_FOUND)?.message ?? this.joinError(),
   );
   protected readonly joinLabel = computed(() => {
-    if (this.joinForm().submitting()) return 'Joining…';
-    return this.codeComplete() ? 'Join room' : 'Enter the room code';
+    if (this.joinForm().submitting()) return $localize`Joining…`;
+    return this.codeComplete() ? $localize`Join room` : $localize`Enter the room code`;
   });
 
   ngOnInit(): void {
@@ -199,13 +201,15 @@ export class Play implements OnInit {
         // A field error: it clears as soon as the code changes, and resubmitting the same code is blocked.
         return {
           kind: ROOM_NOT_FOUND,
-          message: 'No room with that code. Check it and try again.',
+          message: $localize`No room with that code. Check it and try again.`,
           fieldTree: this.joinForm.code,
         };
       }
       // The server's 409 has no body to tell "full" from "started", so both get one message.
       this.joinError.set(
-        e instanceof HttpErrorResponse && e.status === 409 ? ROOM_UNAVAILABLE : SOMETHING_WENT_WRONG,
+        e instanceof HttpErrorResponse && e.status === 409
+          ? ROOM_UNAVAILABLE
+          : SOMETHING_WENT_WRONG,
       );
     }
     return null;

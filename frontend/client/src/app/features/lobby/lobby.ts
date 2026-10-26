@@ -1,3 +1,4 @@
+import { gameErrorMessage } from '../../core/api/game-error-message';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -26,8 +27,8 @@ import { LobbyHeader } from './lobby-header';
 import { PlayerNameEditor } from './player-name-editor';
 
 const AUDIO_MODE_LABELS: Record<AudioMode, string> = {
-  AllDevices: 'every device',
-  ActivePlayerOnly: 'only the device of the player whose turn it is',
+  AllDevices: $localize`every device`,
+  ActivePlayerOnly: $localize`only the device of the player whose turn it is`,
 };
 
 /** The values the server accepts for the two numeric Room settings. */
@@ -47,11 +48,18 @@ const COPIED_MS = 1500;
     @if (session.seatLost()) {
       <main class="lobby">
         <section appPanel tone="yellow" size="lg" aria-labelledby="left-heading">
-          <h1 id="left-heading">You left the room</h1>
-          <p role="alert" data-testid="seat-lost">
+          <h1 id="left-heading" i18n>You left the room</h1>
+          <p role="alert" data-testid="seat-lost" i18n>
             You were disconnected for too long and could not get your seat back.
           </p>
-          <button appButton variant="primary" type="button" data-testid="home" (click)="home()">
+          <button
+            appButton
+            variant="primary"
+            type="button"
+            data-testid="home"
+            (click)="home()"
+            i18n
+          >
             Back home
           </button>
         </section>
@@ -59,12 +67,12 @@ const COPIED_MS = 1500;
     } @else {
       <main class="lobby">
         <header class="intro">
-          <span class="eyebrow">Lobby</span>
-          <h1>Waiting for players</h1>
+          <span class="eyebrow" i18n>Lobby</span>
+          <h1 i18n>Waiting for players</h1>
         </header>
 
-        <section class="room-code" aria-label="Room code">
-          <span class="label">Room code</span>
+        <section class="room-code" aria-label="Room code" i18n-aria-label>
+          <span class="label" i18n>Room code</span>
           <span class="code" data-testid="room-code">{{ roomCode() }}</span>
           <div class="room-code-actions">
             <button
@@ -74,7 +82,7 @@ const COPIED_MS = 1500;
               [disabled]="copying()"
               (click)="copyInvite()"
             >
-              {{ copied() ? '✓ Copied' : 'Copy code' }}
+              {{ copied() ? copiedLabel : copyCodeLabel }}
             </button>
           </div>
           <p class="copy-feedback" role="status" [class.visually-hidden]="!copyFailed()">
@@ -84,14 +92,14 @@ const COPIED_MS = 1500;
 
         <section class="section" aria-labelledby="deck-heading">
           <div class="section-head">
-            <h2 id="deck-heading">Deck</h2>
+            <h2 id="deck-heading" i18n>Deck</h2>
             @if (!store.amHost()) {
-              <span class="note">Chosen by {{ hostName() }}</span>
+              <span class="note" i18n>Chosen by {{ hostName() }}</span>
             }
           </div>
           @if (store.amHost()) {
             <div class="field">
-              <span id="deck-label" class="label">Deck to play</span>
+              <span id="deck-label" class="label" i18n>Deck to play</span>
               <div #deckWrap class="deck-picker">
                 <button
                   #deckTrigger
@@ -105,7 +113,7 @@ const COPIED_MS = 1500;
                   (keydown)="deckKey($event)"
                 >
                   <span class="deck-text">
-                    <span class="deck-name">{{ currentDeck()?.name ?? 'Loading decks…' }}</span>
+                    <span class="deck-name">{{ currentDeck()?.name ?? loadingDecksLabel }}</span>
                     @if (currentDeck(); as deck) {
                       <span class="deck-meta">{{ deckMeta(deck) }}</span>
                     }
@@ -147,15 +155,15 @@ const COPIED_MS = 1500;
 
         <section class="section" aria-labelledby="rules-heading">
           <div class="section-head">
-            <h2 id="rules-heading">Rules</h2>
+            <h2 id="rules-heading" i18n>Rules</h2>
             @if (!store.amHost()) {
-              <span class="note">Set by {{ hostName() }}</span>
+              <span class="note" i18n>Set by {{ hostName() }}</span>
             }
           </div>
           @if (store.amHost()) {
             <div class="rules">
               <div class="field" role="radiogroup" aria-labelledby="turn-duration-label">
-                <span id="turn-duration-label" class="label">Turn duration</span>
+                <span id="turn-duration-label" class="label" i18n>Turn duration</span>
                 <div class="segmented">
                   @for (seconds of turnDurations; track seconds) {
                     <button
@@ -166,6 +174,7 @@ const COPIED_MS = 1500;
                       [attr.aria-checked]="store.turnDurationSeconds() === seconds"
                       [class.selected]="store.turnDurationSeconds() === seconds"
                       (click)="setTurnDuration(seconds)"
+                      i18n
                     >
                       {{ seconds }} sec
                     </button>
@@ -174,7 +183,7 @@ const COPIED_MS = 1500;
               </div>
 
               <div class="field">
-                <span id="target-cards-label" class="label">Target cards</span>
+                <span id="target-cards-label" class="label" i18n>Target cards</span>
                 <div class="stepper" role="group" aria-labelledby="target-cards-label">
                   <button
                     type="button"
@@ -183,12 +192,13 @@ const COPIED_MS = 1500;
                     aria-label="Fewer cards"
                     [disabled]="fewerCards() === null"
                     (click)="stepTargetCards(fewerCards())"
+                    i18n-aria-label
                   >
                     −
                   </button>
                   <span class="stepper-value" aria-live="polite">
                     <span class="amount" data-testid="target-cards">{{ store.targetCards() }}</span>
-                    <span class="unit">cards</span>
+                    <span class="unit" i18n>cards</span>
                   </span>
                   <button
                     type="button"
@@ -197,6 +207,7 @@ const COPIED_MS = 1500;
                     aria-label="More cards"
                     [disabled]="moreCards() === null"
                     (click)="stepTargetCards(moreCards())"
+                    i18n-aria-label
                   >
                     +
                   </button>
@@ -204,7 +215,7 @@ const COPIED_MS = 1500;
               </div>
 
               <div class="field" role="radiogroup" aria-labelledby="audio-mode-label">
-                <span id="audio-mode-label" class="label">Music plays on</span>
+                <span id="audio-mode-label" class="label" i18n>Music plays on</span>
                 <div class="segmented">
                   @for (option of audioModes; track option.mode) {
                     <button
@@ -225,16 +236,16 @@ const COPIED_MS = 1500;
           } @else {
             <dl class="rules-card">
               <div class="rule">
-                <dt>Turn duration</dt>
-                <dd data-testid="turn-duration">{{ store.turnDurationSeconds() }}s</dd>
+                <dt i18n>Turn duration</dt>
+                <dd data-testid="turn-duration" i18n>{{ store.turnDurationSeconds() }}s</dd>
               </div>
               <div class="rule">
-                <dt>Target cards</dt>
+                <dt i18n>Target cards</dt>
                 <dd data-testid="target-cards">{{ store.targetCards() }}</dd>
               </div>
               <div class="rule wide" data-testid="audio-mode">
-                <dt>Audio mode</dt>
-                <dd>Music plays on {{ audioModeLabel() }}.</dd>
+                <dt i18n>Audio mode</dt>
+                <dd i18n>Music plays on {{ audioModeLabel() }}.</dd>
               </div>
             </dl>
           }
@@ -242,34 +253,40 @@ const COPIED_MS = 1500;
 
         <section class="section" aria-labelledby="players-heading">
           <div class="section-head">
-            <h2 id="players-heading">Players</h2>
-            <span class="note">{{ store.readyCount() }} of {{ store.players().length }} ready</span>
+            <h2 id="players-heading" i18n>Players</h2>
+            <span class="note" i18n
+              >{{ store.readyCount() }} of {{ store.players().length }} ready</span
+            >
           </div>
           <ul>
             @for (p of store.players(); track p.playerId) {
               <li data-testid="player" [class.offline]="!p.isConnected">
                 <div class="player">
-                  <span class="avatar" aria-hidden="true" [class.me]="p.playerId === store.myPlayerId()">
+                  <span
+                    class="avatar"
+                    aria-hidden="true"
+                    [class.me]="p.playerId === store.myPlayerId()"
+                  >
                     {{ initialOf(p.displayName) }}
                   </span>
                   <span class="player-text">
                     <span class="player-name">
                       {{ p.displayName }}
                       @if (p.playerId === store.myPlayerId()) {
-                        <span class="you">(you)</span>
+                        <span class="you" i18n>(you)</span>
                       }
                     </span>
                     @if (p.playerId === store.host()) {
-                      <span class="eyebrow">Host</span>
+                      <span class="eyebrow" i18n>Host</span>
                     }
                     @if (!p.isConnected) {
-                      <span class="eyebrow">(offline)</span>
+                      <span class="eyebrow" i18n>(offline)</span>
                     }
                   </span>
                   @if (p.isReady) {
-                    <span class="tag ready">✓ Ready</span>
+                    <span class="tag ready" i18n>✓ Ready</span>
                   } @else {
-                    <span class="tag">… Waiting</span>
+                    <span class="tag" i18n>… Waiting</span>
                   }
                 </div>
                 @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
@@ -282,7 +299,7 @@ const COPIED_MS = 1500;
           </ul>
         </section>
 
-        <section class="actions" aria-label="Actions">
+        <section class="actions" aria-label="Actions" i18n-aria-label>
           @if (!store.amHost()) {
             <button
               type="button"
@@ -294,7 +311,7 @@ const COPIED_MS = 1500;
             >
               {{ amReady() ? "✓ I'm ready" : 'Mark me ready' }}
             </button>
-            <p class="waiting">Waiting for {{ hostName() }} to start the game.</p>
+            <p class="waiting" i18n>Waiting for {{ hostName() }} to start the game.</p>
           } @else {
             <button
               type="button"
@@ -304,7 +321,7 @@ const COPIED_MS = 1500;
               [disabled]="!store.canStart()"
               (click)="start()"
             >
-              {{ store.canStart() ? 'Start game' : "Start when everyone's ready" }}
+              {{ store.canStart() ? startGameLabel : "Start when everyone's ready" }}
             </button>
           }
         </section>
@@ -317,6 +334,10 @@ const COPIED_MS = 1500;
   `,
 })
 export class Lobby implements OnInit {
+  protected readonly copiedLabel = $localize`✓ Copied`;
+  protected readonly copyCodeLabel = $localize`Copy code`;
+  protected readonly loadingDecksLabel = $localize`Loading decks…`;
+  protected readonly startGameLabel = $localize`Start game`;
   readonly roomCode = input.required<string>();
 
   protected readonly store = inject(GameStore);
@@ -356,7 +377,9 @@ export class Lobby implements OnInit {
     () => TARGET_CARDS.find((n) => n > this.store.targetCards()) ?? null,
   );
   protected readonly hostName = computed(
-    () => this.store.players().find((p) => p.playerId === this.store.host())?.displayName ?? 'the host',
+    () =>
+      this.store.players().find((p) => p.playerId === this.store.host())?.displayName ??
+      $localize`the host`,
   );
   protected readonly error = signal<string | null>(null);
   protected readonly amReady = computed(
@@ -383,14 +406,14 @@ export class Lobby implements OnInit {
     this.copyFeedback.set(null);
     try {
       await navigator.clipboard.writeText(this.invite());
-      this.copyFeedback.set('Invite copied to clipboard.');
+      this.copyFeedback.set($localize`Invite copied to clipboard.`);
       this.copied.set(true);
       clearTimeout(this.copiedTimer);
       this.copiedTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
     } catch {
       this.copyFailed.set(true);
       this.copyFeedback.set(
-        'Could not copy the invite. Select the room code above and copy it manually.',
+        $localize`Could not copy the invite. Select the room code above and copy it manually.`,
       );
     } finally {
       this.copying.set(false);
@@ -400,7 +423,7 @@ export class Lobby implements OnInit {
   /** The room code plus a link to the join screen with it filled in, on this origin (ADR-0009). */
   private invite(): string {
     const code = this.roomCode();
-    return `Join my Hitster game! Code: ${code} — ${joinLink(this.document.location.origin, code)}`;
+    return $localize`Join my Hitster game! Code: ${code} — ${joinLink(this.document.location.origin, code)}`;
   }
 
   protected initialOf(name: string): string {
@@ -408,7 +431,7 @@ export class Lobby implements OnInit {
   }
 
   protected deckMeta(deck: DeckDto): string {
-    return `${deck.trackCount} songs · ${deck.region}`;
+    return $localize`${deck.trackCount}:count: songs · ${deck.region}:region:`;
   }
 
   protected toggleReady(): Promise<void> {
@@ -486,13 +509,13 @@ export class Lobby implements OnInit {
       await this.session.join(this.roomCode());
     } catch (e) {
       if (!(e instanceof HttpErrorResponse)) {
-        this.error.set('Could not connect to the game server. Refresh to try again.');
+        this.error.set($localize`Could not connect to the game server. Refresh to try again.`);
         return;
       }
       this.error.set(
         e.status === 404
-          ? 'Room not found. It may have closed.'
-          : 'Could not load the lobby. Refresh to try again.',
+          ? $localize`Room not found. It may have closed.`
+          : $localize`Could not load the lobby. Refresh to try again.`,
       );
     }
   }
@@ -501,7 +524,7 @@ export class Lobby implements OnInit {
     try {
       this.decks.set(await this.rooms.decks());
     } catch {
-      this.error.set('Could not load the decks. Refresh to try again.');
+      this.error.set($localize`Could not load the decks. Refresh to try again.`);
     }
   }
 
@@ -513,11 +536,11 @@ export class Lobby implements OnInit {
       // A refusal reaches the caller as a GameError before the invocation completes.
       const failure = this.store.lastError();
       if (failure) {
-        this.error.set(failure.message);
+        this.error.set(gameErrorMessage(failure.code));
         this.store.clearError();
       }
     } catch {
-      this.error.set('Could not reach the game server. Try again.');
+      this.error.set($localize`Could not reach the game server. Try again.`);
     }
   }
 }

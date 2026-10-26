@@ -14,13 +14,15 @@ import { GameStore } from '../../state/game.store';
   template: `
     <header class="lobby-header">
       <div class="bar">
-        <a class="wordmark press" routerLink="/" aria-label="Hitster home">Hitster</a>
+        <a class="wordmark press" routerLink="/" aria-label="Hitster home" i18n i18n-aria-label
+          >Hitster</a
+        >
 
         <div class="status" role="status">
           <span class="visually-hidden">{{ statusLabel() }}</span>
           <div class="ready" aria-hidden="true">
             <div class="ready-row">
-              <span class="label">Ready</span>
+              <span class="label" i18n>Ready</span>
               <span class="count">{{ ready() }}/{{ seats() }}</span>
             </div>
             <div class="meter">
@@ -46,19 +48,20 @@ import { GameStore } from '../../state/game.store';
             aria-controls="lobby-menu"
             [attr.aria-expanded]="open()"
             (click)="open.update((o) => !o)"
+            i18n-aria-label
           >
             <span aria-hidden="true">{{ open() ? '✕' : '☰' }}</span>
           </button>
           @if (open()) {
-            <ul id="lobby-menu" class="menu" aria-label="Lobby">
+            <ul id="lobby-menu" class="menu" aria-label="Lobby" i18n-aria-label>
               <li>
                 <!-- A new tab, so the lobby stays put and still follows the game starting. -->
-                <a routerLink="/rules" target="_blank" rel="noopener" (click)="close()"
+                <a routerLink="/rules" target="_blank" rel="noopener" (click)="close()" i18n
                   >How to play<span class="visually-hidden"> (opens in a new tab)</span></a
                 >
               </li>
               <li>
-                <button type="button" class="danger" data-testid="leave" (click)="leaveRoom()">
+                <button type="button" class="danger" data-testid="leave" (click)="leaveRoom()" i18n>
                   <span aria-hidden="true">✕</span> Leave room
                 </button>
               </li>
@@ -84,7 +87,7 @@ export class LobbyHeader {
     Array.from({ length: this.seats() }, (_, i) => i < this.ready()),
   );
   protected readonly statusLabel = computed(
-    () => `${this.ready()} of ${this.seats()} players ready.`,
+    () => $localize`${this.ready()}:ready: of ${this.seats()}:seats: players ready.`,
   );
 
   protected close(refocus = false): void {
