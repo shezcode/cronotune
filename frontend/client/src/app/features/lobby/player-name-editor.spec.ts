@@ -104,7 +104,7 @@ describe('PlayerNameEditor', () => {
     await s.fixture.whenStable();
     expect(s.names.preferred()).toBe('Previous');
     expect(s.input.value).toBe('New name');
-    expect(s.el.querySelector('[role="alert"]')?.textContent).toContain('Name rejected.');
+    expect(s.el.querySelector('[role="alert"]')?.textContent).toContain('Use 2–32 characters for your display name.');
     expect(s.button.disabled).toBe(false);
     s.button.click();
     await s.fixture.whenStable();

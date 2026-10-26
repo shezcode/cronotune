@@ -16,7 +16,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
   styleUrl: './guess-panel.css',
   template: `
     <form appPanel class="guess" (submit)="$event.preventDefault(); submit()">
-      <label for="guess-title">Title</label>
+      <label for="guess-title" i18n>Title</label>
       <input
         appInput
         id="guess-title"
@@ -27,7 +27,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
         [value]="title()"
         (input)="title.set(valueOf($event))"
       />
-      <label for="guess-artist">Artist</label>
+      <label for="guess-artist" i18n>Artist</label>
       <input
         appInput
         id="guess-artist"
@@ -45,6 +45,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
           type="submit"
           data-testid="submit-guess"
           [disabled]="!canGuess() || !hasText()"
+          i18n
         >
           Submit guess
         </button>
@@ -54,6 +55,7 @@ import { SubmitGuessArgs } from '../../../core/api/contract';
           data-testid="skip"
           [disabled]="!canSkip()"
           (click)="skip.emit()"
+          i18n
         >
           Skip track ({{ tokens() }} 🪙)
         </button>

@@ -1,3 +1,4 @@
+import { gameErrorMessage } from '../../../core/api/game-error-message';
 import {
   afterRenderEffect,
   Component,
@@ -62,22 +63,30 @@ const RESULTS_DELAY_MS = 3000;
   template: `
     <app-game-header (leave)="leave()" />
     <main class="board">
-      <h1>Round {{ store.roundState()?.roundNumber ?? '–' }}</h1>
+      <h1 i18n>Round {{ store.roundState()?.roundNumber ?? '–' }}</h1>
 
       <div class="controls">
         <div role="status">
           @if (reconnecting()) {
-            <span appBadge tone="yellow" data-testid="reconnecting">Reconnecting…</span>
+            <span appBadge tone="yellow" data-testid="reconnecting" i18n>Reconnecting…</span>
           }
           @if (store.pausedAt()) {
-            <span class="visually-hidden">The host paused the game.</span>
+            <span class="visually-hidden" i18n>The host paused the game.</span>
           }
         </div>
         @if (store.lastReveal(); as reveal) {
           <app-reveal [reveal]="reveal" [players]="store.players()" />
         }
         @if (canPause()) {
-          <button #pauseButton appButton type="button" class="pause" data-testid="pause" (click)="pause()">
+          <button
+            #pauseButton
+            appButton
+            type="button"
+            class="pause"
+            data-testid="pause"
+            (click)="pause()"
+            i18n
+          >
             <app-icon name="pause" /> Pause
           </button>
         }
@@ -120,21 +129,25 @@ const RESULTS_DELAY_MS = 3000;
         <app-result-bar [reveal]="store.lastReveal()" />
       </app-timeline>
 
-      <ul appPanel class="scoreboard" data-testid="scoreboard" aria-label="Players">
+      <ul appPanel class="scoreboard" data-testid="scoreboard" aria-label="Players" i18n-aria-label>
         @for (p of store.players(); track p.playerId) {
           <li [class.offline]="!p.isConnected">
             <strong>{{ p.displayName }}</strong>
-            <span appBadge tone="cyan">{{ store.timelineOf(p.playerId).length }} cards</span>
+            <span appBadge tone="cyan" i18n>{{ store.timelineOf(p.playerId).length }} cards</span>
             <span>{{ store.tokensOf(p.playerId) }} 🪙</span>
             @if (!p.isConnected) {
-              <span class="connection">Offline</span>
+              <span class="connection" i18n>Offline</span>
             }
           </li>
         }
       </ul>
 
       @if (store.pausedAt(); as pausedAt) {
-        <app-paused-overlay [pausedAtUtc]="pausedAt" [canResume]="store.amHost()" (resume)="resume()" />
+        <app-paused-overlay
+          [pausedAtUtc]="pausedAt"
+          [canResume]="store.amHost()"
+          (resume)="resume()"
+        />
       }
 
       @if (devPanel) {
@@ -170,9 +183,14 @@ export class GameBoard implements OnInit {
   protected readonly shown = computed(() => {
     const me = this.store.myPlayerId();
     const active = this.store.roundState()?.activePlayerId;
-    if (active === undefined || active === me) return { playerId: me, ownerName: null, watching: false };
+    if (active === undefined || active === me)
+      return { playerId: me, ownerName: null, watching: false };
     const player = this.store.players().find((p) => p.playerId === active);
-    return { playerId: active, ownerName: player?.displayName ?? 'Another player', watching: true };
+    return {
+      playerId: active,
+      ownerName: player?.displayName ?? $localize`Another player`,
+      watching: true,
+    };
   });
   /**
    * Where the Round's Track went, the same for everyone, the placer included: `PlacementLocked`'s gap, kept
@@ -221,7 +239,7 @@ export class GameBoard implements OnInit {
     effect(() => {
       const error = this.store.lastError();
       if (!error) return;
-      this.toasts.show(error.message, { kind: 'error' });
+      this.toasts.show(gameErrorMessage(error.code), { kind: 'error' });
       this.store.clearError();
       this.placing.set(false);
     });
@@ -276,7 +294,7 @@ export class GameBoard implements OnInit {
       await this.hub.submitPlacement(zone);
     } catch {
       this.placing.set(false);
-      this.toastNotSent('Your placement was not sent. Try again.');
+      this.toastNotSent($localize`Your placement was not sent. Try again.`);
     }
   }
 
@@ -294,7 +312,7 @@ export class GameBoard implements OnInit {
       await this.hub.submitGuess(guess);
     } catch {
       this.store.noteGuessUnsent();
-      this.toastNotSent('Your guess was not sent. Try again.');
+      this.toastNotSent($localize`Your guess was not sent. Try again.`);
     }
   }
 
@@ -302,7 +320,7 @@ export class GameBoard implements OnInit {
     try {
       await this.hub.pauseGame();
     } catch {
-      this.toastNotSent('Your pause was not sent. Try again.');
+      this.toastNotSent($localize`Your pause was not sent. Try again.`);
     }
   }
 
@@ -310,7 +328,7 @@ export class GameBoard implements OnInit {
     try {
       await this.hub.resumeGame();
     } catch {
-      this.toastNotSent('Your resume was not sent. Try again.');
+      this.toastNotSent($localize`Your resume was not sent. Try again.`);
     }
   }
 
@@ -318,7 +336,7 @@ export class GameBoard implements OnInit {
     try {
       await this.hub.useSkipToken();
     } catch {
-      this.toastNotSent('Your skip was not sent. Try again.');
+      this.toastNotSent($localize`Your skip was not sent. Try again.`);
     }
   }
 
@@ -345,7 +363,7 @@ export class GameBoard implements OnInit {
       // The store learns my seat id only from the REST join response; JoinRoom is idempotent on it.
       await this.session.join(this.roomCode());
     } catch {
-      this.toasts.show('Could not connect to the game server.', { kind: 'error' });
+      this.toasts.show($localize`Could not connect to the game server.`, { kind: 'error' });
     }
   }
 }

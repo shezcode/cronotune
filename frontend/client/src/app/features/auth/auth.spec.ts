@@ -188,7 +188,7 @@ describe('Auth', () => {
     await type('auth-email', 'ann@example.c');
     await type('auth-password', 'Hunter22');
     await submit();
-    expect(alerts()).toContain("✕ Email 'ann@example.c' is invalid.");
+    expect(alerts()).toContain('✕ Check your account details and password requirements.');
     expect(auth.login).not.toHaveBeenCalled();
   });
 

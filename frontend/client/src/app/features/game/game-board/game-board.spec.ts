@@ -687,12 +687,12 @@ describe('GameBoard', () => {
     expect(el.querySelector('[data-testid="scoreboard"]')?.textContent).toContain('BOT');
   });
 
-  it('shows GameError messages in a toast and clears them', async () => {
+  it('shows localized GameError messages in a toast and clears them', async () => {
     const { toasts, store, emit, settle } = await setup();
     emit('GameError', { code: GameErrorCode.NotYourTurn, message: 'Not your turn' });
     await settle();
 
-    expect(toasts.show).toHaveBeenCalledWith('Not your turn', { kind: 'error' });
+    expect(toasts.show).toHaveBeenCalledWith('It is not your turn.', { kind: 'error' });
     expect(store.lastError()).toBeNull();
   });
 

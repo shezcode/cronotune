@@ -13,7 +13,7 @@ import { RoundResolvedEvent } from '../../../core/api/contract';
     @if (reveal(); as r) {
       <div class="bar" data-testid="result-bar" [attr.data-outcome]="r.outcome" aria-hidden="true">
         <p class="verdict">
-          <span>{{ r.outcome === 'Correct' ? '✓ Correct' : '✗ Incorrect' }}</span>
+          <span>{{ r.outcome === 'Correct' ? correctLabel : incorrectLabel }}</span>
           <span class="year">{{ r.track.releaseYear }}</span>
         </p>
         <p class="track" translate="no">{{ r.track.title }} – {{ r.track.artist }}</p>
@@ -22,5 +22,7 @@ import { RoundResolvedEvent } from '../../../core/api/contract';
   `,
 })
 export class ResultBar {
+  protected readonly correctLabel = $localize`✓ Correct`;
+  protected readonly incorrectLabel = $localize`✗ Incorrect`;
   readonly reveal = input.required<RoundResolvedEvent | null>();
 }

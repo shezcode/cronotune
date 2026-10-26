@@ -25,20 +25,22 @@ import { PlayerDto, RoundResolvedEvent } from '../../../core/api/contract';
             [verdict]="r.outcome === 'Correct' ? 'correct' : 'wrong'"
           />
           <span class="outcome-text">{{
-            r.outcome === 'Correct' ? '✓ Correct' : '✗ Incorrect'
+            r.outcome === 'Correct' ? correctLabel : incorrectLabel
           }}</span>
         </p>
         @if (winnerName(); as name) {
-          <p class="award">{{ name }} keeps the card</p>
+          <p class="award" i18n>{{ name }} keeps the card</p>
         }
         @if (r.tokenAwarded) {
-          <p class="award" data-testid="token">🪙 Token earned for naming the track!</p>
+          <p class="award" data-testid="token" i18n>🪙 Token earned for naming the track!</p>
         }
       </section>
     }
   `,
 })
 export class Reveal {
+  protected readonly correctLabel = $localize`✓ Correct`;
+  protected readonly incorrectLabel = $localize`✗ Incorrect`;
   readonly reveal = input.required<RoundResolvedEvent | null>();
   readonly players = input.required<readonly PlayerDto[]>();
 

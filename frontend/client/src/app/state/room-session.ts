@@ -95,13 +95,17 @@ export class RoomSession {
       if (this.refusedWhileRecovering) {
         this.markSeatLost();
       } else {
-        this.toasts.show('You were disconnected and rejoined the room.', { kind: 'notice' });
+        this.toasts.show($localize`You were disconnected and rejoined the room.`, {
+          kind: 'notice',
+        });
       }
     } catch (e) {
       if (e instanceof HttpErrorResponse && (e.status === 404 || e.status === 409)) {
         this.markSeatLost();
       } else {
-        this.toasts.show('Could not rejoin the room. Refresh to try again.', { kind: 'error' });
+        this.toasts.show($localize`Could not rejoin the room. Refresh to try again.`, {
+          kind: 'error',
+        });
       }
     } finally {
       this.recovering = false;
@@ -109,7 +113,8 @@ export class RoomSession {
   }
 
   private onPageOf(code: RoomCode): boolean {
-    const [page, room] = this.router.parseUrl(this.router.url).root.children['primary']?.segments ?? [];
+    const [page, room] =
+      this.router.parseUrl(this.router.url).root.children['primary']?.segments ?? [];
     return ROOM_PAGES.has(page?.path) && room?.path === code;
   }
 

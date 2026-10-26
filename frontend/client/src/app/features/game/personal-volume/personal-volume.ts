@@ -18,12 +18,12 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
       class="mute"
       [class.muted]="!output.audible()"
       (click)="output.toggleMute()"
-      [attr.aria-label]="output.audible() ? 'Mute audio' : 'Unmute audio'"
+      [attr.aria-label]="output.audible() ? muteAudioLabel : unmuteAudioLabel"
     >
       <app-icon [name]="output.audible() ? 'sound' : 'muted'" />
     </button>
     <label>
-      <span class="caption"><span class="visually-hidden">Personal </span>volume</span>
+      <span class="caption" i18n><span class="visually-hidden">Personal </span>volume</span>
       <span class="level" aria-hidden="true">{{ level() }}%</span>
       <input
         #slider
@@ -159,6 +159,8 @@ import { AudioOutput } from '../../../core/audio/audio-output.service';
   `,
 })
 export class PersonalVolume {
+  protected readonly muteAudioLabel = $localize`Mute audio`;
+  protected readonly unmuteAudioLabel = $localize`Unmute audio`;
   /** Sits flush under the audio player, sharing its border. */
   readonly attached = input(false);
 

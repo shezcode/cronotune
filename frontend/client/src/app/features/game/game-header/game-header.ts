@@ -14,7 +14,9 @@ import { GameStore } from '../../../state/game.store';
   template: `
     <header class="game-header">
       <div class="bar">
-        <a class="wordmark press" routerLink="/" aria-label="Hitster home">Hitster</a>
+        <a class="wordmark press" routerLink="/" aria-label="Hitster home" i18n i18n-aria-label
+          >Hitster</a
+        >
 
         <div class="status" role="status">
           <span class="visually-hidden">{{ statusLabel() }}</span>
@@ -23,7 +25,7 @@ import { GameStore } from '../../../state/game.store';
               <span class="avatar" [class.mine]="myTurn()">{{ initial }}</span>
             }
             <div class="turn-text">
-              <span class="label">Turn</span>
+              <span class="label" i18n>Turn</span>
               <span class="turn-name" data-testid="turn-name">{{ turnText() }}</span>
             </div>
           </div>
@@ -44,19 +46,20 @@ import { GameStore } from '../../../state/game.store';
             aria-controls="game-menu"
             [attr.aria-expanded]="open()"
             (click)="open.update((o) => !o)"
+            i18n-aria-label
           >
             <span aria-hidden="true">{{ open() ? '✕' : '☰' }}</span>
           </button>
           @if (open()) {
-            <ul id="game-menu" class="menu" aria-label="Game">
+            <ul id="game-menu" class="menu" aria-label="Game" i18n-aria-label>
               <li>
                 <!-- A new tab, so the game stays put and the player keeps their seat and the clock. -->
-                <a routerLink="/rules" target="_blank" rel="noopener" (click)="close()"
+                <a routerLink="/rules" target="_blank" rel="noopener" (click)="close()" i18n
                   >How to play<span class="visually-hidden"> (opens in a new tab)</span></a
                 >
               </li>
               <li>
-                <button type="button" class="danger" data-testid="leave" (click)="leaveGame()">
+                <button type="button" class="danger" data-testid="leave" (click)="leaveGame()" i18n>
                   <span aria-hidden="true">✕</span> Leave game
                 </button>
               </li>
@@ -89,12 +92,12 @@ export class GameHeader {
     () => this.activeName()?.trim()[0]?.toUpperCase() ?? null,
   );
   protected readonly turnText = computed(() =>
-    this.myTurn() ? 'Your turn' : (this.activeName() ?? '–'),
+    this.myTurn() ? $localize`Your turn` : (this.activeName() ?? '–'),
   );
   protected readonly statusLabel = computed(() => {
-    if (this.myTurn()) return 'Your turn.';
+    if (this.myTurn()) return $localize`Your turn.`;
     const name = this.activeName();
-    return name ? `${name}'s turn.` : '';
+    return name ? $localize`${name}:name:'s turn.` : '';
   });
 
   protected close(refocus = false): void {

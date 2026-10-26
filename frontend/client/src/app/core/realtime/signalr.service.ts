@@ -206,7 +206,9 @@ export class SignalrService {
    */
   private heldBySomeoneElse(): boolean {
     const identityId = this.auth.currentPlayerId();
-    return (this.connection !== null || this.currentRoom !== null) && this.connectedAs !== identityId;
+    return (
+      (this.connection !== null || this.currentRoom !== null) && this.connectedAs !== identityId
+    );
   }
 
   private resumeWhenVisible(): void {
@@ -237,7 +239,7 @@ export class SignalrService {
   }
 
   private async send(method: string, ...args: unknown[]): Promise<void> {
-    if (!this.connection) throw new Error('Not connected to the game hub');
+    if (!this.connection) throw new Error($localize`Not connected to the game hub`);
     await this.connection.invoke(method, ...args);
   }
 }

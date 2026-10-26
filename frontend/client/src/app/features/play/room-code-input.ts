@@ -50,6 +50,7 @@ export function normaliseRoomCode(raw: string): string {
       [disabled]="disabled()"
       [value]="value()"
       (input)="onInput($event)"
+      i18n-placeholder
     />
   `,
 })
@@ -58,7 +59,9 @@ export class RoomCodeInput implements FormValueControl<string> {
   readonly disabled = input(false);
   readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
 
-  protected readonly notFound = computed(() => this.errors().some((e) => e.kind === ROOM_NOT_FOUND));
+  protected readonly notFound = computed(() =>
+    this.errors().some((e) => e.kind === ROOM_NOT_FOUND),
+  );
 
   protected onInput(event: Event): void {
     const field = event.target as HTMLInputElement;

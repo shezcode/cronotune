@@ -53,7 +53,7 @@ export type ToastKind = 'error' | 'notice';
   template: `
     <app-icon [name]="kind() === 'error' ? 'cross' : 'dot'" />
     <p>{{ message() }}</p>
-    <button type="button" (click)="dismissed.emit()">Dismiss</button>
+    <button type="button" (click)="dismissed.emit()" i18n>Dismiss</button>
   `,
 })
 export class Toast {
