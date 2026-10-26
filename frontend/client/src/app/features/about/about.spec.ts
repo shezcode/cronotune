@@ -35,6 +35,9 @@ describe('About', () => {
     const el = await render();
     const section = el.querySelector('main section[aria-labelledby="years-heading"]')!;
     expect(section.textContent).toContain('MusicBrainz, Wikidata, Spotify and Deezer');
+    expect(section.textContent).toContain(
+      'agree within a year, one of them is MusicBrainz or Wikidata',
+    );
   });
 
   it('says it is independent and not affiliated', async () => {

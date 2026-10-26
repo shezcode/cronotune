@@ -35,7 +35,10 @@ import { Panel } from '../../shared/ui/panel/panel';
 
       <section aria-labelledby="decks-heading">
         <h2 id="decks-heading" i18n>The decks</h2>
-        <p i18n>Three curated decks ship with the game. The host picks one in the lobby.</p>
+        <p i18n>
+          Three curated decks ship with the game, and a Mix pools every deck of a language. The host
+          picks one in the lobby.
+        </p>
         <ul class="decks">
           <li appPanel tone="cyan">Cronotune Español</li>
           <li appPanel tone="lime">Cronotune US</li>
@@ -47,17 +50,18 @@ import { Panel } from '../../shared/ui/panel/panel';
         <h2 id="years-heading" i18n>How years are verified</h2>
         <p i18n>
           Only tracks with a verified release year are ever played. Each year is checked against
-          MusicBrainz, Wikidata, Spotify and Deezer, and counts as verified when at least two
-          sources agree and none dates the track earlier. A human correction always wins.
+          MusicBrainz, Wikidata, Spotify and Deezer. It counts as verified when at least two sources
+          agree within a year, one of them is MusicBrainz or Wikidata, and none dates the track
+          earlier. A human correction always wins.
         </p>
       </section>
 
       <section aria-labelledby="independent-heading">
         <h2 id="independent-heading" i18n>An independent project</h2>
         <p i18n>
-          Cronotune is a small independent project, made for fun and not for profit. It is not
-          affiliated with, or endorsed by, Spotify, Deezer, MusicBrainz, Wikidata or any commercial
-          music game. Previews are streamed from Deezer and never stored.
+          Cronotune is a small independent project. You can join a room as a guest, no account
+          needed. It is not affiliated with, or endorsed by, Spotify, Deezer, MusicBrainz, Wikidata
+          or any commercial music game. Previews are streamed from Deezer and never stored.
         </p>
       </section>
 

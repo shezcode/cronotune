@@ -290,11 +290,11 @@
     "5156047489151158244": "En desarrollo",
     "6673444161594154501": " Cronotune está en pleno desarrollo. Espera fallos, asperezas y cambios de una visita a otra. Las salas y las partidas pueden reiniciarse sin previo aviso, así que no cuentes con que una partida sobreviva a una actualización. Si algo falla, gracias por tu paciencia. ",
     "4002025115117646558": "Los mazos",
-    "7381712903254108022": "El juego incluye tres mazos seleccionados. Quien organiza elige uno en la sala.",
+    "8908613284747574377": " El juego incluye tres mazos seleccionados, y un Mix reúne todos los mazos de un idioma. Quien organiza elige uno en la sala. ",
     "6576359697032614602": "Cómo se verifican los años",
-    "3273277507203596644": " Solo se reproducen canciones con un año de lanzamiento verificado. Cada año se contrasta con MusicBrainz, Wikidata, Spotify y Deezer, y se da por verificado cuando al menos dos fuentes coinciden y ninguna data la canción antes. Una corrección humana siempre prevalece. ",
+    "8247106053416528980": " Solo se reproducen canciones con un año de lanzamiento verificado. Cada año se contrasta con MusicBrainz, Wikidata, Spotify y Deezer. Se da por verificado cuando al menos dos fuentes coinciden con un año de diferencia como máximo, una de ellas es MusicBrainz o Wikidata y ninguna data la canción antes. Una corrección humana siempre prevalece. ",
     "736815850308143734": "Un proyecto independiente",
-    "6133251238753589476": " Cronotune es un pequeño proyecto independiente, hecho por diversión y sin ánimo de lucro. No está afiliado ni respaldado por Spotify, Deezer, MusicBrainz, Wikidata ni ningún juego musical comercial. Las vistas previas se transmiten desde Deezer y nunca se guardan. ",
+    "1677936500828708382": " Cronotune es un pequeño proyecto independiente. Puedes unirte a una sala como invitado, sin necesidad de cuenta. No está afiliado ni respaldado por Spotify, Deezer, MusicBrainz, Wikidata ni ningún juego musical comercial. Las vistas previas se transmiten desde Deezer y nunca se guardan. ",
     "6970511984390235473": "Cuando quieras",
     "3160037159304158888": "Empieza tu línea del tiempo."
   }
