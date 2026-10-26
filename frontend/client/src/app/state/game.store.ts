@@ -14,6 +14,7 @@ import {
   PlayerId,
   RoundResolvedEvent,
 } from '../core/api/contract';
+import { ServerClock } from '../core/realtime/server-clock';
 import { SignalrService } from '../core/realtime/signalr.service';
 
 export type GamePhase = 'lobby' | 'awaitingPlacement' | 'placementLocked' | 'revealed' | 'ended';
@@ -54,6 +55,8 @@ const byTurnOrder = (players: readonly PlayerDto[]): PlayerDto[] =>
 @Service()
 export class GameStore {
   private readonly hub = inject(SignalrService);
+  /** Kept in step with the server's by every event that stamps `serverNowUtc`, so countdowns use its time. */
+  private readonly clock = inject(ServerClock);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly _players = signal<PlayerDto[]>([]);
@@ -193,6 +196,7 @@ export class GameStore {
       this._returnedToLobby.set(false);
     });
     on(this.hub.on('TurnStarted'), (e) => {
+      this.clock.sync(e.serverNowUtc);
       this._round.set(roundOf(e));
       this._audioToken.set(null);
       this.clearTurnMemory();
@@ -202,6 +206,7 @@ export class GameStore {
     });
     on(this.hub.on('AudioReady'), (e) => this._audioToken.set(e.audioToken));
     on(this.hub.on('DeadlineChanged'), (e) => {
+      this.clock.sync(e.serverNowUtc);
       // A skip restarts the clock on the same turn; with no open turn there is no clock to restart.
       const round = this._round();
       if (round && this._phase() === 'awaitingPlacement') {
@@ -209,6 +214,7 @@ export class GameStore {
       }
     });
     on(this.hub.on('GamePaused'), (e) => {
+      this.clock.sync(e.serverNowUtc);
       this._pausedAt.set(e.pausedAtUtc);
       // The preview stops; Resume sends a fresh token that plays it again from the start.
       this._audioToken.set(null);
@@ -242,6 +248,7 @@ export class GameStore {
       this._phase.set('ended');
     });
     on(this.hub.on('GameState'), (e) => {
+      this.clock.sync(e.serverNowUtc);
       // The snapshot has no phase: once GameEnded arrived it cannot say anything the result does not.
       if (this._phase() === 'ended') return;
       // A lobby snapshot (spec §7.6): nobody holds a card before the game deals them. A game this store

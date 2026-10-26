@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ServerClock } from '../../../core/realtime/server-clock';
 import { Countdown } from './countdown';
 
 @Component({ imports: [Countdown], template: `<app-countdown [deadlineUtc]="deadline()" />` })
@@ -11,8 +12,10 @@ describe('Countdown', () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') }));
   afterEach(() => vi.useRealTimers());
 
-  async function setup(deadline: string | null) {
+  /** `serverNowUtc`: what the server said the time was, for a device clock that is off. */
+  async function setup(deadline: string | null, serverNowUtc?: string) {
     TestBed.configureTestingModule({ imports: [Host] });
+    if (serverNowUtc) TestBed.inject(ServerClock).sync(serverNowUtc);
     const fixture = TestBed.createComponent(Host);
     fixture.componentInstance.deadline.set(deadline);
     fixture.detectChanges();
@@ -57,6 +60,21 @@ describe('Countdown', () => {
     const { fixture } = await setup('2026-01-01T00:00:45Z');
     fixture.destroy();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("counts on the server's clock when the device's is ahead of it", async () => {
+    const { fixture, text } = await setup('2025-12-31T23:59:45Z', '2025-12-31T23:59:00Z');
+    expect(text()).toBe('45');
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    fixture.detectChanges();
+
+    expect(text()).toBe('35');
+  });
+
+  it("counts on the server's clock when the device's is behind it", async () => {
+    const { text } = await setup('2026-01-01T00:00:45Z', '2026-01-01T00:00:30Z');
+    expect(text()).toBe('15');
   });
 });
 
@@ -121,5 +139,49 @@ describe('Countdown bar', () => {
 
     await tick(4_000);
     expect(bar().dataset['level']).toBe('danger');
+  });
+
+  it("drains on the server's clock when the device's is ahead of it", async () => {
+    TestBed.inject(ServerClock).sync('2025-12-31T23:59:00Z');
+    const { bar, tick } = setup('2025-12-31T23:59:30Z', 40);
+    expect(bar().style.width).toBe('75%');
+    expect(bar().dataset['level']).toBe('calm');
+
+    await tick(25_000);
+
+    expect(bar().dataset['level']).toBe('danger');
+  });
+
+  describe("on a device clock 30 seconds behind the server's", () => {
+    beforeEach(() => TestBed.inject(ServerClock).sync('2026-01-01T00:00:30Z'));
+
+    it('drains with the time the server says is left', async () => {
+      const { bar, tick } = setup('2026-01-01T00:01:00Z', 40);
+      expect(bar().style.width).toBe('75%');
+
+      await tick(10_000);
+
+      expect(bar().style.width).toBe('50%');
+    });
+
+    it('starts full with no duration, measured on the same clock as the seconds', async () => {
+      const { bar, tick } = setup('2026-01-01T00:00:50Z');
+      expect(bar().style.width).toBe('100%');
+
+      await tick(10_000);
+
+      expect(bar().style.width).toBe('50%');
+    });
+
+    it('warns and turns to danger on the seconds the server says are left', async () => {
+      const { bar, tick } = setup('2026-01-01T00:00:40Z', 30);
+      expect(bar().dataset['level']).toBe('calm');
+
+      await tick(1_000);
+      expect(bar().dataset['level']).toBe('warn');
+
+      await tick(4_000);
+      expect(bar().dataset['level']).toBe('danger');
+    });
   });
 });

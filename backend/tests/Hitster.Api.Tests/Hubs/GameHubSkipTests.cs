@@ -41,8 +41,9 @@ public sealed partial class GameHubTests
             var drawn = await hub.WaitForAsync("AudioReady", nth: 2);
             Assert.Equal(["audioToken"], drawn.EnumerateObject().Select(property => property.Name)); // No track identity before the reveal.
             var deadline = await hub.WaitForAsync("DeadlineChanged");
-            Assert.Equal(["deadlineUtc"], deadline.EnumerateObject().Select(property => property.Name));
+            Assert.Equal(["deadlineUtc", "serverNowUtc"], deadline.EnumerateObject().Select(property => property.Name));
             Assert.Equal(restarted, deadline.GetProperty("deadlineUtc").GetDateTimeOffset());
+            Assert.Equal(_time.GetUtcNow(), deadline.GetProperty("serverNowUtc").GetDateTimeOffset());
             Assert.Equal(new[] { "TokensChanged", "AudioReady", "DeadlineChanged" }, hub.Received
                 .SkipWhile(e => e.Name != "TokensChanged" || e.Payload.GetProperty("tokens").GetInt32() != 0)
                 .Select(e => e.Name));

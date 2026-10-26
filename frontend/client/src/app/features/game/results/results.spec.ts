@@ -298,6 +298,7 @@ describe('Results', () => {
         turnDurationSeconds: 45,
         targetCards: 10,
         deckId: 'deck-en',
+        serverNowUtc: new Date().toISOString(),
       });
       await fixture.whenStable();
 

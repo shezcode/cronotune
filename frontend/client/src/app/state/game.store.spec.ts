@@ -15,7 +15,9 @@ import {
   JoinRoomResponse,
   PlayerDto,
   RoundResolvedEvent,
+  TurnStartedEvent,
 } from '../core/api/contract';
+import { ServerClock } from '../core/realtime/server-clock';
 
 const ME = 'me';
 const BOT = 'bot';
@@ -82,11 +84,15 @@ const started = (): GameStartedEvent => ({
   ],
 });
 
-const turn = (active = ME, roundNumber = 1) => ({
+/** What the server's clock said as it sent an event. */
+const SERVER_NOW = '2026-01-01T00:00:00Z';
+
+const turn = (active = ME, roundNumber = 1): TurnStartedEvent => ({
   roundId: `r${roundNumber}`,
   activePlayerId: active,
   roundNumber,
   deadlineUtc: '2026-01-01T00:00:45Z',
+  serverNowUtc: SERVER_NOW,
 });
 
 /** My open turn with a token in hand, as a reconnecting caller sees it. */
@@ -105,6 +111,7 @@ const snapshotOfMyTurn = (roundNumber = 3): GameStateEvent => ({
   deckId: 'deck-en',
   turnDurationSeconds: 45,
   targetCards: 10,
+  serverNowUtc: SERVER_NOW,
 });
 
 describe('GameStore', () => {
@@ -421,7 +428,7 @@ describe('GameStore', () => {
       emit('TokensChanged', { playerId: ME, tokens: 0 });
       emit('AudioReady', { audioToken: 'tok-2' });
 
-      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z', serverNowUtc: SERVER_NOW });
 
       expect(store.roundState()).toEqual({
         activePlayerId: ME,
@@ -436,20 +443,20 @@ describe('GameStore', () => {
     it('DeadlineChanged reaches the room: it restarts the deadline on somebody else’s turn too', () => {
       const { store, emit } = setup();
       emit('TurnStarted', turn(BOT));
-      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z', serverNowUtc: SERVER_NOW });
       expect(store.roundState()?.deadlineUtc).toBe('2026-01-01T00:01:05Z');
       expect(store.roundState()?.activePlayerId).toBe(BOT);
     });
 
     it('DeadlineChanged with no turn in progress is ignored', () => {
       const { store, emit } = setup();
-      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z', serverNowUtc: SERVER_NOW });
       expect(store.roundState()).toBeNull();
       expect(store.phase()).toBe('lobby');
 
       emit('TurnStarted', turn());
       emit('PlacementLocked', { playerId: ME, lowerBoundYear: 1990, upperBoundYear: null });
-      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z' });
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:01:05Z', serverNowUtc: SERVER_NOW });
       expect(store.roundState()?.deadlineUtc).toBe('2026-01-01T00:00:45Z');
       expect(store.phase()).toBe('placementLocked');
     });
@@ -794,6 +801,7 @@ describe('GameStore', () => {
       deckId: 'deck-en',
       turnDurationSeconds: 45,
       targetCards: 10,
+      serverNowUtc: SERVER_NOW,
     });
 
     it('replaces the whole projection', () => {
@@ -915,6 +923,7 @@ describe('GameStore', () => {
       deckId: 'deck-es',
       turnDurationSeconds: 90,
       targetCards: 5,
+      serverNowUtc: SERVER_NOW,
     });
 
     it('applies the roster, ready flags, host, deck and audio mode without starting a game', () => {
@@ -958,7 +967,7 @@ describe('GameStore', () => {
       emit('AudioReady', { audioToken: 'tok-1' });
       expect(store.isMyTurn()).toBe(true);
 
-      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT, serverNowUtc: PAUSED_AT });
       expect(store.pausedAt()).toBe(PAUSED_AT);
       expect(store.audioToken()).toBeNull();
       expect(store.isMyTurn()).toBe(false);
@@ -966,7 +975,7 @@ describe('GameStore', () => {
 
       emit('GameResumed', {});
       emit('AudioReady', { audioToken: 'tok-2' });
-      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:05:10Z' });
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:05:10Z', serverNowUtc: SERVER_NOW });
       expect(store.pausedAt()).toBeNull();
       expect(store.isMyTurn()).toBe(true);
       expect(store.audioToken()).toBe('tok-2');
@@ -979,7 +988,7 @@ describe('GameStore', () => {
       emit('TurnStarted', turn());
       store.noteGuessSent();
 
-      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT, serverNowUtc: PAUSED_AT });
       emit('GameResumed', {});
 
       expect(store.guessSubmitted()).toBe(true);
@@ -1007,13 +1016,51 @@ describe('GameStore', () => {
     it('a game that ends, or a reset, is no longer paused', () => {
       const { store, emit } = setup();
       emit('GameStarted', started());
-      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT, serverNowUtc: PAUSED_AT });
       emit('GameEnded', { winnerId: null, finalStandings: [] });
       expect(store.pausedAt()).toBeNull();
 
-      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT, serverNowUtc: PAUSED_AT });
       store.reset();
       expect(store.pausedAt()).toBeNull();
+    });
+  });
+
+  describe("the server's clock, which every event with an absolute instant stamps", () => {
+    // This device's clock is two minutes behind the server's.
+    const AHEAD = '2026-01-01T00:02:00Z';
+    beforeEach(() => vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') }));
+    afterEach(() => vi.useRealTimers());
+
+    function setupStarted() {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      return { store, emit, clock: TestBed.inject(ServerClock) };
+    }
+
+    it('TurnStarted sets it', () => {
+      const { emit, clock } = setupStarted();
+      emit('TurnStarted', { ...turn(), serverNowUtc: AHEAD });
+      expect(clock.now()).toBe(Date.parse(AHEAD));
+    });
+
+    it('DeadlineChanged (a skip, or a resume mid-Turn) refreshes it', () => {
+      const { emit, clock } = setupStarted();
+      emit('TurnStarted', turn());
+      emit('DeadlineChanged', { deadlineUtc: '2026-01-01T00:02:45Z', serverNowUtc: AHEAD });
+      expect(clock.now()).toBe(Date.parse(AHEAD));
+    });
+
+    it('GamePaused refreshes it', () => {
+      const { emit, clock } = setupStarted();
+      emit('GamePaused', { pausedAtUtc: AHEAD, serverNowUtc: AHEAD });
+      expect(clock.now()).toBe(Date.parse(AHEAD));
+    });
+
+    it('GameState (a reconnect) refreshes it', () => {
+      const { emit, clock } = setupStarted();
+      emit('GameState', { ...snapshotOfMyTurn(), serverNowUtc: AHEAD });
+      expect(clock.now()).toBe(Date.parse(AHEAD));
     });
   });
 

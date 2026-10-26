@@ -22,6 +22,9 @@ import {
   RoundResolvedEvent,
 } from '../../../core/api/contract';
 
+/** The server's clock as it sends an event: this device's, so nothing here is skewed. */
+const serverNow = () => new Date().toISOString();
+
 const player = (playerId: string, turnOrder: number) => ({
   playerId,
   displayName: playerId.toUpperCase(),
@@ -46,6 +49,7 @@ const snapshot = (currentRound: GameStateEvent['currentRound'] = null): GameStat
   deckId: 'deck-en',
   turnDurationSeconds: 45,
   targetCards: 10,
+  serverNowUtc: serverNow(),
 });
 
 const resolved: RoundResolvedEvent = {
@@ -129,6 +133,7 @@ async function setup({
       activePlayerId: active,
       roundNumber,
       deadlineUtc: '2099-01-01T00:00:45Z',
+      serverNowUtc: serverNow(),
     });
     await settle();
   };
@@ -657,7 +662,7 @@ describe('GameBoard', () => {
     expect(countdown().deadlineUtc()).toBe('2099-01-01T00:00:45Z');
 
     emit('TokensChanged', { playerId: active, tokens: 0 });
-    emit('DeadlineChanged', { deadlineUtc: '2099-01-01T00:01:05Z' });
+    emit('DeadlineChanged', { deadlineUtc: '2099-01-01T00:01:05Z', serverNowUtc: serverNow() });
     await settle();
 
     expect(countdown().deadlineUtc()).toBe('2099-01-01T00:01:05Z');
@@ -723,7 +728,7 @@ describe('GameBoard', () => {
   it('leaving a paused game gives up the seat with LeaveRoom first, since a Pause holds every seat', async () => {
     const { el, hub, emit, store, navigate, settle, startGame } = await setup();
     await startGame();
-    emit('GamePaused', { pausedAtUtc: '2026-01-01T12:00:00Z' });
+    emit('GamePaused', { pausedAtUtc: '2026-01-01T12:00:00Z', serverNowUtc: serverNow() });
     await settle();
 
     el.querySelector<HTMLButtonElement>('[data-testid="menu-toggle"]')!.click();
@@ -741,7 +746,7 @@ describe('GameBoard', () => {
     const { el, hub, emit, navigate, settle, startGame } = await setup();
     hub.leaveRoom.mockRejectedValue(new Error('socket down'));
     await startGame();
-    emit('GamePaused', { pausedAtUtc: '2026-01-01T12:00:00Z' });
+    emit('GamePaused', { pausedAtUtc: '2026-01-01T12:00:00Z', serverNowUtc: serverNow() });
     await settle();
 
     el.querySelector<HTMLButtonElement>('[data-testid="menu-toggle"]')!.click();
@@ -789,7 +794,7 @@ describe('GameBoard', () => {
       await startGame();
       await turn('me');
 
-      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT, serverNowUtc: serverNow() });
       await settle();
       expect(q('paused-overlay')!.textContent).toContain('Paused by the host');
       expect(q('paused-overlay')!.textContent).toContain('The game ends if it stays paused for 30 minutes.');
@@ -823,7 +828,7 @@ describe('GameBoard', () => {
       await turn('bot');
       expect(document.activeElement).not.toBe(q('pause')); // a game starting takes nobody's focus
 
-      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT, serverNowUtc: serverNow() });
       await settle();
       expect(el.querySelector('.controls [role="status"]')!.textContent).toContain('The host paused the game.');
       expect(document.activeElement).toBe(q('resume'));
@@ -844,14 +849,14 @@ describe('GameBoard', () => {
       emit('AudioReady', { audioToken: 'tok-1' });
       await settle();
 
-      emit('GamePaused', { pausedAtUtc: PAUSED_AT });
+      emit('GamePaused', { pausedAtUtc: PAUSED_AT, serverNowUtc: serverNow() });
       await settle();
       expect(el.querySelector('app-audio-player')).toBeNull();
       expect(stop).toHaveBeenCalledWith(expect.stringContaining('/api/audio/tok-1'));
 
       emit('GameResumed', {});
       emit('AudioReady', { audioToken: 'tok-2' });
-      emit('DeadlineChanged', { deadlineUtc: '2099-01-01T00:00:10Z' });
+      emit('DeadlineChanged', { deadlineUtc: '2099-01-01T00:00:10Z', serverNowUtc: serverNow() });
       await settle();
       expect(play).toHaveBeenLastCalledWith(expect.stringContaining('/api/audio/tok-2'));
     });
@@ -895,7 +900,7 @@ describe('personal volume availability', () => {
     emit('RoundResolved', resolved);
     await settle();
     expect(volume()).not.toBeNull();
-    emit('GamePaused', { pausedAtUtc: new Date().toISOString() });
+    emit('GamePaused', { pausedAtUtc: new Date().toISOString(), serverNowUtc: serverNow() });
     await settle();
     expect(volume()).not.toBeNull();
     expect(el.querySelector('app-game-header app-personal-volume')).toBeNull();

@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.SignalR;
 namespace Hitster.Api.Hubs;
 
 // Sends GameCoordinator's events over SignalR (spec.md §7.2), in order. Each payload is projected field by field, so
-// nothing reaches a client unless it is named here; check §7.2's RoundResolved rule before adding a field.
-public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventPublisher
+// nothing reaches a client unless it is named here; check §7.2's RoundResolved rule before adding a field. Every
+// payload with an absolute instant also carries ServerNowUtc, stamped as it is projected, so a client whose own
+// clock is off can still count down to it.
+public sealed class GameEventBroadcaster(IHubContext<GameHub> hub, TimeProvider time) : IGameEventPublisher
 {
     // roomCode may be null only when every event is for a single connection.
     public async Task PublishAsync(RoomCode? roomCode, string? callerConnectionId, IReadOnlyList<GameEvent> events)
@@ -26,7 +28,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
         }
     }
 
-    private static object Payload(GameEvent gameEvent) => gameEvent switch
+    private object Payload(GameEvent gameEvent) => gameEvent switch
     {
         PlayerJoined joined => new { joined.PlayerId, joined.DisplayName, joined.TurnOrder },
         PlayerLeft left => new { left.PlayerId },
@@ -52,15 +54,18 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
                 Card = new { dealt.Card.Title, dealt.Card.Artist, dealt.Card.ReleaseYear },
             }),
         },
-        TurnStarted started => new { started.RoundId, started.ActivePlayerId, started.RoundNumber, started.DeadlineUtc },
+        TurnStarted started => new
+        {
+            started.RoundId, started.ActivePlayerId, started.RoundNumber, started.DeadlineUtc, ServerNowUtc = time.GetUtcNow(),
+        },
         GameEnded ended => new
         {
             ended.WinnerId,
             FinalStandings = ended.FinalStandings.Select(standing => new { standing.PlayerId, standing.Cards, standing.FinalRank }),
         },
         AudioReady audio => new { audio.AudioToken },
-        DeadlineChanged changed => new { changed.DeadlineUtc },
-        GamePaused paused => new { paused.PausedAtUtc },
+        DeadlineChanged changed => new { changed.DeadlineUtc, ServerNowUtc = time.GetUtcNow() },
+        GamePaused paused => new { paused.PausedAtUtc, ServerNowUtc = time.GetUtcNow() },
         GameResumed => new { },
         PlacementLocked locked => new { locked.PlayerId, locked.LowerBoundYear, locked.UpperBoundYear },
         RoundResolved resolved => new
@@ -100,6 +105,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub) : IGameEventP
             state.TurnDurationSeconds,
             state.TargetCards,
             state.PausedAtUtc,
+            ServerNowUtc = time.GetUtcNow(),
         },
         ReturnedToLobby => new { },
         GameError error => new { error.Code, error.Message },

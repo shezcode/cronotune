@@ -397,19 +397,24 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `TurnDurationChanged` | `{ seconds }` | room, including caller |
 | `TargetCardsChanged` | `{ targetCards }` | room, including caller |
 | `GameStarted` | `{ players[], turnOrder[], hostPlayerId, startingCards[] }` where a starting card is `{ playerId, card: { title, artist, releaseYear } }` | room |
-| `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc }` | room |
+| `TurnStarted` | `{ roundId, activePlayerId, roundNumber, deadlineUtc, serverNowUtc }` | room |
 | `AudioReady` | `{ audioToken }` | room |
-| `DeadlineChanged` | `{ deadlineUtc }` — the turn's new deadline after a skip (§7.3); same turn, so no new `roundId` | room |
-| `GamePaused` | `{ pausedAtUtc }` — the Host paused the game (§7.3) | room |
+| `DeadlineChanged` | `{ deadlineUtc, serverNowUtc }` — the turn's new deadline after a skip (§7.3); same turn, so no new `roundId` | room |
+| `GamePaused` | `{ pausedAtUtc, serverNowUtc }` — the Host paused the game (§7.3) | room |
 | `GameResumed` | `{}` — mid-turn followed in the same batch by a fresh `AudioReady` and `DeadlineChanged` (§7.3) | room |
 | `PlacementLocked` | `{ playerId, lowerBoundYear, upperBoundYear }` | room |
 | `RoundResolved` | `{ roundId, track: { title, artist, releaseYear }, outcome, awardedToPlayerId, tokenAwarded }` | room |
 | `TokensChanged` | `{ playerId, tokens }` | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
-| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId, turnDurationSeconds, targetCards, pausedAtUtc? }` — in the lobby `timelines` and `currentRound` are empty; while paused `pausedAtUtc` is set, `deadlineUtc` and `audioToken` are null | reconnecting caller only |
+| `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId, turnDurationSeconds, targetCards, pausedAtUtc?, serverNowUtc }` — in the lobby `timelines` and `currentRound` are empty; while paused `pausedAtUtc` is set, `deadlineUtc` and `audioToken` are null | reconnecting caller only |
 | `ReturnedToLobby` | `{}` — every seat id is now stale: a client joins again over REST (idempotent on identity) for its new seat, then sends `JoinRoom` | room |
 | `GameError` | `{ code, message }` | caller |
+
+Every event that carries an absolute instant (`TurnStarted`, `DeadlineChanged`, `GamePaused`, `GameState`) also
+carries `serverNowUtc`, the server's clock as the event is sent. A client counts down and times a pause against
+the server's clock through it, so a device clock that is off still shows the right seconds; the server stays
+authoritative about expiry.
 
 `GameError.code` values: `NotHost`, `NotEnoughPlayers`, `PlayersNotReady`, `NoSuchSeat`, `RoomFull`,
 `GameAlreadyStarted`, `SeatTakenOver`, `StartFailed`, `DeckTooSmall`, `GameNotOver`, `ReturnToLobbyFailed`,
