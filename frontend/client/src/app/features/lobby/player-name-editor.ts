@@ -1,3 +1,4 @@
+import { gameErrorMessage } from '../../core/api/game-error-message';
 import { Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { form, FormField, FormRoot, maxLength, validate } from '@angular/forms/signals';
 import { normalizePlayerName, PlayerNameService } from '../../core/auth/player-name.service';
@@ -45,7 +46,7 @@ import { Input } from '../../shared/ui/input/input';
   `,
   template: `
     <form [formRoot]="nameForm">
-      <label>
+      <label i18n>
         Your name
         <input
           appInput
@@ -56,9 +57,9 @@ import { Input } from '../../shared/ui/input/input';
           aria-describedby="player-name-hint"
         />
       </label>
-      <p id="player-name-hint">2–32 characters. Remembered on this device.</p>
+      <p id="player-name-hint" i18n>2–32 characters. Remembered on this device.</p>
       @if (nameForm.displayName().touched() && nameForm.displayName().invalid()) {
-        <p class="error" role="alert">
+        <p class="error" role="alert" i18n>
           Use 2–32 characters without control characters for your name.
         </p>
       }
@@ -68,18 +69,20 @@ import { Input } from '../../shared/ui/input/input';
         data-testid="save-name"
         [disabled]="nameForm().invalid() || nameForm().submitting() || unchanged()"
       >
-        {{ nameForm().submitting() ? 'Saving…' : 'Save name' }}
+        {{ nameForm().submitting() ? savingLabel : saveNameLabel }}
       </button>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
       @if (saved()) {
-        <p role="status">Name saved on this device.</p>
+        <p role="status" i18n>Name saved on this device.</p>
       }
     </form>
   `,
 })
 export class PlayerNameEditor {
+  protected readonly savingLabel = $localize`Saving…`;
+  protected readonly saveNameLabel = $localize`Save name`;
   readonly name = input.required<string>();
   private readonly hub = inject(SignalrService);
   private readonly store = inject(GameStore);
@@ -118,13 +121,13 @@ export class PlayerNameEditor {
       await this.hub.setDisplayName(name);
       const failure = this.store.lastError();
       if (failure) {
-        this.error.set(failure.message);
+        this.error.set(gameErrorMessage(failure.code));
         return;
       }
       this.names.remember(name);
       this.saved.set(true);
     } catch {
-      this.error.set('Could not save your name. Try again.');
+      this.error.set($localize`Could not save your name. Try again.`);
     }
   }
 }

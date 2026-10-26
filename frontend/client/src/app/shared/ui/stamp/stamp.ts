@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 
 export type StampVerdict = 'correct' | 'wrong';
 
-const WORDS: Record<StampVerdict, string> = { correct: 'Correct!', wrong: 'Nope' };
+const WORDS: Record<StampVerdict, string> = { correct: $localize`Correct!`, wrong: $localize`Nope` };
 
 /** The reveal's verdict: a rotated block that slams in. It always spells the word, so colour is never the only signal. */
 @Component({

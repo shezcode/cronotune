@@ -29,7 +29,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   template: `
     <app-site-header />
     <main class="auth">
-      <div class="tabs" role="tablist" aria-label="Account">
+      <div class="tabs" role="tablist" aria-label="Account" i18n-aria-label>
         <button
           #loginTab
           type="button"
@@ -41,6 +41,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           [attr.tabindex]="isLogin() ? 0 : -1"
           (click)="setMode('login')"
           (keydown)="onTabKey($event, loginTab, registerTab)"
+          i18n
         >
           Log in
         </button>
@@ -55,6 +56,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           [attr.tabindex]="isLogin() ? -1 : 0"
           (click)="setMode('register')"
           (keydown)="onTabKey($event, loginTab, registerTab)"
+          i18n
         >
           Register
         </button>
@@ -63,15 +65,15 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       <div id="auth-panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + mode()">
         <form class="panel" novalidate [formRoot]="authForm">
           <div class="intro">
-            <h1>{{ isLogin() ? 'Welcome back' : 'Create an account' }}</h1>
+            <h1>{{ isLogin() ? welcomeBack : createAnAccount }}</h1>
             <p>
-              {{ isLogin() ? 'Log in to keep your stats.' : 'Save your stats from every game.' }}
+              {{ isLogin() ? loginDescription : registerDescription }}
             </p>
           </div>
 
           @if (!isLogin()) {
             <div class="field">
-              <label for="auth-name">Display name</label>
+              <label for="auth-name" i18n>Display name</label>
               <input
                 appInput
                 id="auth-name"
@@ -81,6 +83,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 [formField]="authForm.displayName"
                 [attr.aria-invalid]="errorOf(authForm.displayName) ? 'true' : null"
                 [attr.aria-describedby]="errorOf(authForm.displayName) ? 'auth-name-error' : null"
+                i18n-placeholder
               />
               @if (errorOf(authForm.displayName); as message) {
                 <p class="alert" id="auth-name-error" role="alert">✕ {{ message }}</p>
@@ -89,7 +92,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           }
 
           <div class="field">
-            <label for="auth-email">Email</label>
+            <label for="auth-email" i18n>Email</label>
             <input
               appInput
               id="auth-email"
@@ -100,6 +103,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               [formField]="authForm.email"
               [attr.aria-invalid]="errorOf(authForm.email) ? 'true' : null"
               [attr.aria-describedby]="errorOf(authForm.email) ? 'auth-email-error' : null"
+              i18n-placeholder
             />
             @if (errorOf(authForm.email); as message) {
               <p class="alert" id="auth-email-error" role="alert">✕ {{ message }}</p>
@@ -107,7 +111,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           </div>
 
           <div class="field">
-            <label for="auth-password">Password</label>
+            <label for="auth-password" i18n>Password</label>
             <div class="password">
               <input
                 appInput
@@ -123,10 +127,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 type="button"
                 class="reveal"
                 data-testid="toggle-password"
-                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                [attr.aria-label]="showPassword() ? hidePasswordLabel : showPasswordLabel"
                 (click)="togglePassword()"
               >
-                {{ showPassword() ? 'Hide' : 'Show' }}
+                {{ showPassword() ? hide : show }}
               </button>
             </div>
             @if (!isLogin()) {
@@ -155,12 +159,20 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         </form>
       </div>
 
-      <a class="guest" routerLink="/play">Or play without an account →</a>
+      <a class="guest" routerLink="/play" i18n>Or play without an account →</a>
     </main>
     <app-site-footer />
   `,
 })
 export class Auth {
+  protected readonly welcomeBack = $localize`Welcome back`;
+  protected readonly createAnAccount = $localize`Create an account`;
+  protected readonly loginDescription = $localize`Log in to keep your stats.`;
+  protected readonly registerDescription = $localize`Save your stats from every game.`;
+  protected readonly hide = $localize`Hide`;
+  protected readonly show = $localize`Show`;
+  protected readonly hidePasswordLabel = $localize`Hide password`;
+  protected readonly showPasswordLabel = $localize`Show password`;
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -178,15 +190,18 @@ export class Auth {
       validate(path.displayName, ({ value }) =>
         this.isLogin() || normalizePlayerName(value())
           ? null
-          : { kind: 'invalid-name', message: 'Use 2–32 characters for your display name.' },
+          : {
+              kind: 'invalid-name',
+              message: $localize`Use 2–32 characters for your display name.`,
+            },
       );
       validate(path.email, ({ value }) =>
         EMAIL.test(value().trim())
           ? null
-          : { kind: 'invalid-email', message: 'Enter a valid email address.' },
+          : { kind: 'invalid-email', message: $localize`Enter a valid email address.` },
       );
       validate(path.password, ({ value }) => {
-        if (!value()) return { kind: 'required', message: 'Enter your password.' };
+        if (!value()) return { kind: 'required', message: $localize`Enter your password.` };
         const problem = this.isLogin() ? null : passwordProblem(value());
         if (problem) return { kind: 'weak-password', message: problem };
         return null;
@@ -196,8 +211,9 @@ export class Auth {
   );
 
   protected readonly submitLabel = computed(() => {
-    if (this.authForm().submitting()) return this.isLogin() ? 'Logging in…' : 'Creating account…';
-    return this.isLogin() ? 'Log in' : 'Create account';
+    if (this.authForm().submitting())
+      return this.isLogin() ? $localize`Logging in…` : $localize`Creating account…`;
+    return this.isLogin() ? $localize`Log in` : $localize`Create account`;
   });
 
   protected readonly passwordDescription = computed(
@@ -268,7 +284,7 @@ export class Auth {
       } else {
         // The account exists now, so registering again would only answer 409: send them to log in.
         this.setMode('login');
-        this.serverError.set('Your account was created. Log in to continue.');
+        this.serverError.set($localize`Your account was created. Log in to continue.`);
       }
     }
     return null;
@@ -276,14 +292,11 @@ export class Auth {
 
   private messageFor(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 401) return 'Wrong email or password.';
-      if (error.status === 409) return 'That email is already registered.';
-      // A ValidationProblem from Identity: its rules (e.g. on passwords) can be stricter than ours.
-      const reasons: unknown = error.status === 400 ? error.error?.errors : null;
-      const first =
-        reasons && typeof reasons === 'object' ? Object.values(reasons).flat()[0] : null;
-      if (typeof first === 'string') return first;
+      if (error.status === 401) return $localize`Wrong email or password.`;
+      if (error.status === 409) return $localize`That email is already registered.`;
+      if (error.status === 400)
+        return $localize`Check your account details and password requirements.`;
     }
-    return 'Something went wrong. Please try again.';
+    return $localize`Something went wrong. Please try again.`;
   }
 }

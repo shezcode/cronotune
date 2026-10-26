@@ -15,8 +15,7 @@ type Slot =
  * active player's own.
  */
 export type PlacementMark =
-  | { result: 'locked' | 'incorrect'; gap: YearInterval }
-  | { result: 'correct'; card: Card };
+  { result: 'locked' | 'incorrect'; gap: YearInterval } | { result: 'correct'; card: Card };
 
 /**
  * A player's timeline, the viewer's own or another player's, with a drop zone in every gap (spec §10.4).
@@ -38,7 +37,7 @@ export type PlacementMark =
         <div class="heading">
           <h2>{{ heading() }}</h2>
           <span class="count" data-testid="count">
-            {{ cards().length }} {{ cards().length === 1 ? 'card' : 'cards' }}
+            {{ cards().length }} {{ cards().length === 1 ? cardLabel : cardsLabel }}
           </span>
         </div>
         @if (showPlacement()) {
@@ -75,7 +74,7 @@ export type PlacementMark =
               >
                 <span [class.guess]="selected() === slot.index">
                   @if (selected() === slot.index) {
-                    <strong>Your guess</strong>&ngsp;
+                    <strong i18n>Your guess</strong>&ngsp;
                   }
                   <span>{{ slot.range }}</span>
                 </span>
@@ -84,7 +83,8 @@ export type PlacementMark =
           } @else if (slot.kind === 'mark') {
             <li>
               <div class="mark" data-testid="placed-gap" [attr.data-result]="slot.result">
-                <strong>{{ slot.result === 'locked' ? 'Locked in' : 'Placed here' }}</strong>&ngsp;
+                <strong>{{ slot.result === 'locked' ? lockedLabel : placedLabel }}</strong
+                >&ngsp;
                 <span>{{ slot.range }}</span>
               </div>
             </li>
@@ -92,7 +92,7 @@ export type PlacementMark =
             <li>
               <div class="card" data-testid="card" translate="no" [class.placed]="slot.placed">
                 @if (slot.placed) {
-                  <span class="visually-hidden">Placed correctly:</span>
+                  <span class="visually-hidden" i18n>Placed correctly:</span>
                 }
                 <strong class="year">{{ slot.card.releaseYear }}</strong>
                 <span class="song">
@@ -117,7 +117,7 @@ export type PlacementMark =
           [disabled]="disabled() || selected() === null"
           (click)="confirm()"
         >
-          {{ selected() === null ? 'Pick a spot on ' + whose() : 'Place card here' }}
+          {{ selected() === null ? pickSpotLabel + whose() : placeHereLabel }}
         </button>
       }
       <!-- Whatever the board shows in the confirm button's place once the round resolves. -->
@@ -126,6 +126,12 @@ export type PlacementMark =
   `,
 })
 export class Timeline {
+  protected readonly cardLabel = $localize`card`;
+  protected readonly cardsLabel = $localize`cards`;
+  protected readonly lockedLabel = $localize`Locked in`;
+  protected readonly placedLabel = $localize`Placed here`;
+  protected readonly pickSpotLabel = $localize`Pick a spot on `;
+  protected readonly placeHereLabel = $localize`Place card here`;
   /** The owned cards (any order; zones are derived from their years). */
   readonly cards = input.required<readonly Card[]>();
   /** Whose timeline it is: another player's display name, or null for the viewer's own. */
@@ -143,9 +149,11 @@ export class Timeline {
   /** "your timeline" or "Alex's timeline", mid-sentence. */
   protected readonly whose = computed(() => {
     const owner = this.ownerName();
-    return owner === null ? 'your timeline' : `${owner}'s timeline`;
+    return owner === null ? $localize`your timeline` : $localize`${owner}:owner:'s timeline`;
   });
-  protected readonly heading = computed(() => this.whose()[0].toUpperCase() + this.whose().slice(1));
+  protected readonly heading = computed(
+    () => this.whose()[0].toUpperCase() + this.whose().slice(1),
+  );
   protected readonly zones = computed(() => placementIntervals(this.cards()));
   /**
    * Zones and cards interleaved in year order: zone, card, zone, …, card, zone. Cards only when not placing,
@@ -161,7 +169,14 @@ export class Timeline {
     return this.zones().flatMap((zone, index): Slot[] => {
       const zoneSlots: Slot[] =
         markedGap && sameGap(markedGap.gap, zone)
-          ? [{ kind: 'mark', key: `mark:${index}`, result: markedGap.result, range: describe(zone).range }]
+          ? [
+              {
+                kind: 'mark',
+                key: `mark:${index}`,
+                result: markedGap.result,
+                range: describe(zone).range,
+              },
+            ]
           : showPlacement
             ? [{ kind: 'zone', key: `zone:${index}`, index, zone, ...describe(zone) }]
             : [];
@@ -206,7 +221,7 @@ export class Timeline {
 
   /** Contains the gap's visible text, so speech-input users can say what they see (WCAG 2.5.3). */
   protected label({ phrase }: { phrase: string }, selected: boolean): string {
-    return selected ? `Your guess, ${phrase}` : `Place ${phrase}`;
+    return selected ? $localize`Your guess, ${phrase}` : $localize`Place ${phrase}`;
   }
 }
 
@@ -226,9 +241,9 @@ function describe(zone: YearInterval): { range: string; phrase: string } {
 }
 
 function words({ lowerBoundYear: lower, upperBoundYear: upper }: YearInterval): [string, string] {
-  if (lower === null && upper === null) return ['Anywhere', ''];
-  if (lower === null) return ['Before', `${upper}`];
-  if (upper === null) return ['After', `${lower}`];
-  if (lower === upper) return ['In', `${lower}`];
-  return ['Between', `${lower} and ${upper}`];
+  if (lower === null && upper === null) return [$localize`Anywhere`, ''];
+  if (lower === null) return [$localize`Before`, `${upper}`];
+  if (upper === null) return [$localize`After`, `${lower}`];
+  if (lower === upper) return [$localize`In`, `${lower}`];
+  return [$localize`Between`, $localize`${lower}:lower: and ${upper}:upper:`];
 }

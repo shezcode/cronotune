@@ -17,7 +17,7 @@ import { Panel } from '../../../shared/ui/panel/panel';
   styleUrl: './audio-player.css',
   template: `
     @if (output.unavailable()) {
-      <p appPanel class="unavailable" data-testid="audio-unavailable" role="status">
+      <p appPanel class="unavailable" data-testid="audio-unavailable" role="status" i18n>
         Audio unavailable — you can still place the card.
       </p>
     } @else {
@@ -27,7 +27,7 @@ import { Panel } from '../../../shared/ui/panel/panel';
           type="button"
           class="toggle"
           data-testid="play-toggle"
-          [attr.aria-label]="stopped() ? 'Play music' : 'Pause music'"
+          [attr.aria-label]="stopped() ? playMusicLabel : pauseMusicLabel"
           (click)="output.togglePause()"
         >
           <app-icon [name]="stopped() ? 'play' : 'pause'" />
@@ -38,13 +38,17 @@ import { Panel } from '../../../shared/ui/panel/panel';
           (elapsedChange)="output.seek($event)"
         />
         @if (output.blocked() && !output.muted()) {
-          <p class="hint" data-testid="audio-blocked" role="status">Tap anywhere to hear the music.</p>
+          <p class="hint" data-testid="audio-blocked" role="status" i18n>
+            Tap anywhere to hear the music.
+          </p>
         }
       </div>
     }
   `,
 })
 export class AudioPlayer {
+  protected readonly playMusicLabel = $localize`Play music`;
+  protected readonly pauseMusicLabel = $localize`Pause music`;
   readonly token = input.required<string>();
   protected readonly output = inject(AudioOutput);
   private readonly apiBase = inject(API_BASE);

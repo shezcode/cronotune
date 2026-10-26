@@ -1,3 +1,4 @@
+import { gameErrorMessage } from '../../../core/api/game-error-message';
 import { Component, computed, effect, inject, input, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Badge } from '../../../shared/ui/badge/badge';
@@ -25,23 +26,25 @@ import { RoomSession } from '../../../state/room-session';
         [class.abandoned]="store.abandoned()"
         aria-labelledby="results-heading"
       >
-        <h1 id="results-heading">Game over</h1>
+        <h1 id="results-heading" i18n>Game over</h1>
         @if (store.abandoned()) {
-          <p class="message" data-testid="abandoned">
+          <p class="message" data-testid="abandoned" i18n>
             <app-icon name="cross" /> The game was abandoned: too few players stayed connected.
           </p>
         } @else if (!hasResult()) {
-          <p class="message">The game is over. The final standings are not available.</p>
+          <p class="message" i18n>The game is over. The final standings are not available.</p>
         } @else if (winnerName(); as name) {
-          <p class="headline" data-testid="winner"><app-icon name="crown" /> {{ name }} wins!</p>
+          <p class="headline" data-testid="winner" i18n>
+            <app-icon name="crown" /> {{ name }} wins!
+          </p>
         } @else {
-          <p class="message">The game ended without a winner.</p>
+          <p class="message" i18n>The game ended without a winner.</p>
         }
       </section>
 
       @if (hasStandings()) {
         <section class="standings" aria-labelledby="standings-heading">
-          <h2 id="standings-heading">Final standings</h2>
+          <h2 id="standings-heading" i18n>Final standings</h2>
           <ol>
             @for (s of standings(); track s.playerId) {
               <li
@@ -54,10 +57,12 @@ import { RoomSession } from '../../../state/room-session';
                 <span class="player">
                   <span class="name">{{ s.name }}</span>
                   @if (s.isWinner) {
-                    <span appBadge><app-icon name="crown" /> winner</span>
+                    <span appBadge i18n><app-icon name="crown" /> winner</span>
                   }
                 </span>
-                <span class="card-total"><span class="card-total-value">{{ s.cards }}</span> cards</span>
+                <span class="card-total" i18n
+                  ><span class="card-total-value">{{ s.cards }}</span> cards</span
+                >
               </li>
             }
           </ol>
@@ -73,11 +78,12 @@ import { RoomSession } from '../../../state/room-session';
             data-testid="back-to-lobby"
             [disabled]="returning()"
             (click)="backToLobby()"
+            i18n
           >
             Back to lobby
           </button>
         } @else {
-          <p class="waiting" role="status" data-testid="waiting-for-host">
+          <p class="waiting" role="status" data-testid="waiting-for-host" i18n>
             Waiting for the host to take everyone back to the lobby.
           </p>
         }
@@ -87,6 +93,7 @@ import { RoomSession } from '../../../state/room-session';
           size="lg"
           data-testid="home"
           (click)="home()"
+          i18n
         >
           Back to home
         </button>
@@ -108,7 +115,7 @@ export class Results implements OnInit {
   private readonly toasts = inject(ToastService);
 
   private readonly nameOf = (id: string | null) =>
-    this.store.players().find((p) => p.playerId === id)?.displayName ?? 'Unknown player';
+    this.store.players().find((p) => p.playerId === id)?.displayName ?? $localize`Unknown player`;
 
   protected readonly hasResult = computed(() => this.store.result() !== null);
   private readonly winnerId = computed(() => this.store.result()?.winnerId ?? null);
@@ -118,7 +125,9 @@ export class Results implements OnInit {
   });
 
   /** Only a win gets the accent, so a tie or a missing result never looks like one. */
-  protected readonly outcomeTone = computed<PanelTone>(() => (this.winnerId() ? 'primary' : 'raised'));
+  protected readonly outcomeTone = computed<PanelTone>(() =>
+    this.winnerId() ? 'primary' : 'raised',
+  );
 
   protected readonly standings = computed(() =>
     [...(this.store.result()?.finalStandings ?? [])]
@@ -143,7 +152,7 @@ export class Results implements OnInit {
     effect(() => {
       const failure = this.store.lastError();
       if (!failure) return;
-      this.error.set(failure.message);
+      this.error.set(gameErrorMessage(failure.code));
       this.returning.set(false);
       this.store.clearError();
     });
@@ -160,7 +169,7 @@ export class Results implements OnInit {
     try {
       await this.hub.returnToLobby();
     } catch {
-      this.error.set('Could not reach the game server. Try again.');
+      this.error.set($localize`Could not reach the game server. Try again.`);
       this.returning.set(false);
     }
   }
@@ -186,7 +195,7 @@ export class Results implements OnInit {
       if (status === 'Finished' || status === 'Abandoned') this.store.markEnded(status);
       await this.session.join(this.roomCode());
     } catch {
-      this.toasts.show('Could not connect to the game server.', { kind: 'error' });
+      this.toasts.show($localize`Could not connect to the game server.`, { kind: 'error' });
     }
   }
 }

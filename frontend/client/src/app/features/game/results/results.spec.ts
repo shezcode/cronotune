@@ -248,7 +248,7 @@ describe('Results', () => {
       emit('GameError', { code: 'ReturnToLobbyFailed', message: 'The room could not return to the lobby.' });
       await fixture.whenStable();
 
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('could not return');
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Could not return to the lobby. Try again.');
     });
 
     it('says so when the server cannot be reached', async () => {

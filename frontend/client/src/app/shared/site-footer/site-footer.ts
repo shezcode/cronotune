@@ -4,10 +4,10 @@ import { Panel } from '../ui/panel/panel';
 
 // Secondary links only: the header already carries Play, Game rules and FAQ.
 const LINKS = [
-  { path: '/about', label: 'About' },
-  { path: '/contact', label: 'Contact' },
-  { path: '/privacy', label: 'Privacy' },
-  { path: '/terms', label: 'Terms' },
+  { path: '/about', label: $localize`About` },
+  { path: '/contact', label: $localize`Contact` },
+  { path: '/privacy', label: $localize`Privacy` },
+  { path: '/terms', label: $localize`Terms` },
 ];
 
 /** Site footer: wordmark and tagline, secondary links (about, contact, legal) and the copyright line. */
@@ -19,16 +19,25 @@ const LINKS = [
     <footer class="site-footer">
       <div class="bar">
         <div class="brand">
-          <a appPanel tone="primary" class="wordmark" routerLink="/" aria-label="Hitster home"
+          <a
+            appPanel
+            tone="primary"
+            class="wordmark"
+            routerLink="/"
+            aria-label="Hitster home"
+            i18n
+            i18n-aria-label
             >Hitster</a
           >
           <p class="tagline">
-            <span class="sentence">You swore it came out in '98.</span>&ngsp;<span class="sentence"
+            <span class="sentence" i18n>You swore it came out in '98.</span>&ngsp;<span
+              class="sentence"
+              i18n
               >It didn't.</span
             >
           </p>
         </div>
-        <nav aria-label="Footer">
+        <nav aria-label="Footer" i18n-aria-label>
           <ul>
             @for (link of links; track link.path) {
               <li>
@@ -38,7 +47,7 @@ const LINKS = [
           </ul>
         </nav>
       </div>
-      <div class="copyright">© 2026 Hitster</div>
+      <div class="copyright" i18n>© 2026 Hitster</div>
     </footer>
   `,
 })

@@ -323,7 +323,7 @@ describe('Lobby', () => {
       start(el)!.click();
       await settle();
 
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Every player must be connected and ready.');
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Wait until every player is ready.');
       expect(store.lastError()).toBeNull();
     });
 
