@@ -27,6 +27,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/about/about').then((m) => m.About),
   },
   {
+    path: 'contact',
+    loadComponent: () => import('./features/contact/contact').then((m) => m.Contact),
+  },
+  {
     path: 'login',
     loadComponent: () => import('./features/auth/auth').then((m) => m.Auth),
   },
