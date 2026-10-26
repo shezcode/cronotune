@@ -30,6 +30,12 @@ h1 {
   margin-block-end: calc(-1 * var(--space-3));
 }
 
+/* The audio player and the volume strip under it read as one block. */
+.listening {
+  display: grid;
+  min-width: 0;
+}
+
 .scoreboard {
   margin: 0;
   padding: var(--space-4);

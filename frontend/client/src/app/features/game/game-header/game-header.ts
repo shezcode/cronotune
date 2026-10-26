@@ -1,6 +1,5 @@
 import { Component, computed, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PersonalVolume } from '../personal-volume/personal-volume';
 import { GameStore } from '../../../state/game.store';
 
 /**
@@ -9,7 +8,7 @@ import { GameStore } from '../../../state/game.store';
  */
 @Component({
   selector: 'app-game-header',
-  imports: [RouterLink, PersonalVolume],
+  imports: [RouterLink],
   styleUrl: './game-header.css',
   host: { '(document:click)': 'closeIfOutside($event)' },
   template: `
@@ -65,7 +64,6 @@ import { GameStore } from '../../../state/game.store';
           }
         </div>
       </div>
-      <app-personal-volume />
     </header>
   `,
 })

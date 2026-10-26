@@ -898,5 +898,26 @@ describe('personal volume availability', () => {
     emit('GamePaused', { pausedAtUtc: new Date().toISOString() });
     await settle();
     expect(volume()).not.toBeNull();
+    expect(el.querySelector('app-game-header app-personal-volume')).toBeNull();
+  });
+
+  it('is one control, attached under the player while the track plays and standalone otherwise', async () => {
+    const { el, startGame, turn, emit, settle } = await setup();
+    const volumes = () => el.querySelectorAll('app-personal-volume');
+    await startGame();
+    expect(volumes()).toHaveLength(1);
+    expect(volumes()[0].classList).not.toContain('attached');
+
+    await turn('me');
+    emit('AudioReady', { audioToken: 'tok' });
+    await settle();
+    expect(volumes()).toHaveLength(1);
+    expect(volumes()[0].classList).toContain('attached');
+    expect(volumes()[0].previousElementSibling?.tagName).toBe('APP-AUDIO-PLAYER');
+
+    emit('RoundResolved', resolved);
+    await settle();
+    expect(volumes()).toHaveLength(1);
+    expect(volumes()[0].classList).not.toContain('attached');
   });
 });

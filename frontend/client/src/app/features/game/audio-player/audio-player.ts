@@ -8,8 +8,8 @@ import { PlaybackProgress } from '../../../shared/ui/playback-progress/playback-
 import { Panel } from '../../../shared/ui/panel/panel';
 
 /**
- * The round's track, playing by default through the shared `AudioOutput`, with a mute toggle and progress.
- * Failed loads leave placement available.
+ * The round's track, playing by default through the shared `AudioOutput`, with play/pause and progress; the
+ * board puts the personal volume right under it. Failed loads leave placement available.
  */
 @Component({
   selector: 'app-audio-player',
@@ -26,11 +26,11 @@ import { Panel } from '../../../shared/ui/panel/panel';
           appButton
           type="button"
           class="toggle"
-          data-testid="mute-toggle"
-          [attr.aria-label]="output.audible() ? 'Mute music' : 'Unmute music'"
-          (click)="output.toggleMute()"
+          data-testid="play-toggle"
+          [attr.aria-label]="stopped() ? 'Play music' : 'Pause music'"
+          (click)="output.togglePause()"
         >
-          <app-icon [name]="output.audible() ? 'sound' : 'muted'" />
+          <app-icon [name]="stopped() ? 'play' : 'pause'" />
         </button>
         <app-playback-progress
           [duration]="output.duration()"
@@ -49,6 +49,8 @@ export class AudioPlayer {
   protected readonly output = inject(AudioOutput);
   private readonly apiBase = inject(API_BASE);
   private readonly track = computed(() => `${this.apiBase}${REST.audio(this.token())}`);
+  /** Not playing, whether the player paused it or the browser holds it back: the toggle offers to play. */
+  protected readonly stopped = computed(() => this.output.paused() || this.output.blocked());
 
   constructor() {
     effect(() => {
