@@ -30,14 +30,17 @@ export class AudioOutput {
   private unlocking = false;
 
   private readonly _muted = signal(false);
+  private readonly _paused = signal(false);
   private readonly _blocked = signal(false);
   private readonly contextBlocked = signal(false);
   private readonly _unavailable = signal(false);
   private readonly _duration = signal(0);
   private readonly _elapsed = signal(0);
   readonly muted = this._muted.asReadonly();
+  /** The player paused the track; only resuming it plays it again, not any tap. */
+  readonly paused = this._paused.asReadonly();
   /** The browser refused to play the track, or something like a phone call paused it; a tap resumes it. */
-  readonly blocked = computed(() => this._blocked() || this.contextBlocked());
+  readonly blocked = computed(() => !this._paused() && (this._blocked() || this.contextBlocked()));
   readonly unavailable = this._unavailable.asReadonly();
   readonly duration = this._duration.asReadonly();
   readonly elapsed = this._elapsed.asReadonly();
@@ -76,9 +79,10 @@ export class AudioOutput {
     this.el.addEventListener('error', () => {
       if (this.track !== null) this._unavailable.set(true);
     });
-    // Its own pauses come with no track, and a track that ends is done, so any other pause is an interruption.
+    // Its own pauses come with no track or the player's pause, and a track that ends is done, so any other
+    // pause is an interruption.
     this.el.addEventListener('pause', () => {
-      if (this.track !== null && !this.el.ended) this._blocked.set(true);
+      if (this.track !== null && !this.el.ended && !this._paused()) this._blocked.set(true);
     });
     for (const type of ['timeupdate', 'durationchange', 'loadedmetadata']) {
       this.el.addEventListener(type, () => this.updateProgress());
@@ -95,6 +99,7 @@ export class AudioOutput {
 
   play(track: string): void {
     this.track = track;
+    this._paused.set(false);
     this._blocked.set(false);
     this._unavailable.set(false);
     this._duration.set(0);
@@ -109,6 +114,7 @@ export class AudioOutput {
     if (track !== this.track) return;
     this.track = null;
     this.request++;
+    this._paused.set(false);
     this._blocked.set(false);
     this.contextBlocked.set(false);
     this.el.pause();
@@ -125,6 +131,7 @@ export class AudioOutput {
     if (this._muted() || this._volume() === 0) return;
     this.track = null;
     this.request++;
+    this._paused.set(false);
     this._blocked.set(false);
     this.el.src = clip;
     this.el.load();
@@ -149,6 +156,20 @@ export class AudioOutput {
     this.applyVolume();
     this.resumeContext();
     if (!mute && this._blocked()) this.attempt();
+  }
+
+  /** Pauses the track where it is, or starts it again; a blocked track is not playing, so this starts it. */
+  togglePause(): void {
+    if (this.track === null) return;
+    if (this._paused() || this.blocked()) {
+      this._paused.set(false);
+      this.attempt();
+      return;
+    }
+    this._paused.set(true);
+    this.request++; // a play still settling must not report the paused track as blocked
+    this._blocked.set(false);
+    this.el.pause();
   }
 
   setVolume(value: number): void {

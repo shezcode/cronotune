@@ -28,6 +28,7 @@ import { AudioPlayer } from '../audio-player/audio-player';
 import { GameHeader } from '../game-header/game-header';
 import { GuessPanel } from '../guess-panel/guess-panel';
 import { PausedOverlay } from '../paused-overlay/paused-overlay';
+import { PersonalVolume } from '../personal-volume/personal-volume';
 import { Reveal } from '../reveal/reveal';
 import { ResultBar } from '../reveal/result-bar';
 import { PlacementMark, Timeline } from '../timeline/timeline';
@@ -52,6 +53,7 @@ const RESULTS_DELAY_MS = 3000;
     GuessPanel,
     Panel,
     PausedOverlay,
+    PersonalVolume,
     Reveal,
     ResultBar,
     Timeline,
@@ -87,11 +89,14 @@ const RESULTS_DELAY_MS = 3000;
             />
           </div>
         }
-        @if (store.audioToken(); as token) {
-          @if (playing()) {
+        <!-- The volume stays reachable when no track plays here: between Tracks, during a Pause, on a
+             device the Audio mode leaves silent. -->
+        <div class="listening">
+          @if (track(); as token) {
             <app-audio-player [token]="token" />
           }
-        }
+          <app-personal-volume [attached]="!!track()" />
+        </div>
         <app-guess-panel
           [phase]="store.phase()"
           [isMyTurn]="store.isMyTurn()"
@@ -156,6 +161,8 @@ export class GameBoard implements OnInit {
       (this.store.phase() === 'awaitingPlacement' || this.store.phase() === 'placementLocked') &&
       this.store.playsAudioHere(),
   );
+  /** The Track playing on this device, whose player the volume strip joins; null when none does. */
+  protected readonly track = computed(() => (this.playing() ? this.store.audioToken() : null));
   /**
    * Whose timeline the board shows: the active player's from TurnStarted through the reveal, mine when nobody
    * is up (a snapshot between turns does not say who just played). Every timeline is public.

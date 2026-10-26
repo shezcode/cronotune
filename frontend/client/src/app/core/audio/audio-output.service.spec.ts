@@ -182,6 +182,55 @@ describe('AudioOutput', () => {
     expect(output.audible()).toBe(true);
   });
 
+  it('pausing holds the track without reporting it blocked, until the player resumes it', async () => {
+    const { output, audio, play, pause, tapAnywhere } = setup();
+    output.play('a');
+    await settle();
+
+    output.togglePause();
+    audio().dispatchEvent(new Event('pause'));
+    expect(output.paused()).toBe(true);
+    expect(pause).toHaveBeenCalledOnce();
+    expect(output.blocked()).toBe(false);
+
+    await tapAnywhere();
+    await settle();
+    expect(play).toHaveBeenCalledOnce();
+
+    output.togglePause();
+    await settle();
+    expect(output.paused()).toBe(false);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('a blocked track is not playing, so the toggle starts it rather than pausing it', async () => {
+    const { output, play, pause } = setup(blocked);
+    output.play('a');
+    await settle();
+    expect(output.blocked()).toBe(true);
+    play.mockResolvedValue();
+
+    output.togglePause();
+    await settle();
+
+    expect(pause).not.toHaveBeenCalled();
+    expect(output.paused()).toBe(false);
+    expect(output.audible()).toBe(true);
+  });
+
+  it('the next track plays even if the last one was paused', async () => {
+    const { output, play } = setup();
+    output.play('a');
+    await settle();
+    output.togglePause();
+
+    output.play('b');
+    await settle();
+
+    expect(output.paused()).toBe(false);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
   it('the track ending is not an interruption', async () => {
     const { output, audio } = setup();
     output.play('a');

@@ -20,12 +20,13 @@ async function setup() {
     audible: signal(true),
     blocked: signal(false),
     muted: signal(false),
+    paused: signal(false),
     unavailable: signal(false),
     duration: signal(0),
     elapsed: signal(0),
     play: vi.fn(),
     stop: vi.fn(),
-    toggleMute: vi.fn(),
+    togglePause: vi.fn(),
     seek: vi.fn(),
   };
   TestBed.configureTestingModule({
@@ -43,7 +44,7 @@ async function setup() {
     host: fixture.componentInstance,
     el,
     output,
-    mute: () => el.querySelector<HTMLButtonElement>('[data-testid="mute-toggle"]'),
+    toggle: () => el.querySelector<HTMLButtonElement>('[data-testid="play-toggle"]'),
     unavailable: () => el.querySelector('[data-testid="audio-unavailable"]'),
   };
 }
@@ -72,16 +73,21 @@ describe('AudioPlayer', () => {
     expect(output.stop).toHaveBeenCalledExactlyOnceWith('https://api.example.com/api/audio/tok-1');
   });
 
-  it('offers to mute while the music is audible, and to unmute while it is not', async () => {
-    const { fixture, output, mute } = await setup();
-    expect(mute()!.getAttribute('aria-label')).toBe('Mute music');
+  it('offers to pause while the music plays, and to play it while paused', async () => {
+    const { fixture, output, toggle } = await setup();
+    expect(toggle()!.getAttribute('aria-label')).toBe('Pause music');
 
-    mute()!.click();
-    expect(output.toggleMute).toHaveBeenCalledOnce();
+    toggle()!.click();
+    expect(output.togglePause).toHaveBeenCalledOnce();
 
-    output.audible.set(false);
+    output.paused.set(true);
     await fixture.whenStable();
-    expect(mute()!.getAttribute('aria-label')).toBe('Unmute music');
+    expect(toggle()!.getAttribute('aria-label')).toBe('Play music');
+
+    output.paused.set(false);
+    output.blocked.set(true);
+    await fixture.whenStable();
+    expect(toggle()!.getAttribute('aria-label')).toBe('Play music');
   });
 
   it('when the browser holds the music back, hints that a tap plays it, with no separate button', async () => {
@@ -116,13 +122,13 @@ describe('AudioPlayer', () => {
   });
 
   it('shows a quiet "audio unavailable" state when the track fails to load', async () => {
-    const { fixture, output, unavailable, mute } = await setup();
+    const { fixture, output, unavailable, toggle } = await setup();
     expect(unavailable()).toBeNull();
 
     output.unavailable.set(true);
     await fixture.whenStable();
 
     expect(unavailable()?.textContent).toContain('Audio unavailable');
-    expect(mute()).toBeNull();
+    expect(toggle()).toBeNull();
   });
 });
