@@ -96,6 +96,11 @@ preview and Outcome cue. `AllDevices` (the default) suits a group playing apart;
 active player's device, so a group in one room hears one copy, from whoever's turn it is. Clients enforce
 it; `AudioReady` still reaches the whole room, since the Audio token reveals nothing.
 
+**Personal volume**:
+A player's listening level on their own device, independent of the Room's Audio mode and every other
+player's listening level.
+_Avoid_: Room volume, shared volume.
+
 **Outcome cue**:
 The short sound that tells players how a Round went, one for a correct placement and one for an incorrect one,
 played when the Round resolves. Everyone hears the Round's outcome, not their own; it plays only on the
