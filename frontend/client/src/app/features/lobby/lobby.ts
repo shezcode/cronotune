@@ -65,265 +65,271 @@ const COPIED_MS = 1500;
         </section>
       </main>
     } @else {
-      <main class="lobby">
+      <main class="lobby columns">
         <header class="intro">
           <span class="eyebrow" i18n>Lobby</span>
           <h1 i18n>Waiting for players</h1>
         </header>
 
-        <section class="room-code" aria-label="Room code" i18n-aria-label>
-          <span class="label" i18n>Room code</span>
-          <span class="code" data-testid="room-code">{{ roomCode() }}</span>
-          <div class="room-code-actions">
-            <button
-              appButton
-              type="button"
-              data-testid="copy-invite"
-              [disabled]="copying()"
-              (click)="copyInvite()"
-            >
-              {{ copied() ? copiedLabel : copyCodeLabel }}
-            </button>
-          </div>
-          <p class="copy-feedback" role="status" [class.visually-hidden]="!copyFailed()">
-            {{ copyFeedback() }}
-          </p>
-        </section>
+        <div class="setup">
+          <section class="room-code" aria-label="Room code" i18n-aria-label>
+            <span class="label" i18n>Room code</span>
+            <span class="code" data-testid="room-code">{{ roomCode() }}</span>
+            <div class="room-code-actions">
+              <button
+                appButton
+                type="button"
+                data-testid="copy-invite"
+                [disabled]="copying()"
+                (click)="copyInvite()"
+              >
+                {{ copied() ? copiedLabel : copyCodeLabel }}
+              </button>
+            </div>
+            <p class="copy-feedback" role="status" [class.visually-hidden]="!copyFailed()">
+              {{ copyFeedback() }}
+            </p>
+          </section>
 
-        <section class="section" aria-labelledby="deck-heading">
-          <div class="section-head">
-            <h2 id="deck-heading" i18n>Deck</h2>
-            @if (!store.amHost()) {
-              <span class="note" i18n>Chosen by {{ hostName() }}</span>
+          <section class="section" aria-labelledby="deck-heading">
+            <div class="section-head">
+              <h2 id="deck-heading" i18n>Deck</h2>
+              @if (!store.amHost()) {
+                <span class="note" i18n>Chosen by {{ hostName() }}</span>
+              }
+            </div>
+            @if (store.amHost()) {
+              <div class="field">
+                <span id="deck-label" class="label" i18n>Deck to play</span>
+                <div #deckWrap class="deck-picker">
+                  <button
+                    #deckTrigger
+                    type="button"
+                    class="deck-trigger press"
+                    data-testid="deck"
+                    aria-haspopup="listbox"
+                    aria-labelledby="deck-label"
+                    [attr.aria-expanded]="deckOpen()"
+                    (click)="deckOpen.set(!deckOpen())"
+                    (keydown)="deckKey($event)"
+                  >
+                    <span class="deck-text">
+                      <span class="deck-name">{{ currentDeck()?.name ?? loadingDecksLabel }}</span>
+                      @if (currentDeck(); as deck) {
+                        <span class="deck-meta">{{ deckMeta(deck) }}</span>
+                      }
+                    </span>
+                    <span class="deck-caret" aria-hidden="true">{{ deckOpen() ? '▴' : '▾' }}</span>
+                  </button>
+                  @if (deckOpen()) {
+                    <div class="deck-list" role="listbox" aria-labelledby="deck-label">
+                      @for (deck of decks(); track deck.id) {
+                        <button
+                          type="button"
+                          role="option"
+                          class="deck-option"
+                          [attr.data-testid]="'deck-option-' + deck.id"
+                          [class.selected]="deck.id === store.deckId()"
+                          [attr.aria-selected]="deck.id === store.deckId()"
+                          (click)="pickDeck(deck.id)"
+                        >
+                          <span class="deck-text">
+                            <span class="deck-name">{{ deck.name }}</span>
+                            <span class="deck-meta">{{ deckMeta(deck) }}</span>
+                          </span>
+                          @if (deck.id === store.deckId()) {
+                            <span class="check" aria-hidden="true">✓</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            } @else if (currentDeck(); as deck) {
+              <div class="deck-card" data-testid="deck">
+                <span class="deck-name">{{ deck.name }}</span>
+                <span class="deck-meta">{{ deckMeta(deck) }}</span>
+              </div>
             }
-          </div>
-          @if (store.amHost()) {
-            <div class="field">
-              <span id="deck-label" class="label" i18n>Deck to play</span>
-              <div #deckWrap class="deck-picker">
-                <button
-                  #deckTrigger
-                  type="button"
-                  class="deck-trigger press"
-                  data-testid="deck"
-                  aria-haspopup="listbox"
-                  aria-labelledby="deck-label"
-                  [attr.aria-expanded]="deckOpen()"
-                  (click)="deckOpen.set(!deckOpen())"
-                  (keydown)="deckKey($event)"
-                >
-                  <span class="deck-text">
-                    <span class="deck-name">{{ currentDeck()?.name ?? loadingDecksLabel }}</span>
-                    @if (currentDeck(); as deck) {
-                      <span class="deck-meta">{{ deckMeta(deck) }}</span>
-                    }
-                  </span>
-                  <span class="deck-caret" aria-hidden="true">{{ deckOpen() ? '▴' : '▾' }}</span>
-                </button>
-                @if (deckOpen()) {
-                  <div class="deck-list" role="listbox" aria-labelledby="deck-label">
-                    @for (deck of decks(); track deck.id) {
+          </section>
+
+          <section class="section" aria-labelledby="rules-heading">
+            <div class="section-head">
+              <h2 id="rules-heading" i18n>Rules</h2>
+              @if (!store.amHost()) {
+                <span class="note" i18n>Set by {{ hostName() }}</span>
+              }
+            </div>
+            @if (store.amHost()) {
+              <div class="rules">
+                <div class="field" role="radiogroup" aria-labelledby="turn-duration-label">
+                  <span id="turn-duration-label" class="label" i18n>Turn duration</span>
+                  <div class="segmented">
+                    @for (seconds of turnDurations; track seconds) {
                       <button
                         type="button"
-                        role="option"
-                        class="deck-option"
-                        [attr.data-testid]="'deck-option-' + deck.id"
-                        [class.selected]="deck.id === store.deckId()"
-                        [attr.aria-selected]="deck.id === store.deckId()"
-                        (click)="pickDeck(deck.id)"
+                        role="radio"
+                        class="cell"
+                        [attr.data-testid]="'turn-duration-' + seconds"
+                        [attr.aria-checked]="store.turnDurationSeconds() === seconds"
+                        [class.selected]="store.turnDurationSeconds() === seconds"
+                        (click)="setTurnDuration(seconds)"
+                        i18n
                       >
-                        <span class="deck-text">
-                          <span class="deck-name">{{ deck.name }}</span>
-                          <span class="deck-meta">{{ deckMeta(deck) }}</span>
-                        </span>
-                        @if (deck.id === store.deckId()) {
-                          <span class="check" aria-hidden="true">✓</span>
-                        }
+                        {{ seconds }} sec
                       </button>
                     }
                   </div>
-                }
-              </div>
-            </div>
-          } @else if (currentDeck(); as deck) {
-            <div class="deck-card" data-testid="deck">
-              <span class="deck-name">{{ deck.name }}</span>
-              <span class="deck-meta">{{ deckMeta(deck) }}</span>
-            </div>
-          }
-        </section>
+                </div>
 
-        <section class="section" aria-labelledby="rules-heading">
-          <div class="section-head">
-            <h2 id="rules-heading" i18n>Rules</h2>
-            @if (!store.amHost()) {
-              <span class="note" i18n>Set by {{ hostName() }}</span>
+                <div class="field">
+                  <span id="target-cards-label" class="label" i18n>Target cards</span>
+                  <div class="stepper" role="group" aria-labelledby="target-cards-label">
+                    <button
+                      type="button"
+                      class="step"
+                      data-testid="target-cards-fewer"
+                      aria-label="Fewer cards"
+                      [disabled]="fewerCards() === null"
+                      (click)="stepTargetCards(fewerCards())"
+                      i18n-aria-label
+                    >
+                      −
+                    </button>
+                    <span class="stepper-value" aria-live="polite">
+                      <span class="amount" data-testid="target-cards">{{
+                        store.targetCards()
+                      }}</span>
+                      <span class="unit" i18n>cards</span>
+                    </span>
+                    <button
+                      type="button"
+                      class="step"
+                      data-testid="target-cards-more"
+                      aria-label="More cards"
+                      [disabled]="moreCards() === null"
+                      (click)="stepTargetCards(moreCards())"
+                      i18n-aria-label
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <div class="field" role="radiogroup" aria-labelledby="audio-mode-label">
+                  <span id="audio-mode-label" class="label" i18n>Music plays on</span>
+                  <div class="segmented">
+                    @for (option of audioModes; track option.mode) {
+                      <button
+                        type="button"
+                        role="radio"
+                        class="cell audio"
+                        [attr.data-testid]="'audio-mode-' + option.mode"
+                        [attr.aria-checked]="store.audioMode() === option.mode"
+                        [class.selected]="store.audioMode() === option.mode"
+                        (click)="setAudioMode(option.mode)"
+                      >
+                        {{ option.label }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <dl class="rules-card">
+                <div class="rule">
+                  <dt i18n>Turn duration</dt>
+                  <dd data-testid="turn-duration" i18n>{{ store.turnDurationSeconds() }}s</dd>
+                </div>
+                <div class="rule">
+                  <dt i18n>Target cards</dt>
+                  <dd data-testid="target-cards">{{ store.targetCards() }}</dd>
+                </div>
+                <div class="rule wide" data-testid="audio-mode">
+                  <dt i18n>Audio mode</dt>
+                  <dd i18n>Music plays on {{ audioModeLabel() }}.</dd>
+                </div>
+              </dl>
             }
-          </div>
-          @if (store.amHost()) {
-            <div class="rules">
-              <div class="field" role="radiogroup" aria-labelledby="turn-duration-label">
-                <span id="turn-duration-label" class="label" i18n>Turn duration</span>
-                <div class="segmented">
-                  @for (seconds of turnDurations; track seconds) {
-                    <button
-                      type="button"
-                      role="radio"
-                      class="cell"
-                      [attr.data-testid]="'turn-duration-' + seconds"
-                      [attr.aria-checked]="store.turnDurationSeconds() === seconds"
-                      [class.selected]="store.turnDurationSeconds() === seconds"
-                      (click)="setTurnDuration(seconds)"
-                      i18n
-                    >
-                      {{ seconds }} sec
-                    </button>
-                  }
-                </div>
-              </div>
+          </section>
+        </div>
 
-              <div class="field">
-                <span id="target-cards-label" class="label" i18n>Target cards</span>
-                <div class="stepper" role="group" aria-labelledby="target-cards-label">
-                  <button
-                    type="button"
-                    class="step"
-                    data-testid="target-cards-fewer"
-                    aria-label="Fewer cards"
-                    [disabled]="fewerCards() === null"
-                    (click)="stepTargetCards(fewerCards())"
-                    i18n-aria-label
-                  >
-                    −
-                  </button>
-                  <span class="stepper-value" aria-live="polite">
-                    <span class="amount" data-testid="target-cards">{{ store.targetCards() }}</span>
-                    <span class="unit" i18n>cards</span>
-                  </span>
-                  <button
-                    type="button"
-                    class="step"
-                    data-testid="target-cards-more"
-                    aria-label="More cards"
-                    [disabled]="moreCards() === null"
-                    (click)="stepTargetCards(moreCards())"
-                    i18n-aria-label
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              <div class="field" role="radiogroup" aria-labelledby="audio-mode-label">
-                <span id="audio-mode-label" class="label" i18n>Music plays on</span>
-                <div class="segmented">
-                  @for (option of audioModes; track option.mode) {
-                    <button
-                      type="button"
-                      role="radio"
-                      class="cell audio"
-                      [attr.data-testid]="'audio-mode-' + option.mode"
-                      [attr.aria-checked]="store.audioMode() === option.mode"
-                      [class.selected]="store.audioMode() === option.mode"
-                      (click)="setAudioMode(option.mode)"
-                    >
-                      {{ option.label }}
-                    </button>
-                  }
-                </div>
-              </div>
-            </div>
-          } @else {
-            <dl class="rules-card">
-              <div class="rule">
-                <dt i18n>Turn duration</dt>
-                <dd data-testid="turn-duration" i18n>{{ store.turnDurationSeconds() }}s</dd>
-              </div>
-              <div class="rule">
-                <dt i18n>Target cards</dt>
-                <dd data-testid="target-cards">{{ store.targetCards() }}</dd>
-              </div>
-              <div class="rule wide" data-testid="audio-mode">
-                <dt i18n>Audio mode</dt>
-                <dd i18n>Music plays on {{ audioModeLabel() }}.</dd>
-              </div>
-            </dl>
-          }
-        </section>
-
-        <section class="section" aria-labelledby="players-heading">
+        <section class="section players" aria-labelledby="players-heading">
           <div class="section-head">
             <h2 id="players-heading" i18n>Players</h2>
             <span class="note" i18n
               >{{ store.readyCount() }} of {{ store.players().length }} ready</span
             >
           </div>
-          <ul>
-            @for (p of store.players(); track p.playerId) {
-              <li data-testid="player" [class.offline]="!p.isConnected">
-                <div class="player">
-                  <span
-                    class="avatar"
-                    aria-hidden="true"
-                    [class.me]="p.playerId === store.myPlayerId()"
-                  >
-                    {{ initialOf(p.displayName) }}
-                  </span>
-                  <span class="player-text">
-                    <span class="player-name">
-                      {{ p.displayName }}
-                      @if (p.playerId === store.myPlayerId()) {
-                        <span class="you" i18n>(you)</span>
+          <div class="roster">
+            <ul>
+              @for (p of store.players(); track p.playerId) {
+                <li data-testid="player" [class.offline]="!p.isConnected">
+                  <div class="player">
+                    <span
+                      class="avatar"
+                      aria-hidden="true"
+                      [class.me]="p.playerId === store.myPlayerId()"
+                    >
+                      {{ initialOf(p.displayName) }}
+                    </span>
+                    <span class="player-text">
+                      <span class="player-name">
+                        {{ p.displayName }}
+                        @if (p.playerId === store.myPlayerId()) {
+                          <span class="you" i18n>(you)</span>
+                        }
+                      </span>
+                      @if (p.playerId === store.host()) {
+                        <span class="eyebrow" i18n>Host</span>
+                      }
+                      @if (!p.isConnected) {
+                        <span class="eyebrow" i18n>(offline)</span>
                       }
                     </span>
-                    @if (p.playerId === store.host()) {
-                      <span class="eyebrow" i18n>Host</span>
+                    @if (p.isReady) {
+                      <span class="tag ready" i18n>✓ Ready</span>
+                    } @else {
+                      <span class="tag" i18n>… Waiting</span>
                     }
-                    @if (!p.isConnected) {
-                      <span class="eyebrow" i18n>(offline)</span>
-                    }
-                  </span>
-                  @if (p.isReady) {
-                    <span class="tag ready" i18n>✓ Ready</span>
-                  } @else {
-                    <span class="tag" i18n>… Waiting</span>
-                  }
-                </div>
-                @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
-                  <div class="editor">
-                    <app-player-name-editor [name]="p.displayName" />
                   </div>
-                }
-              </li>
-            }
-          </ul>
-        </section>
+                  @if (p.playerId === store.myPlayerId() && !auth.isRegistered()) {
+                    <div class="editor">
+                      <app-player-name-editor [name]="p.displayName" />
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
 
-        <section class="actions" aria-label="Actions" i18n-aria-label>
-          @if (!store.amHost()) {
-            <button
-              type="button"
-              class="action press"
-              [class.ready]="amReady()"
-              data-testid="ready"
-              [attr.aria-pressed]="amReady()"
-              (click)="toggleReady()"
-            >
-              {{ amReady() ? "✓ I'm ready" : 'Mark me ready' }}
-            </button>
-            <p class="waiting" i18n>Waiting for {{ hostName() }} to start the game.</p>
-          } @else {
-            <button
-              type="button"
-              class="action press start"
-              [class.blocked]="!store.canStart()"
-              data-testid="start"
-              [disabled]="!store.canStart()"
-              (click)="start()"
-            >
-              {{ store.canStart() ? startGameLabel : "Start when everyone's ready" }}
-            </button>
-          }
+            <section class="actions" aria-label="Actions" i18n-aria-label>
+              @if (!store.amHost()) {
+                <button
+                  type="button"
+                  class="action press"
+                  [class.ready]="amReady()"
+                  data-testid="ready"
+                  [attr.aria-pressed]="amReady()"
+                  (click)="toggleReady()"
+                >
+                  {{ amReady() ? "✓ I'm ready" : 'Mark me ready' }}
+                </button>
+                <p class="waiting" i18n>Waiting for {{ hostName() }} to start the game.</p>
+              } @else {
+                <button
+                  type="button"
+                  class="action press start"
+                  [class.blocked]="!store.canStart()"
+                  data-testid="start"
+                  [disabled]="!store.canStart()"
+                  (click)="start()"
+                >
+                  {{ store.canStart() ? startGameLabel : "Start when everyone's ready" }}
+                </button>
+              }
+            </section>
+          </div>
         </section>
 
         @if (error()) {
