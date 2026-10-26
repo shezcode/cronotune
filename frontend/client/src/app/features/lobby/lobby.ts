@@ -429,7 +429,7 @@ export class Lobby implements OnInit {
   /** The room code plus a link to the join screen with it filled in, on this origin (ADR-0009). */
   private invite(): string {
     const code = this.roomCode();
-    return $localize`Join my Hitster game! Code: ${code} — ${joinLink(this.document.location.origin, code)}`;
+    return $localize`Join my Cronotune game! Code: ${code} — ${joinLink(this.document.location.origin, code)}`;
   }
 
   protected initialOf(name: string): string {

@@ -24,10 +24,10 @@ const LINKS = [
             tone="primary"
             class="wordmark"
             routerLink="/"
-            aria-label="Hitster home"
+            aria-label="Cronotune home"
             i18n
             i18n-aria-label
-            >Hitster</a
+            >Cronotune</a
           >
           <p class="tagline">
             <span class="sentence" i18n>You swore it came out in '98.</span>&ngsp;<span
@@ -47,7 +47,7 @@ const LINKS = [
           </ul>
         </nav>
       </div>
-      <div class="copyright" i18n>© 2026 Hitster</div>
+      <div class="copyright" i18n>© 2026 Cronotune</div>
     </footer>
   `,
 })

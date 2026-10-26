@@ -35,7 +35,7 @@ async function setup({ registered = false } = {}) {
 describe('SiteHeader', () => {
   it('links the wordmark home', async () => {
     const { el } = await setup();
-    expect(el.querySelector('a[aria-label="Hitster home"]')?.getAttribute('href')).toBe('/');
+    expect(el.querySelector('a[aria-label="Cronotune home"]')?.getAttribute('href')).toBe('/');
   });
 
   it('opens and closes the phone menu, reflecting it in aria-expanded', async () => {
@@ -101,7 +101,7 @@ describe('SiteHeader', () => {
       const { el, click, accountToggle, accountMenu } = await setup({ registered: true });
       await click(accountToggle()!);
 
-      await click(el.querySelector<HTMLElement>('a[aria-label="Hitster home"]')!);
+      await click(el.querySelector<HTMLElement>('a[aria-label="Cronotune home"]')!);
 
       expect(accountMenu()).toBeNull();
     });
@@ -109,7 +109,7 @@ describe('SiteHeader', () => {
     it('closes the dropdown when focus tabs out of it', async () => {
       const { el, fixture, click, accountToggle, accountMenu } = await setup({ registered: true });
       await click(accountToggle()!);
-      const home = el.querySelector<HTMLElement>('a[aria-label="Hitster home"]')!;
+      const home = el.querySelector<HTMLElement>('a[aria-label="Cronotune home"]')!;
 
       accountMenu()!
         .querySelector('button')!

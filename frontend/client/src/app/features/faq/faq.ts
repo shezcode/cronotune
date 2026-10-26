@@ -3,7 +3,7 @@ import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Panel } from '../../shared/ui/panel/panel';
 
-/** Short answers to common questions about playing Hitster Online. */
+/** Short answers to common questions about playing Cronotune. */
 @Component({
   selector: 'app-faq',
   imports: [SiteHeader, SiteFooter, Panel],

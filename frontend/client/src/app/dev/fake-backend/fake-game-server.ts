@@ -55,8 +55,8 @@ const BOT: PlayerDto = {
 };
 
 export const FAKE_DECKS: DeckDto[] = [
-  { id: 'deck-es', name: 'Hitster España', region: 'ES', trackCount: 0 },
-  { id: 'deck-en', name: 'Hitster English', region: 'EN', trackCount: FAKE_TRACKS.length },
+  { id: 'deck-es', name: 'Cronotune España', region: 'ES', trackCount: 0 },
+  { id: 'deck-en', name: 'Cronotune English', region: 'EN', trackCount: FAKE_TRACKS.length },
 ];
 
 /** Like the real API, a room seat has its own id, distinct from the guest's identity id (CONTEXT.md). */

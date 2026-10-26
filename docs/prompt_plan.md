@@ -1,4 +1,4 @@
-# Hitster Online — Implementation Blueprint & Prompt Plan
+# Cronotune — Implementation Blueprint & Prompt Plan
 
 > Companion to `spec.md` (the frozen contract) and `CONTEXT.md` (the glossary). This document turns
 > those into an ordered, test-driven build sequence. It does not restate rules, schemas, or contracts —
@@ -158,20 +158,20 @@ Extra frontend steps and gates from `docs/frontend_plan.md` (not counted in the 
 
 | Check | Result |
 |---|---|
-| Backend build (`backend/HitsterOnline.slnx`) | 0 warnings, 0 errors |
-| Domain unit tests (`Hitster.Domain.Tests`) | 165 passing |
-| Seeder tests (`Hitster.Tools.Tests`) | 34 passing, HTTP and browser stubbed |
-| Database integration tests (`Hitster.Api.Tests`) | 352 passing, in GitHub Actions too (step 12.1): most against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport), the rest in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
+| Backend build (`backend/Cronotune.slnx`) | 0 warnings, 0 errors |
+| Domain unit tests (`Cronotune.Domain.Tests`) | 165 passing |
+| Seeder tests (`Cronotune.Tools.Tests`) | 34 passing, HTTP and browser stubbed |
+| Database integration tests (`Cronotune.Api.Tests`) | 352 passing, in GitHub Actions too (step 12.1): most against real Postgres (includes the seeder's `seed` and `verify` commands, the REST API through `WebApplicationFactory`, and the hub through real `HubConnection`s over the TestServer's WebSocket transport), the rest in-memory deadline decision, registry, coordinator, round state machine and mocked-HTTP preview resolver tests |
 | EF model vs. migrations (`dotnet ef migrations has-pending-model-changes`) | in sync |
 | Dev database (`db` service) | migrations `AddCatalogue`, `AddAccounts`, `AddGameAudit`, `KeyUnverifiedQueueOnPageOrder` and `UniqueDeckSourcePlaylist` applied; no catalogue rows yet |
 | Frontend (`frontend/client`) | 220 Vitest tests passing and `npm run build` green at Gate D; the fake backend (F2) and the smoke scripts replace the manual two-tab game (see `docs/frontend_plan.md`) |
-| `Hitster.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
-| `Hitster.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
+| `Cronotune.Domain` framework references | none (no EF Core, ASP.NET, or SignalR) |
+| `Cronotune.Application` | repository interfaces (`Abstractions/`), JWT issuing (`Auth/`), and live room state plus `GameCoordinator` and `RoundStateMachine` (`Game/`); references Domain, `Microsoft.IdentityModel.JsonWebTokens` and `Microsoft.Extensions.Logging.Abstractions`, no EF Core, ASP.NET or SignalR |
 
 Environment facts the remaining steps rely on:
 
 - The dev container has **no Docker** by design. Integration tests create and drop their own
-  `hitster_test_<guid>` databases on the server in `ConnectionStrings__Default`; CI runs a Postgres
+  `cronotune_test_<guid>` databases on the server in `ConnectionStrings__Default`; CI runs a Postgres
   service container for the same tests. See `docs/adr/0003-integration-tests-on-throwaway-databases.md`.
 - `dotnet-ef` 10.0.12 is installed globally (in `~/.dotnet/tools`, which may need adding to `PATH`). Because the dev database is already migrated (Docker `postgres:16-alpine` on host port 5433; set `DOTNET_ROOT=/usr/lib/dotnet` so the .NET 10 SDK is used), **schema
   changes must be new migrations**, never edits to existing ones.
@@ -196,9 +196,9 @@ Where a ticket turned out to be wrong or underspecified, the fix was applied and
 | 2.4 | Persisted seat is `GamePlayerRecord`, session is `GameSessionRecord` (Infrastructure, `Persistence/Audit`); `target_cards` has a `> 0` check and its EF sentinel is moved off 0; `created_at`/`joined_at` default to `now()`; added unique `(session_id, turn_order)` and `(session_id, player_id)` | `GameSession` is the planned live-truth type name (§7.4); an explicit `TargetCards = 0` would otherwise be silently stored as 10; one result per player is "written once". Deleting a session cascades to its seats and results |
 | 3.1 | `scrape` signs in as the developer (PKCE, loopback redirect) and reads a file of playlist links, writing `<playlist-id>.csv` each; 50 per page; spec §8.1 and §11.3 updated, ADR-0004 added | Spotify's February 2026 changes: playlist tracks only for the owner or a collaborator, `/items` replaces `/tracks`, 50-item pages. Client credentials can't read any playlist |
 | 3.4 | `seed` takes `--playlist`; unaccepted rows are stored unplayable and linked, with no Deezer vote; rows without a year are skipped; `decks.source_playlist_id` made unique; seed tests drive the real CLI against Postgres | matched.csv doesn't carry the playlist id; spec §4.1 and step 3.5 expect unplayable tracks in decks; a rejected candidate's date is another recording's |
-| 3.3 | An earlier Spotify year is used and verified; only a Deezer-earlier disagreement or a single source is flagged (ADR-0005; spec §8.3 and CONTEXT.md updated). Policy lives in `Hitster.Domain/Rules` | Deezer gave a reissue year for 4 of 7 sampled tracks; the original rule would send about half a deck to review |
+| 3.3 | An earlier Spotify year is used and verified; only a Deezer-earlier disagreement or a single source is flagged (ADR-0005; spec §8.3 and CONTEXT.md updated). Policy lives in `Cronotune.Domain/Rules` | Deezer gave a reissue year for 4 of 7 sampled tracks; the original rule would send about half a deck to review |
 | 3.2 | Plain `"<artist> <title>"` Deezer search; throttling detected as error code 4 as well as 429; a ×0.8 penalty for an unrequested live/remix/etc. version; `match` fetches `/track/{id}` for the best candidate's date; `matched.csv` keeps rejected candidates with `accepted = false` | Verified against the live API: advanced search returns nothing and throttling is HTTP 200; a live Queen take is within 3 s of the studio cut; search results have no release date |
-| 4.1 | JWT issuing lives in `Hitster.Application/Auth`; `Jwt:Key`/`Jwt:Issuer` are read eagerly in `Program.cs` into a `JwtOptions` (key of 32+ bytes or the host won't start); `appsettings.Development.json` carries a dev-only key; the `typ` claim is a payload claim | No DB dependency; same fail-fast as the connection string; compose files already pass `Jwt__Key`/`Jwt__Issuer` |
+| 4.1 | JWT issuing lives in `Cronotune.Application/Auth`; `Jwt:Key`/`Jwt:Issuer` are read eagerly in `Program.cs` into a `JwtOptions` (key of 32+ bytes or the host won't start); `appsettings.Development.json` carries a dev-only key; the `typ` claim is a payload claim | No DB dependency; same fail-fast as the connection string; compose files already pass `Jwt__Key`/`Jwt__Issuer` |
 | 4.2 | Login also issues the first refresh token (`IRefreshTokenStore.IssueAsync`, hex SHA-256 stored); `UserManager.CheckPasswordAsync` rather than `SignInManager` (no cookies, no lockout); `RequireUniqueEmail` on, passwords 8+ characters with no symbol required; register returns 409 for a taken email and 400 for bad input | The login response needs a refresh token before 4.3 exists; this is a bearer-token API, so SignInManager adds nothing; a symbol rule is hostile in a party game |
 | 4.3 | `IRefreshTokenStore` gained one method, `ConsumeAsync` (atomic conditional UPDATE, returns the owner or null); refresh is Consume then Issue, logout is Consume alone and always 204; replaying a rotated token is a plain 401 with no token-family revocation | One method serves both endpoints and makes concurrent reuse safe (tested); family revocation is beyond the spec |
 | 4.4 | A fallback authorization policy (authenticated user) covers every endpoint, with `[AllowAnonymous]` on `AuthController` and the OpenAPI route, instead of per-controller `[Authorize]`; `MapInboundClaims = false` and zero clock skew; claims are read through `ClaimsPrincipalExtensions` (`PlayerId`, `DisplayName`, `IsGuest`); the template `/weatherforecast` was deleted | "All non-auth endpoints require a token" can't be forgotten on a new controller or the hub; the default claim mapping renames `sub`; the 5-minute default skew would outlast a 15-minute token by a third |
@@ -231,7 +231,7 @@ each is your call:
   holds 3 tokens; step 7.2 carries this actual-award result into `RoundResolved.tokenAwarded`.
 - [ ] **First real scrape** (step 3.1): create the Spotify app (redirect URI `http://127.0.0.1:8888/callback`),
   set `Spotify:ClientId` with user-secrets, paste your playlist links into
-  `backend/src/Hitster.Tools/catalogue/playlists.txt`, and run `scrape`. Also decide whether the scraped CSVs
+  `backend/src/Cronotune.Tools/catalogue/playlists.txt`, and run `scrape`. Also decide whether the scraped CSVs
   are committed.
 - [ ] Still open from spec §14: check the printed rulebook against §2, check the San Valero TFG rubric,
   and measure the manual year-correction rate once the first deck is seeded.
@@ -253,17 +253,17 @@ part can be checkpointed.
 Before anything else, know what's actually in the repo, because it diverges from `spec.md` §5 in ways
 that will break the first `dotnet restore` and the first CI run if untouched:
 
-- The **real** backend scaffold is `backend/` (`backend/HitsterOnline.slnx`, `backend/src/Hitster.*`,
-  `backend/tests/Hitster.*.Tests`), created with `dotnet new` but otherwise empty (`Class1.cs` stubs,
+- The **real** backend scaffold is `backend/` (`backend/Cronotune.slnx`, `backend/src/Cronotune.*`,
+  `backend/tests/Cronotune.*.Tests`), created with `dotnet new` but otherwise empty (`Class1.cs` stubs,
   a default `WeatherForecast` minimal API).
 - The **real** frontend scaffold is `frontend/client/` (Angular 22, zoneless, Vitest), already running.
-- There are **stray, stale duplicates at repo root**: `src/Hitster.Domain/Class1.cs`,
-  `src/Hitster.Api/Dockerfile`, and `client/Dockerfile` + `client/nginx.conf`. These match the path
+- There are **stray, stale duplicates at repo root**: `src/Cronotune.Domain/Class1.cs`,
+  `src/Cronotune.Api/Dockerfile`, and `client/Dockerfile` + `client/nginx.conf`. These match the path
   layout `spec.md` §5 and `docker-compose.prod.yml`/CI assume, but they point at a solution and an
   Angular app that don't exist at those paths anymore. Right now, `.github/workflows/ci.yml` will fail
   (`dotnet restore` finds no solution at repo root; `client/` has no `package.json`), and neither
   production Dockerfile builds.
-- `Hitster.Api.csproj` currently references only `Hitster.Infrastructure` — not `Hitster.Application`,
+- `Cronotune.Api.csproj` currently references only `Cronotune.Infrastructure` — not `Cronotune.Application`,
   which every controller and the hub will need.
 
 Chunk 0 fixes this before any feature work starts. Everything after it assumes `backend/` and
@@ -275,20 +275,20 @@ Chunk 0 fixes this before any feature work starts. Everything after it assumes `
 
 Read bottom-to-top dependency order, top-to-bottom build order:
 
-1. **`Hitster.Domain`** (pure C#, zero framework deps) — value objects and rules: `RoomCode`,
+1. **`Cronotune.Domain`** (pure C#, zero framework deps) — value objects and rules: `RoomCode`,
    `YearInterval`, `Track`, `Deck`, `Timeline`, `PlacementValidator`, `TurnSequencer`, `WinCondition`,
    token rules, guess-text normalisation/matching. This is the highest-value, most-tested code in the
    project (spec §5, "never cut" list §13) and has no reason to wait on anything else.
-2. **`Hitster.Infrastructure`** — EF Core + Npgsql, mapping plain Domain POCOs via
+2. **`Cronotune.Infrastructure`** — EF Core + Npgsql, mapping plain Domain POCOs via
    `IEntityTypeConfiguration<T>` (Domain stays framework-free per §5), snake_case convention, migrations
    for the catalogue (§4.1), accounts (§4.2), and audit tables (§4.3). Also houses the Deezer/Spotify
    HTTP clients.
-3. **`Hitster.Application`** — use-case services and interfaces sitting between Domain/Infrastructure and
-   the two consumers (`Hitster.Api`, `Hitster.Tools`): repository interfaces, the in-memory
+3. **`Cronotune.Application`** — use-case services and interfaces sitting between Domain/Infrastructure and
+   the two consumers (`Cronotune.Api`, `Cronotune.Tools`): repository interfaces, the in-memory
    `GameSessionRegistry` (live truth, §7.4), round orchestration, auth token issuance.
-4. **`Hitster.Tools`** (the seeder) — consumes Application/Infrastructure directly; no dependency on
-   `Hitster.Api`. Can be built in parallel with the API once the catalogue schema (step 2.2) exists.
-5. **`Hitster.Api`** — composition root: controllers (auth, decks, rooms, audio, admin, me), the SignalR
+4. **`Cronotune.Tools`** (the seeder) — consumes Application/Infrastructure directly; no dependency on
+   `Cronotune.Api`. Can be built in parallel with the API once the catalogue schema (step 2.2) exists.
+5. **`Cronotune.Api`** — composition root: controllers (auth, decks, rooms, audio, admin, me), the SignalR
    hub, DI wiring, JWT auth. Depends on everything above it.
 6. **`frontend/client`** — Angular. Mirrors the backend phases: auth/HTTP plumbing → SignalR service →
    game store (signals) → lobby → game board (timeline, audio, guess, reveal) → profile/admin.
@@ -297,7 +297,7 @@ Two invariants apply throughout and are worth stating once instead of in every p
 
 - **§7.4 server authority**: nothing about a track's identity crosses the wire before `RoundResolved`.
   Any step that touches an event payload should have a test asserting this.
-- **§5**: `Hitster.Domain` must never gain a reference to EF Core, ASP.NET, or SignalR. If a prompt seems
+- **§5**: `Cronotune.Domain` must never gain a reference to EF Core, ASP.NET, or SignalR. If a prompt seems
   to need one, the logic belongs in `Application` or `Infrastructure` instead.
 
 ---
@@ -380,33 +380,33 @@ nothing calls.
 
 ```text
 This repo has scaffold drift: backend/ and frontend/client/ are the real, working projects (the dev
-container runs Angular out of frontend/client/, and backend/HitsterOnline.slnx is the real .NET
-solution), but repo-root src/ (a stub Hitster.Domain), repo-root client/ (Dockerfile + nginx.conf), and
-.github/workflows/ci.yml all still assume a different, older layout (a root-level .sln, src/Hitster.*,
-tests/Hitster.*, and an Angular app directly under client/). Fix this before any feature work:
+container runs Angular out of frontend/client/, and backend/Cronotune.slnx is the real .NET
+solution), but repo-root src/ (a stub Cronotune.Domain), repo-root client/ (Dockerfile + nginx.conf), and
+.github/workflows/ci.yml all still assume a different, older layout (a root-level .sln, src/Cronotune.*,
+tests/Cronotune.*, and an Angular app directly under client/). Fix this before any feature work:
 
 1. Move client/Dockerfile and client/nginx.conf into frontend/client/. Update the Dockerfile's COPY
    paths only if needed (build context becomes frontend/client/, which is already what the file assumes
-   internally — package*.json, npm ci, npm run build, dist/hitster-client/browser).
-2. Move src/Hitster.Api/Dockerfile into backend/src/Hitster.Api/Dockerfile. Update its COPY lines to the
-   real paths: backend/HitsterOnline.slnx, backend/src/Hitster.*/*.csproj,
-   backend/tests/Hitster.*.Tests/*.csproj, and the final dotnet publish target
-   backend/src/Hitster.Api/Hitster.Api.csproj. Build context for this Dockerfile will be backend/.
+   internally — package*.json, npm ci, npm run build, dist/cronotune-client/browser).
+2. Move src/Cronotune.Api/Dockerfile into backend/src/Cronotune.Api/Dockerfile. Update its COPY lines to the
+   real paths: backend/Cronotune.slnx, backend/src/Cronotune.*/*.csproj,
+   backend/tests/Cronotune.*.Tests/*.csproj, and the final dotnet publish target
+   backend/src/Cronotune.Api/Cronotune.Api.csproj. Build context for this Dockerfile will be backend/.
 3. Delete the now-empty repo-root src/ and client/ directories.
-4. Fix .github/workflows/ci.yml: the backend job needs `dotnet restore backend/HitsterOnline.slnx` (and
+4. Fix .github/workflows/ci.yml: the backend job needs `dotnet restore backend/Cronotune.slnx` (and
    build/test against it, or set `working-directory: backend`); the frontend job's working-directory and
    cache-dependency-path must point at frontend/client, not client. The images job's API build context
-   becomes backend with file backend/src/Hitster.Api/Dockerfile; the client build context becomes
+   becomes backend with file backend/src/Cronotune.Api/Dockerfile; the client build context becomes
    frontend/client with file frontend/client/Dockerfile.
 5. Fix the project reference graph so it matches the dependency order Domain → Application →
-   Infrastructure → (Api, Tools): add a ProjectReference from Hitster.Api.csproj to
-   Hitster.Application.csproj (it currently only references Hitster.Infrastructure). Confirm
-   Hitster.Application references Hitster.Domain, and Hitster.Infrastructure references
-   Hitster.Application. Add whichever references are missing.
+   Infrastructure → (Api, Tools): add a ProjectReference from Cronotune.Api.csproj to
+   Cronotune.Application.csproj (it currently only references Cronotune.Infrastructure). Confirm
+   Cronotune.Application references Cronotune.Domain, and Cronotune.Infrastructure references
+   Cronotune.Application. Add whichever references are missing.
 6. Verify the fix: `cd backend && dotnet build` succeeds from a clean checkout, and
    `cd frontend/client && npm run build` succeeds. Do NOT try to build the Docker images themselves in
    this step (no registry access needed yet) — just confirm the dotnet/npm builds that the Dockerfiles
-   depend on are green, and that `docker build -f backend/src/Hitster.Api/Dockerfile backend` and
+   depend on are green, and that `docker build -f backend/src/Cronotune.Api/Dockerfile backend` and
    `docker build -f frontend/client/Dockerfile frontend/client` at least get past the COPY/restore
    stages (they will still fail at publish/build if step 1's contents aren't there yet — that's fine,
    this step is about paths, not full image builds).
@@ -417,26 +417,26 @@ There is no new application code in this step, so there's nothing to unit test �
 criteria are the two builds in point 6 passing.
 ```
 
-### Chunk 1 — Domain rules engine (`backend/src/Hitster.Domain`) · DONE
+### Chunk 1 — Domain rules engine (`backend/src/Cronotune.Domain`) · DONE
 
 **Step 1.1 · DONE** · commit `4aa39fc`
 
 ```text
-Context: Hitster.Domain currently contains only a placeholder Class1.cs — delete it. This project must
+Context: Cronotune.Domain currently contains only a placeholder Class1.cs — delete it. This project must
 never reference EF Core, ASP.NET Core, or SignalR (spec.md §5); it is pure C#, and its tests
-(Hitster.Domain.Tests, xUnit) are the highest-value tests in the project.
+(Cronotune.Domain.Tests, xUnit) are the highest-value tests in the project.
 
 Step 1.1 — RoomCode value object.
 Read spec.md §4.3 (room_code: char(6), uppercase alphanumeric, excludes O/0/I/1).
-Write Hitster.Domain.Tests/ValueObjects/RoomCodeTests.cs FIRST:
+Write Cronotune.Domain.Tests/ValueObjects/RoomCodeTests.cs FIRST:
   - generating a code produces exactly 6 characters
   - generated codes never contain O, 0, I, or 1
   - RoomCode.TryParse rejects wrong length, lowercase, and excluded characters
   - two RoomCode instances with the same string value are equal (value semantics)
-Then implement Hitster.Domain/ValueObjects/RoomCode.cs as a readonly struct/record with a static
+Then implement Cronotune.Domain/ValueObjects/RoomCode.cs as a readonly struct/record with a static
 Generate() and a static TryParse(string). Run the tests, make them pass, refactor for clarity.
 Nothing consumes this yet — that's expected, it's a leaf value object. Confirm `dotnet test` is green in
-backend/tests/Hitster.Domain.Tests before moving on.
+backend/tests/Cronotune.Domain.Tests before moving on.
 ```
 
 **Step 1.2 · DONE** · commit `7c1756d`
@@ -445,13 +445,13 @@ backend/tests/Hitster.Domain.Tests before moving on.
 Step 1.2 — YearInterval value object.
 Read spec.md §4.4 (the modelling decision this whole project pivots on: placements are year intervals,
 not positions; lowerBound = null means "before everything", upperBound = null means "after everything").
-Write Hitster.Domain.Tests/ValueObjects/YearIntervalTests.cs FIRST:
+Write Cronotune.Domain.Tests/ValueObjects/YearIntervalTests.cs FIRST:
   - Contains(year) is true when lowerBound <= year <= upperBound
   - Contains(year) with null lowerBound treats it as unbounded below
   - Contains(year) with null upperBound treats it as unbounded above
   - Contains(year) is true on exact boundary matches (ties count, spec §2.2)
   - constructing with lowerBound > upperBound throws
-Implement Hitster.Domain/ValueObjects/YearInterval.cs (record, immutable). This is a leaf type; nothing
+Implement Cronotune.Domain/ValueObjects/YearInterval.cs (record, immutable). This is a leaf type; nothing
 wires into it yet. Confirm green tests before moving on.
 ```
 
@@ -462,11 +462,11 @@ Step 1.3 — Track and Deck entities.
 Read spec.md §4.1 for the fields (Track: id, spotifyId, deezerId, title, artist, releaseYear, yearSource,
 yearVerified, durationMs, matchConfidence; Deck: id, name, region, sourcePlaylistId, isActive) and
 CONTEXT.md for "Year provenance" and "Deck activation threshold".
-Write Hitster.Domain.Tests/Entities/TrackTests.cs and DeckTests.cs FIRST:
+Write Cronotune.Domain.Tests/Entities/TrackTests.cs and DeckTests.cs FIRST:
   - a Track without a deezerId reports IsPlayable() == false (spec §4.1: "null = unplayable, excluded
     from decks")
   - Deck.MeetsActivationThreshold(verifiedCount, totalCount) is true only at >= 95% (CONTEXT.md)
-Implement Hitster.Domain/Entities/Track.cs and Deck.cs as plain POCOs — public settable or
+Implement Cronotune.Domain/Entities/Track.cs and Deck.cs as plain POCOs — public settable or
 init-only properties as appropriate, no EF attributes, no annotations that imply a specific ORM. These
 are leaf entities for now (Infrastructure will map them in chunk 2). Confirm green tests.
 ```
@@ -477,7 +477,7 @@ are leaf entities for now (Infrastructure will map them in chunk 2). Confirm gre
 Step 1.4 — GamePlayer and Timeline.
 Read CONTEXT.md's "Timeline", "Card", and "Seat" definitions, and spec.md §4.3's game_players
 constraint (exactly one of user_id/guest_id is non-null).
-Write Hitster.Domain.Tests/Entities/TimelineTests.cs and GamePlayerTests.cs FIRST:
+Write Cronotune.Domain.Tests/Entities/TimelineTests.cs and GamePlayerTests.cs FIRST:
   - a new Timeline is empty
   - AddCard(track) keeps cards sorted by releaseYear
   - Timeline exposes the bounds needed for placement: LowerBoundFor(index)/UpperBoundFor(index)-style
@@ -485,7 +485,7 @@ Write Hitster.Domain.Tests/Entities/TimelineTests.cs and GamePlayerTests.cs FIRS
     spec §4.4's YearInterval shape before finalising the API)
   - GamePlayer construction throws if both or neither of userId/guestId are supplied (mirrors the DB
     constraint in the domain layer, where it's actually enforceable pre-persistence)
-Implement Hitster.Domain/Entities/Timeline.cs and GamePlayer.cs (GamePlayer owns a Timeline and a token
+Implement Cronotune.Domain/Entities/Timeline.cs and GamePlayer.cs (GamePlayer owns a Timeline and a token
 count). Confirm green tests. Nothing external consumes these yet.
 ```
 
@@ -495,7 +495,7 @@ count). Confirm green tests. Nothing external consumes these yet.
 Step 1.5 — PlacementValidator (the centrepiece rule).
 Read spec.md §2.2 and §4.4 again — this step turns YearInterval + Timeline into the single pure function
 the entire anti-cheat design (§9) and round loop (§7) depend on.
-Write Hitster.Domain.Tests/Rules/PlacementValidatorTests.cs FIRST, covering:
+Write Cronotune.Domain.Tests/Rules/PlacementValidatorTests.cs FIRST, covering:
   - placing into an empty timeline is always correct. The only legal claim there is (null, null), the
     single interval Timeline.PlacementIntervals() offers (step 1.4); (null, null).Contains(year) is
     always true. Do not special-case "any bounds accepted": an empty timeline can't occur in real play
@@ -505,7 +505,7 @@ Write Hitster.Domain.Tests/Rules/PlacementValidatorTests.cs FIRST, covering:
   - placing between two cards: correct iff lowerCard.year <= track.year <= upperCard.year
   - tie handling: track year exactly equal to a neighbour's year counts as correct on either side
     (spec §2.2's DECIDED tie rule) — write this as an explicit named test case, not an incidental one
-Implement Hitster.Domain/Rules/PlacementValidator.cs with a single entry point, something like
+Implement Cronotune.Domain/Rules/PlacementValidator.cs with a single entry point, something like
   PlacementResult Validate(Timeline timeline, YearInterval claimedInterval, int actualYear)
 that returns whether the claimed interval was itself a legal claim against the timeline AND whether the
 actual year falls inside it. (Design note: the caller submits a YearInterval per spec §7.1's
@@ -520,7 +520,7 @@ into the round loop.
 ```text
 Step 1.6 — TurnSequencer.
 Read spec.md §7.6 (host transfer to lowest turn_order connected player) and §2.1 (turn passes clockwise).
-Write Hitster.Domain.Tests/Rules/TurnSequencerTests.cs FIRST:
+Write Cronotune.Domain.Tests/Rules/TurnSequencerTests.cs FIRST:
   - Next(currentOrder, players) returns the next player by turn_order (connected or not), wrapping around
   - a disconnected player is NOT skipped: Next still returns them in turn_order. spec §7.6 (the frozen
     contract) says a disconnected player "keeps their seat... Their turns auto-skip after the placement
@@ -528,7 +528,7 @@ Write Hitster.Domain.Tests/Rules/TurnSequencerTests.cs FIRST:
     tests. (An earlier draft of this ticket said to skip them; that contradicted the spec.) Removed
     players (grace window expired, step 9.2) are gone from the list entirely, so Next never sees them
   - NextHost(players) returns the lowest turn_order among connected players
-Implement Hitster.Domain/Rules/TurnSequencer.cs as pure functions over a list of GamePlayer (from step
+Implement Cronotune.Domain/Rules/TurnSequencer.cs as pure functions over a list of GamePlayer (from step
 1.4). Confirm green tests.
 GamePlayer from step 1.4 only has UserId, GuestId, Timeline, and Tokens. This step must add what it
 needs: TurnOrder and IsConnected, plus an Id (step 7.2's PlacementLocked { playerId } and §4.3's
@@ -542,9 +542,9 @@ steps that need them.
 Step 1.7 — WinCondition.
 Read spec.md §2.1 ("first player to reach 10 cards... wins") and §4.3 (target_cards, default 10,
 configurable per session).
-Write Hitster.Domain.Tests/Rules/WinConditionTests.cs FIRST:
+Write Cronotune.Domain.Tests/Rules/WinConditionTests.cs FIRST:
   - HasWon(player, targetCards) is true only when the player's Timeline card count >= targetCards
-Implement Hitster.Domain/Rules/WinCondition.cs. Confirm green tests.
+Implement Cronotune.Domain/Rules/WinCondition.cs. Confirm green tests.
 (An earlier draft also asked for DetermineWinner(players) returning the lowest-turn-order winner. It was
 dropped in review: §2.1's "first player to reach" is first in time, and with challenges deferred only
 the active player can gain a card, so the round loop checks HasWon(activePlayer) after each resolution.
@@ -558,7 +558,7 @@ check ever ran late.)
 Step 1.8 — Guess-text normaliser and matcher.
 Read spec.md §2.3's DECIDED guess-matching rule: normalise case/accents/punctuation, strip "feat."
 segments, accept near-matches within an edit-distance threshold.
-Write Hitster.Domain.Tests/Rules/GuessMatcherTests.cs FIRST:
+Write Cronotune.Domain.Tests/Rules/GuessMatcherTests.cs FIRST:
   - "Bohemian Rhapsody" matches "bohemian rhapsody" (case)
   - "Céline Dion" matches "celine dion" (accents)
   - "Uptown Funk feat. Bruno Mars" matches "Uptown Funk" (feat. stripping)
@@ -568,9 +568,9 @@ Write Hitster.Domain.Tests/Rules/GuessMatcherTests.cs FIRST:
     open)
   - matching requires BOTH title and artist to match (spec §2.3: "correctly naming the title and
     artist")
-Implement Hitster.Domain/Rules/GuessMatcher.cs. Confirm green tests. No caller yet — chunk 7 step 7.1
+Implement Cronotune.Domain/Rules/GuessMatcher.cs. Confirm green tests. No caller yet — chunk 7 step 7.1
 wires it into SubmitGuess handling.
-(As built: this step also created Hitster.Domain/Rules/TextNormaliser.cs with all of §8.2's rules, since
+(As built: this step also created Cronotune.Domain/Rules/TextNormaliser.cs with all of §8.2's rules, since
 guesses are compared against the raw stored Spotify title and need the same suffix stripping. Step 3.1
 reuses it.)
 ```
@@ -581,7 +581,7 @@ reuses it.)
 Step 1.9 — Token rules.
 Read spec.md §2.3 fully: one token per correct title+artist guess (regardless of placement outcome), at
 most one skip per turn even with multiple tokens, max 3 tokens held.
-Write Hitster.Domain.Tests/Rules/TokenRulesTests.cs FIRST:
+Write Cronotune.Domain.Tests/Rules/TokenRulesTests.cs FIRST:
   - AwardToken(player) increments tokens, capped at 3 (awarding beyond the cap is a no-op, not an error)
   - SpendToken(player) for a skip decrements by 1 and fails (return false / throw a domain-specific
     exception — pick one and use it consistently with the rest of this project) if the player has 0
@@ -589,17 +589,17 @@ Write Hitster.Domain.Tests/Rules/TokenRulesTests.cs FIRST:
   - a second skip attempt in the same turn is rejected — model "already skipped this turn" as an
     explicit piece of state the caller passes in or that lives on a per-round tracking type, not as
     global mutable state
-Implement Hitster.Domain/Rules/TokenRules.cs (or extend GamePlayer directly if that reads more naturally
+Implement Cronotune.Domain/Rules/TokenRules.cs (or extend GamePlayer directly if that reads more naturally
 — justify the choice in a one-line comment). Confirm green tests.
 (As built: the rules went on GamePlayer, tested in Entities/GamePlayerTokenTests.cs. bool AwardToken()
 returns whether a token was actually added (false at MaxTokens = 3); bool TrySpendTokenToSkip(bool
 alreadySkippedThisTurn) refuses with false. There is no TokenRules type.)
 
-This closes chunk 1. Run the full Hitster.Domain.Tests suite once more and confirm everything is green
+This closes chunk 1. Run the full Cronotune.Domain.Tests suite once more and confirm everything is green
 before starting chunk 2 — this is the code a tribunal/reviewer will read first, so leave it clean.
 ```
 
-### Chunk 2 — Persistence (`backend/src/Hitster.Infrastructure`) · DONE (5/5)
+### Chunk 2 — Persistence (`backend/src/Cronotune.Infrastructure`) · DONE (5/5)
 
 **Step 2.1 · DONE** · commit `ae505a6`
 
@@ -608,19 +608,19 @@ Step 2.1 — DbContext skeleton and connectivity proof.
 Read spec.md §4 intro (PostgreSQL, EF Core code-first, snake_case via UseSnakeCaseNamingConvention) and
 ADR-0001 in docs/adr/ (Postgres is an audit trail, never read back to resume a game — keep this in mind
 so you don't accidentally model rounds/placements as tables here).
-Add NuGet packages to Hitster.Infrastructure.csproj: Microsoft.EntityFrameworkCore,
+Add NuGet packages to Cronotune.Infrastructure.csproj: Microsoft.EntityFrameworkCore,
 Npgsql.EntityFrameworkCore.PostgreSQL, EFCore.NamingConventions, Microsoft.EntityFrameworkCore.Design.
 (As built: no Testcontainers. The dev container has no Docker by design, so integration tests live in
-Hitster.Api.Tests and use tests/Hitster.Api.Tests/TestInfrastructure/TestDatabase.cs, an xUnit fixture that
-creates and drops a hitster_test_<guid> database on the server from ConnectionStrings__Default; CI's backend
+Cronotune.Api.Tests and use tests/Cronotune.Api.Tests/TestInfrastructure/TestDatabase.cs, an xUnit fixture that
+creates and drops a cronotune_test_<guid> database on the server from ConnectionStrings__Default; CI's backend
 job runs a Postgres service container. See docs/adr/0003-integration-tests-on-throwaway-databases.md.
 EF Core arrives transitively via the Npgsql provider; Microsoft.EntityFrameworkCore.Design is added in 2.2.)
 Write an integration test FIRST against a throwaway database (there are no migrations yet — this test will
 fail to compile/run until you add the DbContext below, which is expected TDD order here: write the test,
-watch it fail because HitsterDbContext doesn't exist, then implement):
+watch it fail because CronotuneDbContext doesn't exist, then implement):
   - the DbContext can open a connection and `Database.CanConnectAsync()` returns true
-Implement Hitster.Infrastructure/Persistence/HitsterDbContext.cs (empty DbSet-wise for now, wired to
-UseSnakeCaseNamingConvention()) and a DI extension method AddHitsterInfrastructure(this IServiceCollection,
+Implement Cronotune.Infrastructure/Persistence/CronotuneDbContext.cs (empty DbSet-wise for now, wired to
+UseSnakeCaseNamingConvention()) and a DI extension method AddCronotuneInfrastructure(this IServiceCollection,
 IConfiguration) that registers it with Npgsql using ConnectionStrings:Default (matches the env var name
 already set in .devcontainer/docker-compose.yml and docker-compose.prod.yml — don't invent a new config
 key). Confirm the test passes against the dev container's `db` service.
@@ -637,17 +637,17 @@ with Database.MigrateAsync() once 2.2's first migration exists) that: inserts a 
 the DbContext, links them through deck_tracks, saves, and reads them back with the expected values —
 including that yearSource round-trips as the right enum member.
 Implement:
-  - Hitster.Infrastructure/Persistence/Configurations/TrackConfiguration.cs and
-    DeckConfiguration.cs (IEntityTypeConfiguration<T>, mapping the Hitster.Domain.Entities.Track/Deck
+  - Cronotune.Infrastructure/Persistence/Configurations/TrackConfiguration.cs and
+    DeckConfiguration.cs (IEntityTypeConfiguration<T>, mapping the Cronotune.Domain.Entities.Track/Deck
     from chunk 1 step 1.3 — do not create parallel "TrackEntity" types, map the domain POCOs directly)
   - the deck_tracks join, either as an explicit entity or a skip-navigation, your call
-  - register both DbSets on HitsterDbContext
+  - register both DbSets on CronotuneDbContext
   - the two indexes from §4.1, via .HasIndex() in the configurations
   - map the Region and YearSource enums as strings (.HasConversion<string>()), not ints. Adding a
     member later (e.g. Region.US, which §4.1 lists as unused for now) must not renumber stored rows,
     and YearSource's zero value is Spotify, so an int default would silently misattribute provenance
-  - an EF Core migration: `dotnet ef migrations add AddCatalogue` from backend/src/Hitster.Infrastructure
-    (you'll need the EF Core tools installed and a design-time DbContext factory if Hitster.Infrastructure
+  - an EF Core migration: `dotnet ef migrations add AddCatalogue` from backend/src/Cronotune.Infrastructure
+    (you'll need the EF Core tools installed and a design-time DbContext factory if Cronotune.Infrastructure
     has no direct entry point — add one if `dotnet ef` can't find the context)
 Run the migration against the dev container's db and confirm the integration test passes.
 ```
@@ -657,14 +657,14 @@ Run the migration against the dev container's db and confirm the integration tes
 ```text
 Step 2.3 — Account tables (users, user_stats, refresh_tokens).
 Read spec.md §3.2 and §4.2. This step introduces ASP.NET Core Identity, which does reference
-Microsoft.AspNetCore — confirm you're adding it to Hitster.Infrastructure, NOT Hitster.Domain.
+Microsoft.AspNetCore — confirm you're adding it to Cronotune.Infrastructure, NOT Cronotune.Domain.
 Add NuGet packages: Microsoft.AspNetCore.Identity.EntityFrameworkCore.
 Write an integration test FIRST: create a user via UserManager<ApplicationUser>, confirm display_name
 persists (it's not a stock Identity column — you're extending IdentityUser), then insert a matching
 user_stats row and a refresh_tokens row, save, and read back.
 Implement:
-  - Hitster.Infrastructure/Identity/ApplicationUser.cs : IdentityUser<Guid> with a DisplayName property
-  - HitsterDbContext now derives from IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+  - Cronotune.Infrastructure/Identity/ApplicationUser.cs : IdentityUser<Guid> with a DisplayName property
+  - CronotuneDbContext now derives from IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
     (still in Infrastructure — Domain remains untouched)
   - UserStats and RefreshToken entities/configurations per §4.2's columns
   - migration `AddAccounts`, applied and tested green
@@ -698,7 +698,7 @@ Now that chunk 1 (domain) and 2.1–2.4 (schema) exist, bridge them for the laye
 Write unit/integration tests FIRST (the TestDatabase fixture where the implementation touches the DB) for:
   - ITrackRepository: GetByDeezerId, UpsertAsync (idempotent on spotify_id, per spec §8.1 "seed" command
     requirement), GetUnverifiedAsync (paged, for the future admin queue). Two notes from step 2.2:
-    tracks.updated_at is stamped by HitsterDbContext's SaveChanges override, so an upsert written with
+    tracks.updated_at is stamped by CronotuneDbContext's SaveChanges override, so an upsert written with
     ExecuteUpdate or raw INSERT ... ON CONFLICT bypasses it and must set updated_at itself (test that
     updated_at advances on a second upsert). And pick the queue's page order now (e.g. id or created_at):
     the partial index ix_tracks_unverified_year currently keys on year_verified, which is always false
@@ -708,15 +708,15 @@ Write unit/integration tests FIRST (the TestDatabase fixture where the implement
   - IDeckRepository: GetActiveDecksAsync (only decks meeting the activation threshold from step 1.3),
     GetByIdAsync
   - IGameResultRepository: SaveResultsAsync(sessionId, results) — write-once, called once at GameEnded
-Define the interfaces in Hitster.Application/Abstractions/ (new folder — this is the first real content
-in Hitster.Application, replace its Class1.cs stub). Implement them in
-Hitster.Infrastructure/Persistence/Repositories/, registered in the same AddHitsterInfrastructure DI
+Define the interfaces in Cronotune.Application/Abstractions/ (new folder — this is the first real content
+in Cronotune.Application, replace its Class1.cs stub). Implement them in
+Cronotune.Infrastructure/Persistence/Repositories/, registered in the same AddCronotuneInfrastructure DI
 extension from step 2.1. Confirm all tests green.
 
 This closes chunk 2. The seeder (chunk 3) and the API (chunks 4+) both build on ITrackRepository/
 IDeckRepository from this step — nothing further to wire yet, but confirm `dotnet build` across the whole
-backend/HitsterOnline.slnx solution succeeds now that Application has real content.
-(As built: interfaces in Hitster.Application/Abstractions/, internal implementations in
+backend/Cronotune.slnx solution succeeds now that Application has real content.
+(As built: interfaces in Cronotune.Application/Abstractions/, internal implementations in
 Persistence/Repositories/, registered scoped. GetByDeezerIdAsync returns every holder, since deezer_id isn't
 unique. UpsertAsync loads by spotify_id, overwrites every catalogue field, returns the stored track (with its
 existing Id) and marks updated_at modified so SaveChanges stamps it even when nothing changed.
@@ -726,19 +726,19 @@ SaveResultsAsync takes FinalStanding(PlayerId = the seat's game_players.id, Fina
 rejects empty or duplicate standings, a session that already has results, and seats from another session.)
 ```
 
-### Chunk 3 — Seeder CLI (`backend/src/Hitster.Tools`) · DONE (5/5)
+### Chunk 3 — Seeder CLI (`backend/src/Cronotune.Tools`) · DONE (5/5)
 
 **Step 3.1 · DONE** · commit `75df839` · not yet run against real Spotify (needs your app's client id; see ADR-0004)
 
 ```text
 Step 3.1 — CLI scaffolding and `scrape`.
-Read spec.md §8.1's scrape command and §8.2 point 1 (normalisation). Hitster.Domain/Rules/TextNormaliser.cs
+Read spec.md §8.1's scrape command and §8.2 point 1 (normalisation). Cronotune.Domain/Rules/TextNormaliser.cs
 and TextNormaliserTests.cs already exist from step 1.8 and cover §8.2's rules; reuse them in 3.2, don't
 duplicate them in Tools. If Deezer data needs a new rule, add a TextNormaliserTests case first AND a
 GuessMatcherTests case, because every normaliser rule also changes guess matching (§2.3).
-Then, in Hitster.Tools: add System.CommandLine (or your preferred CLI arg parser — Program.cs is
+Then, in Cronotune.Tools: add System.CommandLine (or your preferred CLI arg parser — Program.cs is
 currently a bare stub, replace it). Write a test project if one doesn't exist yet for Tools
-(Hitster.Tools.Tests) with an HTTP-mocked test FIRST for the scrape command:
+(Cronotune.Tools.Tests) with an HTTP-mocked test FIRST for the scrape command:
   - given a fake Spotify client-credentials response and a fake playlist-items response (mocked via
     HttpMessageHandler), `scrape <playlist-id> --out tracks.csv` writes a CSV with the documented columns
     (id, title, artist, release_date, duration_ms) and paginates at 100/page (assert it follows a `next`
@@ -748,11 +748,11 @@ the test is green. Nothing downstream consumes tracks.csv yet — that's step 3.
 (As built: client credentials can no longer read playlist tracks — Spotify's February 2026 changes — so
 scrape signs in as the developer with Authorization Code + PKCE on http://127.0.0.1:8888/callback; see
 docs/adr/0004-seeder-reads-spotify-as-the-signed-in-user.md. The command is `scrape <playlists-file>`: one
-playlist link per line (src/Hitster.Tools/catalogue/playlists.txt), one sign-in per run, one
+playlist link per line (src/Cronotune.Tools/catalogue/playlists.txt), one sign-in per run, one
 <playlist-id>.csv per playlist next to the file. Pages are 50 (the new maximum) from
 GET /playlists/{id}/items, reading each entry's `item`; local files, episodes and unavailable entries are
 skipped and counted. Only Spotify:ClientId is configured — PKCE has no secret, and no refresh token is
-stored. Tests in Hitster.Tools.Tests stub HTTP and the browser (FakeAuthorizationCodeReceiver).)
+stored. Tests in Cronotune.Tools.Tests stub HTTP and the browser (FakeAuthorizationCodeReceiver).)
 ```
 
 **Step 3.2 · DONE** · commit `bb4438a`
@@ -761,7 +761,7 @@ stored. Tests in Hitster.Tools.Tests stub HTTP and the browser (FakeAuthorizatio
 Step 3.2 — `match` command and Deezer fuzzy matching.
 Read spec.md §8.2 in full (Jaro-Winkler × artist similarity × duration proximity, accept >= 0.85 AND
 duration within 3s, rate limit ~5 req/s with backoff on 429).
-Write tests FIRST in Hitster.Tools.Tests:
+Write tests FIRST in Cronotune.Tools.Tests:
   - the scoring function (pull it out as a standalone, directly-testable method/class — e.g.
     DeezerMatchScorer — so you can unit test it without HTTP) scores an exact title/artist/duration match
     near 1.0, and a wrong-duration candidate below the 0.85 threshold even with perfect text similarity
@@ -799,7 +799,7 @@ Real data from step 3.2's smoke run: Deezer's release_date was a reissue year fo
 the original each time. Deezer often only carries the remaster, so taking the earliest candidate doesn't
 help. With the spec's rule (Deezer primary, earlier year on a > 1-year disagreement, year_verified = false)
 those tracks still get the right year but all land in the admin queue. Resolved by docs/adr/0005.
-Write Hitster.Tools.Tests (or, if you conclude this is general enough, Hitster.Domain.Tests — it's pure
+Write Cronotune.Tools.Tests (or, if you conclude this is general enough, Cronotune.Domain.Tests — it's pure
 logic, so Domain is a defensible home; pick one and note why) FIRST:
   - Deezer year vs Spotify year agreeing (or within 1 year) marks year_verified true, uses the Deezer
     value (primary source per §8.3)
@@ -808,7 +808,7 @@ logic, so Domain is a defensible home; pick one and note why) FIRST:
   - a Manual override always wins regardless of what Deezer/Spotify say
 Implement YearCorrectionPolicy as a pure function/class. Confirm green tests. This has no caller wired in
 yet.
-(As built, per docs/adr/0005: Hitster.Domain/Rules/YearCorrectionPolicy.Decide(deezerYear, spotifyYear,
+(As built, per docs/adr/0005: Cronotune.Domain/Rules/YearCorrectionPolicy.Decide(deezerYear, spotifyYear,
 manualYear) returns YearDecision(Year, Source, Verified), or null when no source has a year. Domain is the
 home: pure logic over Domain's YearSource. Agreement within 1 year → Deezer, verified; Spotify earlier →
 Spotify, verified; Deezer earlier → Deezer, unverified; one source only → that one, unverified; Manual wins.)
@@ -854,8 +854,8 @@ MeetsActivationThreshold over playable tracks only. New: ITrackRepository.GetByS
 IDeckRepository.UpsertAsync(deck, trackIds) (idempotent on source_playlist_id, replaces deck_tracks in one
 SaveChanges), and migration UniqueDeckSourcePlaylist. The database is built only when seed runs (a
 Func<ServiceProvider> passed to SeederCommandLine.Create), so scrape and match need no connection string.
-Tests run the real CLI against a TestDatabase in Hitster.Api.Tests/Seeding, which now references
-Hitster.Tools. An end-to-end match → seed of 4 real tracks into the dev database gave the right year for
+Tests run the real CLI against a TestDatabase in Cronotune.Api.Tests/Seeding, which now references
+Cronotune.Tools. An end-to-end match → seed of 4 real tracks into the dev database gave the right year for
 all 4; those rows were then deleted.)
 ```
 
@@ -868,7 +868,7 @@ Step 3.4 links unplayable tracks (deezer_id null) to the deck, so verify can lis
 The database stores only the chosen year, not both votes, so "year disagreements" means the unverified
 tracks: under docs/adr/0005 a track is unverified exactly when Deezer's year was earlier than Spotify's, or
 only one source had a year. Report those with their year_source; don't re-fetch from Deezer. Run it as the
-seed tests do, through the CLI against a TestDatabase in Hitster.Api.Tests.
+seed tests do, through the CLI against a TestDatabase in Cronotune.Api.Tests.
 Write a test FIRST: given a deck with a mix of verified/unverified/missing-Deezer-id tracks (seeded via
 the repositories from 3.4, or an in-memory fake), `verify --deck <id>` produces a report containing the
 right counts and lists the offending track ids.
@@ -886,15 +886,15 @@ afterwards); scrape, and so the real manual-correction rate, wait on the first r
 questions".)
 ```
 
-### Chunk 4 — Auth API (`backend/src/Hitster.Api`) · not started (0/4)
+### Chunk 4 — Auth API (`backend/src/Cronotune.Api`) · not started (0/4)
 
 **Step 4.1 · DONE** · `5ecd442`
 
 ```text
 Step 4.1 — Guest token issuance.
 Read spec.md §3.1 in full and §6's Auth section for the exact endpoint shape.
-Write an integration test FIRST using WebApplicationFactory (Hitster.Api.Tests; the UnitTest1.cs placeholder
-is already gone). Note: AddHitsterInfrastructure (step 2.1) reads ConnectionStrings:Default eagerly while
+Write an integration test FIRST using WebApplicationFactory (Cronotune.Api.Tests; the UnitTest1.cs placeholder
+is already gone). Note: AddCronotuneInfrastructure (step 2.1) reads ConnectionStrings:Default eagerly while
 Program.cs registers services, so a factory override via ConfigureAppConfiguration may not be seen and a
 host without the variable throws at startup. Either give the factory a TestDatabase connection string via
 environment/`UseSetting` before the host builds, or make the registration read configuration lazily
@@ -903,15 +903,15 @@ valid JWT with typ = "guest" and sub = a generated GUID, and displayName is draw
 adjective+noun word list (assert it matches a "Word Word" shape at minimum; if you commit the actual word
 list, assert membership).
 Implement:
-  - Hitster.Application/Auth/IJwtTokenService.cs + implementation (Infrastructure or Application,
+  - Cronotune.Application/Auth/IJwtTokenService.cs + implementation (Infrastructure or Application,
     your call — it has no DB dependency, Application is defensible) issuing 12h guest tokens per §3.1
   - a curated English adjective+noun word list as a small static resource (spec §3.1's "Shy Bassist,
     Wandering Drummer" style — do NOT let guests type their own name, per spec's explicit reasoning)
-  - Hitster.Api/Controllers/AuthController.cs with the POST /api/auth/guest action
+  - Cronotune.Api/Controllers/AuthController.cs with the POST /api/auth/guest action
   - DI registration in Program.cs
 Confirm the integration test is green.
 (As built: `IJwtTokenService` has `IssueGuestToken(playerId, displayName)` and lives with `JwtOptions`, `JwtTokenService`
-and `GuestNames` (30 adjectives × 30 nouns) in `Hitster.Application/Auth`. `Program.cs` reads the `Jwt` section
+and `GuestNames` (30 adjectives × 30 nouns) in `Cronotune.Application/Auth`. `Program.cs` reads the `Jwt` section
 eagerly and registers `TimeProvider.System`. Tests use `AuthApiFactory`, which passes `Jwt:*` and a dummy
 connection string through `UseSetting` — that works with the eager reads, so no lazy registration was needed.
 `Program` is now `partial` for `WebApplicationFactory<Program>`.)
@@ -929,7 +929,7 @@ just assert it exists); wrong credentials return 401.
 Implement using ASP.NET Core Identity's UserManager/SignInManager (ApplicationUser from chunk 2 step
 2.3) inside AuthController. Confirm green tests.
 Step 4.1 built the token side: add the 15-minute access-token method to `IJwtTokenService`
-(`Hitster.Application/Auth`, signed with the same `JwtOptions`) and test through `AuthApiFactory`, giving it a
+(`Cronotune.Application/Auth`, signed with the same `JwtOptions`) and test through `AuthApiFactory`, giving it a
 `TestDatabase` connection string via `UseSetting`, since the endpoints now touch the database.
 (As built: `IJwtTokenService.IssueUserToken` (typ = "user"); register/login in `AuthController` through
 `UserManager`; `AuthApiFactory` takes a `ConnectionString`. Login calls `IRefreshTokenStore.IssueAsync`
@@ -947,7 +947,7 @@ Write integration tests FIRST: POST /api/auth/refresh with a valid refresh token
 access+refresh pair AND the old refresh token is now rejected if reused (rotation); POST /api/auth/logout
 revokes the given refresh token, after which /refresh with it fails.
 Implement the refresh/logout actions against IRefreshTokenRepository or similar (add to
-Hitster.Application/Abstractions per the pattern from chunk 2 step 2.5). Store only the hash, never the
+Cronotune.Application/Abstractions per the pattern from chunk 2 step 2.5). Store only the hash, never the
 raw token, per spec. Confirm green tests.
 (As built: no separate repository; `IRefreshTokenStore.ConsumeAsync` revokes atomically and the controller
 rotates with Consume then Issue. Tests cover reuse, unknown, expired, logout, and five concurrent refreshes with one
@@ -974,7 +974,7 @@ This closes chunk 4. Every endpoint from here on can assume a working [Authorize
 caller's identity (guest GUID or user id) out of the JWT claims.
 (As built: no per-controller `[Authorize]` is needed — a fallback policy requires a token everywhere, and `[AllowAnonymous]`
 opts out (`AuthController`, OpenAPI). Read the caller with `User.PlayerId()`, `User.DisplayName()` and
-`User.IsGuest()` (`Hitster.Api/ClaimsPrincipalExtensions.cs`). `OnMessageReceived` reads `?access_token=` only under
+`User.IsGuest()` (`Cronotune.Api/ClaimsPrincipalExtensions.cs`). `OnMessageReceived` reads `?access_token=` only under
 `/hubs`; tests add a `ProbeController` through `AddApplicationPart`, including one on `/hubs/test-probe`. Chunk 6 still
 needs to map the hub itself, and may rely on the fallback policy for it.)
 ```
@@ -991,7 +991,7 @@ chunk 1/3.4) with { id, name, region, trackCount } — assert the response shape
 list or any track-identifying field; GET /api/decks/{id} returns one deck or 404.
 IDeckRepository (step 2.5) returns Deck entities with no count: add one for trackCount, counting only
 playable tracks (deezer_id not null, as in step 3.4's threshold) so the number matches what a game can draw.
-Implement Hitster.Api/Controllers/DecksController.cs using IDeckRepository (chunk 2 step 2.5). Confirm
+Implement Cronotune.Api/Controllers/DecksController.cs using IDeckRepository (chunk 2 step 2.5). Confirm
 green tests.
 (As built: `IDeckRepository.CountPlayableTracksAsync(deckIds)` counts tracks with a Deezer id in one grouped query.
 `GET /api/decks/{id}` returns 404 for an inactive deck too, and `region` is the enum name, e.g. "ES". Responses are
@@ -1055,13 +1055,13 @@ ClaimsPrincipalExtensions.PlayerId() to IdentityId() (it is the token's sub clai
 The deck name/region for the lobby response comes from IDeckRepository.GetByIdAsync. Confirm green tests.
 
 This closes chunk 5. There is now a full REST path from "nothing" to "in a room's lobby" — manually smoke
-test it with the Hitster.Api.http file (already scaffolded) before moving to the hub.
+test it with the Cronotune.Api.http file (already scaffolded) before moving to the hub.
 (As built: `GameSession.TrySeat(identityId, isGuest, displayName, out seat)` is the find-or-add method; it returns
 false for a full room or one past `Lobby`, and step 6.2's `JoinRoom` reuses it. `GamePlayer` gained `DisplayName`,
 `IsReady` and `IdentityId`; `GamePhase` has all four phases, with `Phase` a plain settable property until 6.3 adds
 transitions. The seat list sits behind a plain lock until 6.1 replaces it with the session semaphore, and
 `HostSeatId`/`Players` are still read outside it, so a join response is not an atomic snapshot yet.
-`Hitster.Api.http` is now the smoke script (guest, deck, create, join, lobby); it has not been run, because the dev
+`Cronotune.Api.http` is now the smoke script (guest, deck, create, join, lobby); it has not been run, because the dev
 database has no catalogue rows. A creator who joins after eight others filled the room gets a 409 and is never
 host: unlikely, and left as is. `GET` answers 404 if the deck row has vanished. Tests: `Rooms/RoomJoinTests.cs`.)
 ```
@@ -1075,8 +1075,8 @@ Step 6.1 — GameSessionRegistry with real concurrency control.
 Read spec.md §7.4's DECIDED state model in full: a ConcurrentDictionary keyed by room code plus a per-session
 SemaphoreSlim so concurrent hub calls for one room serialise. There is no GetOrCreate: sessions are created by
 REST with explicit ids, a deck and a creator (step 5.2), so the registry never invents one.
-Write unit tests FIRST (Hitster.Application has no ASP.NET dependency, so they belong in a test project for
-Application, or in Hitster.Api.Tests if none exists):
+Write unit tests FIRST (Cronotune.Application has no ASP.NET dependency, so they belong in a test project for
+Application, or in Cronotune.Api.Tests if none exists):
   - registry.WithSessionAsync(roomCode, work): an unknown room returns "not found" without running work
   - many tasks (e.g. 50) calling WithSessionAsync against the SAME room, each doing an increment-read-write on a
     shared int inside the work, never interleave: the final value is exactly 50
@@ -1084,13 +1084,13 @@ Application, or in Hitster.Api.Tests if none exists):
     (Remove sets session.IsRemoved; WithSessionAsync re-checks it after acquiring the semaphore)
   - Remove actually drops the entry (TryGet is false afterwards, and Snapshot() no longer contains it)
   - LastActivityAt is stamped from the injected TimeProvider whenever work runs under the lock
-Implement in Hitster.Application/Game: extend GameSession with a SemaphoreSlim(1, 1), IsRemoved, LastActivityAt,
+Implement in Cronotune.Application/Game: extend GameSession with a SemaphoreSlim(1, 1), IsRemoved, LastActivityAt,
 PhaseDeadline (DateTimeOffset?) and the current round fields (RoundId, RoundNumber, ActivePlayerId, the current
 Track, which is NEVER put on the wire before RoundResolved); extend GameSessionRegistry with WithSessionAsync and
 Snapshot() (a copy for the scanner to iterate), taking a TimeProvider. Do not introduce a second registry and do not
 add GetOrCreate. Step 5.2's TryAdd, TryGet and Remove stay. Confirm green tests.
-(As built: tests are in Hitster.Api.Tests/Game, since Application has no test project. The registry takes a
-TimeProvider, registered by AddHitsterInfrastructure. WithSessionAsync has two overloads: one returns
+(As built: tests are in Cronotune.Api.Tests/Game, since Application has no test project. The registry takes a
+TimeProvider, registered by AddCronotuneInfrastructure. WithSessionAsync has two overloads: one returns
 SessionWorkResult<T>(Found, Value), the other a bool. GameSession.Gate is internal, so the registry is the only way
 to take the lock. TryAdd stamps LastActivityAt, so a lobby nobody touches still has an idle clock for step 6.4.
 Remove sets IsRemoved before dropping the entry. REST join and lobby GET now run under WithSessionAsync, so the
@@ -1107,7 +1107,7 @@ Step 6.2 — Hub: JoinRoom, LeaveRoom, SetReady, StartGame.
 Read spec.md §7.1 and §7.2 (including PlayerReadyChanged, HostChanged and the GameError code list), §7.3's
 [DECIDED] note on stored phases and the draw pile, §4.3's note on writing seats at start, and the JWT-over-query-
 string note in §7's intro. The architecture is decided: the hub is THIN. A framework-free
-Hitster.Application/Game/GameCoordinator takes the session lock, mutates GameSession and returns an ordered
+Cronotune.Application/Game/GameCoordinator takes the session lock, mutates GameSession and returns an ordered
 IReadOnlyList<GameEvent> (each with an audience: Room or Caller); an Api-layer GameEventBroadcaster maps those
 events to SignalR sends. The deadline scanner (6.4) and chunk 9 call the same coordinator, with no hub involved.
 Work in this order; this is the biggest step in chunk 6, so commit-ready checkpoints after each:
@@ -1136,7 +1136,7 @@ Work in this order; this is the biggest step in chunk 6, so commit-ready checkpo
     PlayerReadyChanged; StartGame rejected with the right GameError codes; success → all clients get GameStarted;
     a second connection for the same seat evicts the first; every non-JoinRoom hub method takes room and seat from
     the stored connection mapping (Context.Items), never from a client-supplied id.
-Implement Hitster.Api/Hubs/GameHub.cs and GameEventBroadcaster wired to GameSessionRegistry. Configure
+Implement Cronotune.Api/Hubs/GameHub.cs and GameEventBroadcaster wired to GameSessionRegistry. Configure
 JwtBearerEvents.OnMessageReceived to read access_token from the query string ONLY for paths under /hubs.
 Confirm green tests.
 (As built: the coordinator PUBLISHES its events through Application's IGameEventPublisher (implemented by
@@ -1167,7 +1167,7 @@ Resolving is not a stored phase because resolution runs to completion under the 
 Round entries: a skip (step 7.3) keeps the turn's roundId, roundNumber and deadline, and the skipped Track goes to
 the bottom of the DrawPile.
 This step builds the STRUCTURE without guess/placement logic (that is chunk 7), as a framework-free
-RoundStateMachine in Hitster.Application/Game operating on GameSession, using TurnSequencer (step 1.6) and
+RoundStateMachine in Cronotune.Application/Game operating on GameSession, using TurnSequencer (step 1.6) and
 WinCondition (step 1.7), and the injected TimeProvider:
   - StartGame leaves the session in BetweenTurns with RoundNumber 0 and a deadline 5 s out (6.2 sets it)
   - BeginTurn(): BetweenTurns → AwaitingPlacement. Picks the active player (the lowest turn_order the first time,
@@ -1214,7 +1214,7 @@ LastActivityAt, now) using FakeTimeProvider (do not test the 500 ms timing):
   - a seat that has never attached (still isConnected = false from REST join) for more than 60 s is due for removal
 The coordinator RE-CHECKS the same decision inside the session lock, so a placement or join that lands between the
 scan and the lock is not overridden: test that a session that stopped being due is left alone.
-Implement Hitster.Api/BackgroundServices/DeadlineScannerService.cs as a BackgroundService (PeriodicTimer, 500 ms)
+Implement Cronotune.Api/BackgroundServices/DeadlineScannerService.cs as a BackgroundService (PeriodicTimer, 500 ms)
 that calls a public ScanOnceAsync() — tests call that directly after advancing the FakeTimeProvider. Iterate
 registry.Snapshot(); catch and log per session so one bad room never stops the loop. The auto-submit hook is a
 STUB: on expiry it ends the turn with no card awarded (EndTurnAsync(roomCode, cardAwarded: false)), so turns cycle and the chunk 6 milestone is
@@ -1425,7 +1425,7 @@ Write tests FIRST (mock the Deezer HTTP client):
     (assert call count == 1 across two resolutions)
   - after the cache entry's 10-minute expiry (inject a fake clock, don't sleep in a test), a third
     resolution DOES re-hit the client
-Implement Hitster.Infrastructure/ExternalServices/DeezerPreviewResolver.cs using IMemoryCache. Confirm
+Implement Cronotune.Infrastructure/ExternalServices/DeezerPreviewResolver.cs using IMemoryCache. Confirm
 green tests. Not wired into the round loop yet — that's 8.2.
 ```
 
@@ -1484,7 +1484,7 @@ Write integration tests FIRST:
   - the endpoint requires NO Authorization header (spec §6: "the token is the credential" — an <audio
     src> can't carry headers) — assert an unauthenticated request with a valid token still succeeds,
     which is a deliberate, documented exception to chunk 4's usual [Authorize] rule
-Implement Hitster.Api/Controllers/AudioController.cs, streaming the Deezer response body through
+Implement Cronotune.Api/Controllers/AudioController.cs, streaming the Deezer response body through
 (HttpClient with HttpCompletionOption.ResponseHeadersRead, piped to the response stream — do not buffer
 the whole file in memory). Confirm green tests, especially the no-redirect one.
 
@@ -1877,7 +1877,7 @@ is now feature-complete on both ends.
 Step 12.1 — CI correctness re-check.
 Chunk 0 step 1 already fixed the paths in .github/workflows/ci.yml. This step verifies it under real
 load: push a branch with all of chunks 1–11's changes and confirm the backend job (restore/build/test
-against backend/HitsterOnline.slnx) and frontend job (npm ci/lint/test/build in frontend/client) both go
+against backend/Cronotune.slnx) and frontend job (npm ci/lint/test/build in frontend/client) both go
 green in GitHub Actions, not just locally. Fix anything that only breaks in CI (common culprits: the
 integration tests from chunk 2/7 needing the backend job's Postgres service container and
 ConnectionStrings__Default env, added in step 2.1 — confirm they actually run there; and
@@ -1897,7 +1897,7 @@ CI builds images only on `v*` tags, so these Dockerfiles aren't exercised on PRs
 
 ```text
 Step 12.2 — Production image builds.
-Verify (don't just trust chunk 0) that `docker build -f backend/src/Hitster.Api/Dockerfile backend`
+Verify (don't just trust chunk 0) that `docker build -f backend/src/Cronotune.Api/Dockerfile backend`
 produces a working image: run it locally against the dev container's Postgres network (or a throwaway
 container) and confirm `GET /api/decks` (with a valid token) responds. Do the same for
 `docker build -f frontend/client/Dockerfile frontend/client` — run the resulting nginx image and confirm
@@ -1926,13 +1926,13 @@ failure mode fast.
 
 **Step 12.4 · DONE** `[sonnet]`
 
-Result: `Cors__AllowedOrigins` is read eagerly (`Hitster.Api/CorsOrigins.cs`): comma-separated exact origins, a
+Result: `Cors__AllowedOrigins` is read eagerly (`Cronotune.Api/CorsOrigins.cs`): comma-separated exact origins, a
 trailing slash dropped, and a wildcard or a value with a path stops the host at startup in every environment.
 `Deployment/CorsTests` covers allowed and refused origins on REST and the hub's negotiate, and asserts the Production
 settings configure no wildcard. Going further than the prompt, so the compose file runs the app unaided (ADR-0009):
 the client's nginx proxies `/api` and `/hubs` (one origin, one NPM proxy host, `apiBase` stays `''`); the API migrates
 at startup behind `Database__MigrateOnStartup` (`Deployment/MigrateOnStartupTests`) and its healthcheck waits for
-that; a `hitster-seeder` image (built by CI) seeds the three committed decks with `docker compose run --rm seeder`;
+that; a `cronotune-seeder` image (built by CI) seeds the three committed decks with `docker compose run --rm seeder`;
 `.env.example` lists every variable; `deploy.sh` records the tag in the server's `.env`. Checked locally with
 `docker-compose.local.yml`: the stack starts from an empty volume, the seeder makes the same three active decks as
 dev, and a scripted two-guest game through `localhost:8080` connects over WebSockets, starts, and streams a preview.
@@ -1962,7 +1962,7 @@ already true as of chunk 7 step 7.4; this step just exposes what's already being
 Write integration tests FIRST: GET /api/me/stats returns the caller's user_stats for a registered user
 and 403 for a guest (per spec, exactly); GET /api/me/history?page= returns paged final standings only
 (never per-round detail, consistent with ADR-0001) for the caller's past games.
-Implement Hitster.Api/Controllers/MeController.cs against the repositories from chunk 2. Confirm green
+Implement Cronotune.Api/Controllers/MeController.cs against the repositories from chunk 2. Confirm green
 tests.
 ```
 
@@ -1981,7 +1981,7 @@ and sets no maximum: validate the query parameters and cap the page size in the 
 An admin's year edit or confirmation must set year_source = Manual (and year_verified = true): the seeder's
 re-seed only preserves Manual years (step 3.4), so any other edit would be overwritten on the next seed.
 The rebuild must count playable tracks only, as seed does.
-Implement Hitster.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
+Implement Cronotune.Api/Controllers/AdminController.cs with an Admin-role policy. Confirm green tests.
 ```
 
 **Step 13.3 · to do** `[sonnet]`

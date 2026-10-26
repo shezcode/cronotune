@@ -1,4 +1,4 @@
-# Hitster Online — Developer Specification
+# Cronotune — Developer Specification
 
 **Project type:** TFG, CFGS Desarrollo de Aplicaciones Web (DAW)
 **Status:** Pre-implementation. This document is the build guide.
@@ -27,7 +27,7 @@ Domain vocabulary is fixed in `CONTEXT.md` at the repo root; architectural decis
 ### In scope
 
 - Real-time online multiplayer via room codes, 2–6 players per room
-- Official Hitster ruleset (see §2), server-authoritative
+- The music-timeline ruleset (see §2), server-authoritative
 - Hybrid identity: fully anonymous guest lobbies, plus optional registered accounts with persisted stats
 - Audio playback of 30-second previews, proxied through the backend so the client never learns the answer early
 - A pre-seeded track catalogue built offline from Spotify metadata matched to Deezer track IDs
@@ -57,8 +57,8 @@ covers it.
 
 ## 2. Ruleset (frozen)
 
-**[VERIFY]** I have reconstructed these from memory of the published Hitster rules and have not checked
-them against the printed rulebook. Before you build the rules engine, read the actual rulebook once and
+**[VERIFY]** I have reconstructed these from memory of the music-timeline party-game genre and have not checked
+them against a printed rulebook. Before you build the rules engine, check them once and
 correct this section. The schema depends on it.
 
 ### 2.1 Core loop
@@ -175,8 +175,8 @@ Index on `deezer_id`, partial index on `year_verified = false` for the admin que
 
 **`decks`** — `id`, `name`, `region` (`EN`, `ES` — `US` unused for now), `source_playlist_id`,
 `is_active`. **[DECIDED]** `is_active` is set true only when ≥95% of the deck's tracks are `year_verified`
-(the deck activation threshold). **[DECIDED]** Three decks ship, one per source playlist: HITSTER Español (`ES`),
-HITSTER US and HITSTER Platinum (both `EN`). A new room starts on the first active `EN` deck by name (the default deck); the host can change it in the lobby.
+(the deck activation threshold). **[DECIDED]** Three decks ship, one per source playlist: Cronotune Español (`ES`),
+Cronotune US and Cronotune Platinum (both `EN`). A new room starts on the first active `EN` deck by name (the default deck); the host can change it in the lobby.
 **`deck_tracks`** — `deck_id`, `track_id`, composite PK
 
 ### 4.2 Accounts
@@ -213,7 +213,7 @@ room code, before the room changes in memory, and leaves the finished game's row
 (see §7.4 and ADR-0001 on audit-only persistence).
 
 > **Rounds, placements, and timelines are in-memory only** — they exist as domain types in the live game
-> state (`Hitster.Domain`), never as tables. Per §7.4 the database is an audit trail, not a recovery
+> state (`Cronotune.Domain`), never as tables. Per §7.4 the database is an audit trail, not a recovery
 > store, so there is nothing to persist round-by-round. A player's timeline is the ordered set of cards
 > they hold in memory (sorted by `tracks.release_year`); a placement is a year interval evaluated against
 > it. Nothing about them is written until the game ends, and then only as aggregate `game_results`.
@@ -235,23 +235,23 @@ This lives entirely in the in-memory domain model (§4.3); intervals are never p
 ## 5. Solution structure
 
 ```
-HitsterOnline.sln
+Cronotune.sln
 ├── src/
-│   ├── Hitster.Domain/          ← pure C#, no dependencies
+│   ├── Cronotune.Domain/          ← pure C#, no dependencies
 │   │   ├── Entities/
 │   │   ├── Rules/               ← PlacementValidator, TurnSequencer, WinCondition
 │   │   └── ValueObjects/        ← RoomCode, YearInterval
-│   ├── Hitster.Application/     ← use cases, DTOs, interfaces
-│   ├── Hitster.Infrastructure/  ← EF Core, Npgsql, Deezer client, caching
-│   ├── Hitster.Api/             ← controllers, SignalR hub, DI, auth
-│   └── Hitster.Tools/           ← the seeder CLI (evolved HitsterTools)
+│   ├── Cronotune.Application/     ← use cases, DTOs, interfaces
+│   ├── Cronotune.Infrastructure/  ← EF Core, Npgsql, Deezer client, caching
+│   ├── Cronotune.Api/             ← controllers, SignalR hub, DI, auth
+│   └── Cronotune.Tools/           ← the seeder CLI (evolved CronotuneTools)
 ├── tests/
-│   ├── Hitster.Domain.Tests/    ← xUnit, the highest-value tests
-│   └── Hitster.Api.Tests/       ← integration, real Postgres via throwaway databases (ADR-0003)
+│   ├── Cronotune.Domain.Tests/    ← xUnit, the highest-value tests
+│   └── Cronotune.Api.Tests/       ← integration, real Postgres via throwaway databases (ADR-0003)
 └── client/                      ← Angular workspace
 ```
 
-**`Hitster.Domain` must not reference EF Core, ASP.NET, or anything else.** This is the single structural
+**`Cronotune.Domain` must not reference EF Core, ASP.NET, or anything else.** This is the single structural
 decision that makes the rules testable, and it's the thing a tribunal can most easily be shown. Every
 rule in §2 is a pure function here with a unit test.
 
@@ -556,7 +556,7 @@ Per-round timers leak on disconnect and are a classic source of ghost rounds.
 
 ## 8. Catalogue pipeline (the seeder)
 
-`Hitster.Tools` — evolution of the existing `HitsterTools` CLI. Runs **offline**, never at request time.
+`Cronotune.Tools` — evolution of the existing `CronotuneTools` CLI. Runs **offline**, never at request time.
 
 ### 8.1 Commands
 
@@ -583,7 +583,7 @@ dotnet run -- evaluate matched.csv... --corrections year-corrections.csv [--revi
     Score the year vote against the reviewed years, say whether each deck would activate, and
     write the flagged playable tracks still to review. No database needed.
 
-dotnet run -- seed matched.csv --playlist <link> --deck "HITSTER Español" --region ES
+dotnet run -- seed matched.csv --playlist <link> --deck "Cronotune Español" --region ES
         [--corrections year-corrections.csv]
     Upsert tracks, create/refresh the deck. Idempotent on spotify_id (tracks) and on
     the playlist (decks.source_playlist_id is unique).
@@ -898,7 +898,7 @@ are the project's technical argument.
 
 ## 14. Open items
 
-- [ ] Read the actual Hitster rulebook and correct §2
+- [ ] Check the ruleset against a printed rulebook and correct §2
 - [x] Confirm the Angular major version and test runner — **Angular 22, Vitest, zoneless default** (§10)
 - [x] Confirm Deezer's rate limits — **50 req/5s, no API key** (§8.2)
 - [x] Decide the documentation/UI language — **Spanish memoria, English-only UI/code** (§1, §3.1)
@@ -915,7 +915,7 @@ are the project's technical argument.
 
 | Term | Meaning here |
 |---|---|
-| Deck | A curated set of tracks mirroring one regional Hitster edition; playable only past the ≥95% year-verified activation threshold |
+| Deck | A curated set of tracks built from one regional source playlist; playable only past the ≥95% year-verified activation threshold |
 | Round | One track played, placed, and resolved (challenges are deferred) |
 | Timeline | A player's ordered, owned cards — the win condition is its length; in-memory only |
 | Seat | A player's place in a game, keyed by identity, reclaimable on same-seat reconnect |

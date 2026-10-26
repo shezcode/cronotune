@@ -54,23 +54,23 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    # Integration tests create and drop throwaway databases on this server (tests/Hitster.Api.Tests/TestInfrastructure).
+    # Integration tests create and drop throwaway databases on this server (tests/Cronotune.Api.Tests/TestInfrastructure).
     services:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: hitster
+          POSTGRES_USER: cronotune
           POSTGRES_PASSWORD: ci_only_throwaway
-          POSTGRES_DB: hitster
+          POSTGRES_DB: cronotune
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U hitster -d hitster"
+          --health-cmd "pg_isready -U cronotune -d cronotune"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      ConnectionStrings__Default: "Host=localhost;Port=5432;Database=hitster;Username=hitster;Password=ci_only_throwaway"
+      ConnectionStrings__Default: "Host=localhost;Port=5432;Database=cronotune;Username=cronotune;Password=ci_only_throwaway"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,15 +78,15 @@ jobs:
 
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
-          # Matches the sdk:10.0 build stage in src/Hitster.Api/Dockerfile.
+          # Matches the sdk:10.0 build stage in src/Cronotune.Api/Dockerfile.
           dotnet-version: '10.0.x'
           # Keyed on the lock files that backend/Directory.Build.props turns on.
           cache: true
           cache-dependency-path: backend/**/packages.lock.json
 
-      - run: dotnet restore HitsterOnline.slnx --locked-mode
-      - run: dotnet build HitsterOnline.slnx --no-restore -c Release
-      - run: dotnet test HitsterOnline.slnx --no-build -c Release --verbosity normal
+      - run: dotnet restore Cronotune.slnx --locked-mode
+      - run: dotnet build Cronotune.slnx --no-restore -c Release
+      - run: dotnet test Cronotune.slnx --no-build -c Release --verbosity normal
 
   frontend:
     name: Frontend build and test
@@ -132,15 +132,15 @@ jobs:
       fail-fast: false
       matrix:
         include: &images
-          - image: hitster-api
+          - image: cronotune-api
             area: backend
             context: backend
-            file: backend/src/Hitster.Api/Dockerfile
-          - image: hitster-seeder
+            file: backend/src/Cronotune.Api/Dockerfile
+          - image: cronotune-seeder
             area: backend
             context: backend
-            file: backend/src/Hitster.Tools/Dockerfile
-          - image: hitster-client
+            file: backend/src/Cronotune.Tools/Dockerfile
+          - image: cronotune-client
             area: frontend
             context: frontend/client
             file: frontend/client/Dockerfile

@@ -6,7 +6,7 @@ Play-testing aids (anything that reveals hidden game state or bends the rules) s
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues on `shezcode/hitster` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues on `shezcode/cronotune` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

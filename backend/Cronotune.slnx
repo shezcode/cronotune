@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Cronotune.Api/Cronotune.Api.csproj" />
+    <Project Path="src/Cronotune.Application/Cronotune.Application.csproj" />
+    <Project Path="src/Cronotune.Domain/Cronotune.Domain.csproj" />
+    <Project Path="src/Cronotune.Infrastructure/Cronotune.Infrastructure.csproj" />
+    <Project Path="src/Cronotune.Tools/Cronotune.Tools.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cronotune.Api.Tests/Cronotune.Api.Tests.csproj" />
+    <Project Path="tests/Cronotune.Domain.Tests/Cronotune.Domain.Tests.csproj" />
+    <Project Path="tests/Cronotune.Tools.Tests/Cronotune.Tools.Tests.csproj" />
+  </Folder>
+</Solution>

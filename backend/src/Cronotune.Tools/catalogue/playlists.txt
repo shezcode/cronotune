@@ -1,0 +1,8 @@
+# Spotify playlists to scrape, one link per line (Share > Copy link to playlist). Blank lines and # comments
+# are ignored. Each must be a playlist your account owns or collaborates on (docs/adr/0004).
+# From backend/:  dotnet run --project src/Cronotune.Tools -- scrape src/Cronotune.Tools/catalogue/playlists.txt
+# writes <playlist-id>.csv next to this file.
+https://open.spotify.com/playlist/33MIiYhwrNTl9jVNbNYY9f?si=9pYadeuWRNC6YPBOaZzPnw
+https://open.spotify.com/playlist/6ldZKU8ytXsj33whhAX335?si=9LFwKR8PQf6cgPhGK8oxQw
+https://open.spotify.com/playlist/1KnV08rHorNnVUl3gSZYJP?si=ha3WK9XuREyWCmfMOCD54A
+https://open.spotify.com/playlist/3ObfObWIsusCeYMiIotxd1?si=3ZiT56CxSFaJ7AIbK_pOnw

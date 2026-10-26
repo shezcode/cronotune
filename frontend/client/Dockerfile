@@ -18,7 +18,7 @@ RUN npm run build -- --configuration production
 FROM nginx:alpine AS runtime
 
 # Angular 17+ emits dist/<project-name>/browser; this path was confirmed by a real build.
-COPY --from=build /app/dist/hitster-client/browser /usr/share/nginx/html
+COPY --from=build /app/dist/cronotune-client/browser /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80

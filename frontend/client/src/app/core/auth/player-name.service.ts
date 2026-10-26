@@ -1,7 +1,7 @@
 import { inject, Service, signal } from '@angular/core';
 import { SESSION_STORAGE } from './auth.service';
 
-export const PLAYER_NAME_STORAGE_KEY = 'hitster.player-name';
+export const PLAYER_NAME_STORAGE_KEY = 'cronotune.player-name';
 
 export function normalizePlayerName(value: string): string | null {
   const name = value.trim();

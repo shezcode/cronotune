@@ -12,13 +12,13 @@ async function setup() {
 describe('SiteFooter', () => {
   it('links the wordmark home', async () => {
     const el = await setup();
-    expect(el.querySelector('a[aria-label="Hitster home"]')?.getAttribute('href')).toBe('/');
+    expect(el.querySelector('a[aria-label="Cronotune home"]')?.getAttribute('href')).toBe('/');
   });
 
   it('shows the tagline and the copyright', async () => {
     const el = await setup();
     expect(el.textContent).toContain("You swore it came out in '98. It didn't.");
-    expect(el.querySelector('.copyright')?.textContent).toContain('© 2026 Hitster');
+    expect(el.querySelector('.copyright')?.textContent).toContain('© 2026 Cronotune');
   });
 
   it('offers the secondary links in a labelled footer nav, without repeating the header nav', async () => {

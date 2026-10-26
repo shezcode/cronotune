@@ -57,7 +57,7 @@ Not on this track: login/registration (cut-list item 4, spec §13) and the profi
 
 The scaffold was generated with SSR (`outputMode: "server"`, a prerender-everything server route,
 `server.ts`, Express). The production image doesn't use any of it: `frontend/client/Dockerfile` copies
-`dist/hitster-client/browser` into plain nginx. SSR also gets in the way: `localStorage`, SignalR and
+`dist/cronotune-client/browser` into plain nginx. SSR also gets in the way: `localStorage`, SignalR and
 `<audio>` don't exist on the server, and `/lobby/:roomCode` can't be prerendered without a parameter
 list. Make the client a pure single-page app:
 
@@ -71,7 +71,7 @@ list. Make the client a pure single-page app:
   (with `ws: true`) to `http://localhost:5080`, the API port forwarded by `.devcontainer/devcontainer.json`.
   Production gets the real origin through a build-time file replacement; step 12.4 sets the value.
 
-Done when `npm run build` writes `dist/hitster-client/browser/index.html` (the path the Dockerfile copies),
+Done when `npm run build` writes `dist/cronotune-client/browser/index.html` (the path the Dockerfile copies),
 no SSR file or package remains, and `npm start` serves the empty shell.
 
 ### F1 — Contract module (new)
@@ -164,7 +164,7 @@ Run the prompt as written, with these amendments:
 
 Run the prompt as written, with these amendments:
 
-- Mirror `Timeline.PlacementIntervals()` in `backend/src/Hitster.Domain/Entities/Timeline.cs` exactly:
+- Mirror `Timeline.PlacementIntervals()` in `backend/src/Cronotune.Domain/Entities/Timeline.cs` exactly:
   N cards give N+1 zones, one per gap, including a `{ 1990, 1990 }` zone between two 1990 cards. Any
   other zone set produces claims the server rejects as illegal.
 - Once it renders under F2, run the real-device check: `npm start -- --configuration fake`, open it from a

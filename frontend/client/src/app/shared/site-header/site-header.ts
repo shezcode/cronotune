@@ -28,10 +28,10 @@ const LINKS = [
           tone="primary"
           class="wordmark press"
           routerLink="/"
-          aria-label="Hitster home"
+          aria-label="Cronotune home"
           i18n
           i18n-aria-label
-          >Hitster</a
+          >Cronotune</a
         >
 
         <nav class="wide-only nav" aria-label="Main" i18n-aria-label>

@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "hitster-client": {
+    "cronotune-client": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -100,17 +100,17 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "hitster-client:build:production"
+              "buildTarget": "cronotune-client:build:production"
             },
             "development": {
-              "buildTarget": "hitster-client:build:development",
+              "buildTarget": "cronotune-client:build:development",
               "proxyConfig": "proxy.locales.mjs"
             },
             "fake": {
-              "buildTarget": "hitster-client:build:fake"
+              "buildTarget": "cronotune-client:build:fake"
             },
             "spanish": {
-              "buildTarget": "hitster-client:build:development,spanish",
+              "buildTarget": "cronotune-client:build:development,spanish",
               "port": 4201,
               "prebundle": false
             }

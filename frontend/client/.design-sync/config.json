@@ -1,8 +1,8 @@
 {
   "projectId": "2d02d561-02d1-473f-95c6-de5ca82c5a4b",
   "shape": "package",
-  "pkg": "hitster-client",
-  "globalName": "HitsterDS",
+  "pkg": "cronotune-client",
+  "globalName": "CronotuneDS",
   "cssEntry": "src/styles.css",
   "libOverrides": {
     "css.mjs": "resolve root-absolute font url()s against the Angular public/ dir"
