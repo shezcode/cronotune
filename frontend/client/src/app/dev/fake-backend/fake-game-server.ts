@@ -116,6 +116,9 @@ const normalise = (s: string) =>
 /** Identity matches emails case-insensitively. */
 const accountKey = (email: string) => email.trim().toLowerCase();
 
+/** Like the server's broadcaster: its own clock, stamped on every event with an absolute instant. */
+const serverNow = () => new Date().toISOString();
+
 /**
  * Dev-only stand-in for the whole backend: one room, the human plus one bot, the real timings and
  * just enough rules (an interval placement is correct when the year falls inside it).
@@ -446,7 +449,7 @@ export class FakeGameServer {
     // The new track gets the full turn duration; the pick, if any, stays.
     round.deadlineUtc = this.deadlineFromNow();
     this.after(this.turnMs(), () => this.autoPlace(round, false));
-    this.emit('DeadlineChanged', { deadlineUtc: round.deadlineUtc });
+    this.emit('DeadlineChanged', { deadlineUtc: round.deadlineUtc, serverNowUtc: serverNow() });
   }
 
   submitPlacement(playerId: PlayerId, claim: YearInterval): void {
@@ -491,7 +494,7 @@ export class FakeGameServer {
       atUtc: new Date().toISOString(),
       turnLeftMs: open ? Math.max(0, Date.parse(open.deadlineUtc) - Date.now()) : 0,
     };
-    this.emit('GamePaused', { pausedAtUtc: this.paused.atUtc });
+    this.emit('GamePaused', { pausedAtUtc: this.paused.atUtc, serverNowUtc: serverNow() });
   }
 
   /** Like the server: a Turn gets back what it had left (at least 10 s) and a fresh preview; a gap starts over. */
@@ -513,7 +516,7 @@ export class FakeGameServer {
     round.deadlineUtc = new Date(Date.now() + left).toISOString();
     round.audioToken = this.newAudioToken();
     this.emit('AudioReady', { audioToken: round.audioToken });
-    this.emit('DeadlineChanged', { deadlineUtc: round.deadlineUtc });
+    this.emit('DeadlineChanged', { deadlineUtc: round.deadlineUtc, serverNowUtc: serverNow() });
     if (round.activePlayerId === BOT.playerId) {
       this.after(Math.min(this.options.botThinkMs, left), () => this.autoPlace(round, true));
     }
@@ -606,6 +609,7 @@ export class FakeGameServer {
       activePlayerId: playerId,
       roundNumber,
       deadlineUtc: round.deadlineUtc,
+      serverNowUtc: serverNow(),
     });
     this.emit('AudioReady', { audioToken: round.audioToken });
 
@@ -725,6 +729,7 @@ export class FakeGameServer {
       deckId: this.room!.deckId,
       turnDurationSeconds: this.room!.turnDurationSeconds,
       targetCards: this.room!.targetCards,
+      serverNowUtc: serverNow(),
     });
   }
 

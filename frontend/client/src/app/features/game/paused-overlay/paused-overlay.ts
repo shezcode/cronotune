@@ -9,13 +9,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ServerClock } from '../../../core/realtime/server-clock';
 import { Button } from '../../../shared/ui/button/button';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { Panel } from '../../../shared/ui/panel/panel';
 
 const TICK_MS = 1000;
 
-/** Whole minutes and seconds since `since`, as `4:12`; never negative, even on a clock behind the server's. */
+/** Whole minutes and seconds since `since`, as `4:12`; never negative, even if `now` lags the server by a moment. */
 function elapsedSince(since: string, now: number): string {
   const seconds = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -88,12 +89,13 @@ export class PausedOverlay {
   readonly canResume = input(false);
   readonly resume = output<void>();
 
-  private readonly now = signal(Date.now());
+  private readonly clock = inject(ServerClock);
+  private readonly now = signal(this.clock.now());
   private readonly resumeButton = viewChild('resumeButton', { read: ElementRef<HTMLButtonElement> });
   protected readonly elapsed = computed(() => elapsedSince(this.pausedAtUtc(), this.now()));
 
   constructor() {
-    const timer = setInterval(() => this.now.set(Date.now()), TICK_MS);
+    const timer = setInterval(() => this.now.set(this.clock.now()), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 

@@ -72,10 +72,12 @@ public sealed partial class GameHubTests
         Assert.Equal(1, round.GetProperty("roundNumber").GetInt32());
         Assert.Equal(turn.GetProperty("deadlineUtc").GetString(), round.GetProperty("deadlineUtc").GetString());
         Assert.Equal(audio.GetProperty("audioToken").GetGuid(), state.GetProperty("audioToken").GetGuid());
+        Assert.Equal(_time.GetUtcNow(), state.GetProperty("serverNowUtc").GetDateTimeOffset());
         string[] publicValues =
         [
             host.PlayerId.ToString(), guest.PlayerId.ToString(),
             turn.GetProperty("deadlineUtc").GetString()!, audio.GetProperty("audioToken").GetString()!,
+            state.GetProperty("serverNowUtc").GetString()!,
         ];
         AssertNoTrackIdentity(state.GetRawText(), publicValues);
         ScanPayload(state, publicValues);

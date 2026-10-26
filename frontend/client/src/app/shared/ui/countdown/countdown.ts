@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { ServerClock } from '../../../core/realtime/server-clock';
 
 const TICK_MS = 250;
 const WARN_SECONDS = 10;
@@ -9,9 +10,9 @@ function secondsUntil(deadline: string, now: number): number {
 }
 
 /**
- * Seconds left until an absolute UTC deadline (spec §2.4): the client renders its own countdown and
- * the server stays authoritative about expiry. Shown as the number beside a draining bar that turns
- * yellow under 10 seconds and red-orange in the last 5.
+ * Seconds left until an absolute UTC deadline (spec §2.4): the client renders its own countdown, on the
+ * server's clock rather than the device's, and the server stays authoritative about expiry. Shown as the
+ * number beside a draining bar that turns yellow under 10 seconds and red-orange in the last 5.
  */
 @Component({
   selector: 'app-countdown',
@@ -72,7 +73,8 @@ export class Countdown {
   /** The whole countdown's length, so the bar shows how much is gone. Without it the bar starts full. */
   readonly durationSeconds = input<number>();
 
-  private readonly now = signal(Date.now());
+  private readonly clock = inject(ServerClock);
+  private readonly now = signal(this.clock.now());
 
   protected readonly seconds = computed(() => {
     const deadline = this.deadlineUtc();
@@ -83,7 +85,7 @@ export class Countdown {
   /** What was left when this deadline arrived: the fallback length for the bar. */
   private readonly startSeconds = computed(() => {
     const deadline = this.deadlineUtc();
-    return deadline ? secondsUntil(deadline, Date.now()) : 0;
+    return deadline ? secondsUntil(deadline, this.clock.now()) : 0;
   });
 
   protected readonly fill = computed(() => {
@@ -98,7 +100,7 @@ export class Countdown {
   });
 
   constructor() {
-    const timer = setInterval(() => this.now.set(Date.now()), TICK_MS);
+    const timer = setInterval(() => this.now.set(this.clock.now()), TICK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 }

@@ -325,7 +325,16 @@ export interface GameStartedEvent {
   startingCards: StartingCard[];
 }
 
-export interface TurnStartedEvent {
+/**
+ * The server's own clock, as an ISO-8601 UTC instant stamped when the event was sent. Every event that carries
+ * an absolute instant carries this too, so a device whose clock is off can still count to that instant
+ * (`ServerClock`).
+ */
+interface ServerNow {
+  serverNowUtc: string;
+}
+
+export interface TurnStartedEvent extends ServerNow {
   roundId: string;
   activePlayerId: PlayerId;
   roundNumber: number;
@@ -347,7 +356,7 @@ export interface AudioReadyEvent {
  * when the new track's audio was issued (CONTEXT.md "Turn"). Same batch as the skip, after its
  * `TokensChanged` and `AudioReady`. Same round, active player, audio token and pending pick.
  */
-export interface DeadlineChangedEvent {
+export interface DeadlineChangedEvent extends ServerNow {
   /** ISO-8601 UTC instant. */
   deadlineUtc: string;
 }
@@ -355,7 +364,7 @@ export interface DeadlineChangedEvent {
  * The Host paused the game (CONTEXT.md "Pause"): the Turn clock, or the gap between Turns, stands still and
  * every game action is refused (`GamePaused`) until `GameResumed`. Its preview's token is not good again.
  */
-export interface GamePausedEvent {
+export interface GamePausedEvent extends ServerNow {
   /** ISO-8601 UTC instant, so the overlay can show how long it has been paused. */
   pausedAtUtc: string;
 }
@@ -433,7 +442,7 @@ export interface CurrentRound {
  * `currentRound` null; a game always deals every seat a starting card, so empty timelines mean the lobby
  * (spec §7.6). Never carries the current track.
  */
-export interface GameStateEvent {
+export interface GameStateEvent extends ServerNow {
   players: PlayerDto[];
   turnOrder: PlayerId[];
   hostPlayerId: PlayerId | null;

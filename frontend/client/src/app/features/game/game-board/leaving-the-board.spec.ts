@@ -64,7 +64,13 @@ it('a player who leaves the board by navigating home hears no Outcome cue when a
   TestBed.inject(OutcomeCue); // what provideAppInitializer does in app.config.ts
 
   const harness = await RouterTestingHarness.create('/game/ABC123');
-  emit('TurnStarted', { roundId: 'r1', activePlayerId: 'bot', roundNumber: 1, deadlineUtc: '2099-01-01T00:00:45Z' });
+  emit('TurnStarted', {
+    roundId: 'r1',
+    activePlayerId: 'bot',
+    roundNumber: 1,
+    deadlineUtc: '2099-01-01T00:00:45Z',
+    serverNowUtc: new Date().toISOString(),
+  });
 
   // The wordmark in the game header (routerLink="/") or the browser's Back button.
   await TestBed.inject(Router).navigateByUrl('/');

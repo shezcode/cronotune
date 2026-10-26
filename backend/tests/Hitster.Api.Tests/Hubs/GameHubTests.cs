@@ -350,7 +350,8 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
             Assert.Equal(host.PlayerId, turn.GetProperty("activePlayerId").GetGuid());
             Assert.Equal(1, turn.GetProperty("roundNumber").GetInt32());
             Assert.Equal(_time.GetUtcNow().AddSeconds(45), turn.GetProperty("deadlineUtc").GetDateTimeOffset());
-            Assert.Equal(["activePlayerId", "deadlineUtc", "roundId", "roundNumber"],
+            Assert.Equal(_time.GetUtcNow(), turn.GetProperty("serverNowUtc").GetDateTimeOffset());
+            Assert.Equal(["activePlayerId", "deadlineUtc", "roundId", "roundNumber", "serverNowUtc"],
                 turn.EnumerateObject().Select(property => property.Name).Order());
         }
 

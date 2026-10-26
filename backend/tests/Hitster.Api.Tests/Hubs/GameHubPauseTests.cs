@@ -59,8 +59,9 @@ public sealed partial class GameHubTests
         foreach (var hub in new[] { host.Hub, guest.Hub })
         {
             var paused = await hub.WaitForAsync("GamePaused");
-            Assert.Equal(["pausedAtUtc"], paused.EnumerateObject().Select(property => property.Name));
+            Assert.Equal(["pausedAtUtc", "serverNowUtc"], paused.EnumerateObject().Select(property => property.Name));
             Assert.Equal(pausedAt, paused.GetProperty("pausedAtUtc").GetDateTimeOffset());
+            Assert.Equal(pausedAt, paused.GetProperty("serverNowUtc").GetDateTimeOffset());
         }
         await guest.Hub.InvokeAsync("PauseGame");
         await guest.Hub.WaitForErrorAsync("NotHost");
@@ -76,6 +77,8 @@ public sealed partial class GameHubTests
         await returning.InvokeAsync("JoinRoom", new { roomCode = code });
         var state = await returning.WaitForAsync("GameState");
         Assert.Equal(pausedAt, state.GetProperty("pausedAtUtc").GetDateTimeOffset());
+        // The paused minute has passed on the server's clock: the client times the pause against this, not its own.
+        Assert.Equal(_time.GetUtcNow(), state.GetProperty("serverNowUtc").GetDateTimeOffset());
         Assert.Equal(JsonValueKind.Null, state.GetProperty("currentRound").GetProperty("deadlineUtc").ValueKind);
         Assert.Equal(JsonValueKind.Null, state.GetProperty("audioToken").ValueKind);
 

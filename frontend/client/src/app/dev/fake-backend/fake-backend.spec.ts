@@ -673,6 +673,26 @@ describe('fake backend', () => {
       expect(g.events.filter((e) => e === 'DeadlineChanged')).toHaveLength(1);
     });
 
+    it("stamps its own clock, like the server's broadcaster, on every event with an absolute instant", async () => {
+      const s = setup(11);
+      const code = await enterLobby(s, 10);
+      const stamped: { event: string; serverNowUtc: string }[] = [];
+      for (const event of ['TurnStarted', 'DeadlineChanged', 'GamePaused', 'GameState'] as const) {
+        s.hub.on(event).subscribe((e) => stamped.push({ event, serverNowUtc: e.serverNowUtc }));
+      }
+      await s.hub.setReady(true);
+      await s.hub.startGame();
+      const first = TestBed.inject(FakeGameServer)['round']!.track;
+      await s.hub.submitGuess({ title: first.title, artist: first.artist });
+
+      await s.hub.useSkipToken();
+      await s.hub.pauseGame();
+      await s.hub.joinRoom(code);
+
+      expect(stamped.map((e) => e.event)).toEqual(['TurnStarted', 'DeadlineChanged', 'GamePaused', 'GameState']);
+      for (const { serverNowUtc } of stamped) expect(serverNowUtc).toBe(new Date().toISOString());
+    });
+
     it('restarts the turn deadline on a skip, and the timeout places the card at the new one', async () => {
       const g = await startedGame();
       const first = g.track();

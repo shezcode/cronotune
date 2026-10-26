@@ -57,6 +57,7 @@ function setup(audioMode: AudioMode = 'AllDevices') {
       activePlayerId,
       roundNumber,
       deadlineUtc: '2099-01-01T00:00:45Z',
+      serverNowUtc: new Date().toISOString(),
     });
   const resolve = (outcome: RoundOutcome, roundNumber = 1) =>
     emit('RoundResolved', {
@@ -124,6 +125,7 @@ describe('OutcomeCue', () => {
       deckId: 'deck-en',
       turnDurationSeconds: 45,
       targetCards: 10,
+      serverNowUtc: new Date().toISOString(),
     });
     expect(cue).not.toHaveBeenCalled();
 
