@@ -140,7 +140,14 @@ export class AuthService {
 
   /** Resolves once a usable session exists, creating a guest when there is none. */
   async ensureSession(): Promise<void> {
-    if (!this.hasSession()) await this.bootstrapGuest();
+    if (!this.hasUsableSession()) await this.bootstrapGuest();
+  }
+
+  /** Checks expiry at the point of use: time passing alone does not invalidate a computed signal. */
+  hasUsableSession(): boolean {
+    const session = this.session();
+    if (session && !isUsable(session)) this.clear();
+    return this.hasSession();
   }
 
   clear(): void {
