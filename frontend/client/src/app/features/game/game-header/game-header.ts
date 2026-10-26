@@ -14,8 +14,8 @@ import { GameStore } from '../../../state/game.store';
   template: `
     <header class="game-header">
       <div class="bar">
-        <a class="wordmark press" routerLink="/" aria-label="Hitster home" i18n i18n-aria-label
-          >Hitster</a
+        <a class="wordmark press" routerLink="/" aria-label="Cronotune home" i18n i18n-aria-label
+          >Cronotune</a
         >
 
         <div class="status" role="status">

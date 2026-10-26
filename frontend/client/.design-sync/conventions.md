@@ -1,12 +1,12 @@
-# Hitster design conventions
+# Cronotune design conventions
 
-Hitster is a phone-first party music game. Its design system is **neobrutalist**: one light theme, a cream page with
+Cronotune is a phone-first party music game. Its design system is **neobrutalist**: one light theme, a cream page with
 black ink, bright accent fills, thick black borders, hard offset shadows (no blur), square corners, an uppercase
 condensed poster face for display text and a grotesque for everything else.
 
 ## There are no library components here. Build with the tokens.
 
-The production app is Angular, so `window.HitsterDS` exports **nothing**. Write your own React markup and style it
+The production app is Angular, so `window.CronotuneDS` exports **nothing**. Write your own React markup and style it
 **only** with the CSS custom properties from `styles.css`. Link `styles.css` once. It loads the fonts and the
 tokens, and also sets the `body` defaults (`--surface-page` background, `--ink` text, `--font-ui` at `--text-md`)
 and a global `:focus-visible` outline (`--focus-ring`). There are no utility classes, so don't invent a class

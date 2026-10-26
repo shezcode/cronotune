@@ -7,7 +7,7 @@ const SPANISH_DEV_SERVER = 'http://localhost:4201';
 
 /** nginx.conf's $preferred_locale: the language picker's cookie, else the first of en/es in Accept-Language. */
 function preferredLocale(req) {
-  const chosen = /(?:^|;)\s*hitster_locale=(en|es)(?:;|$)/.exec(req.headers.cookie ?? '');
+  const chosen = /(?:^|;)\s*cronotune_locale=(en|es)(?:;|$)/.exec(req.headers.cookie ?? '');
   const accepted = /(?:^|,)\s*(en|es)(?:[-;,\s]|$)/.exec(req.headers['accept-language'] ?? '');
   return chosen?.[1] ?? accepted?.[1] ?? 'en';
 }

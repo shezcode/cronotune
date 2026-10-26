@@ -1,4 +1,4 @@
-# HitsterClient
+# CronotuneClient
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.8.
 
@@ -66,7 +66,7 @@ The UI ships in English (`/en/`) and Spanish (`/es/`), using Angular's built-in
 site header. The URL keeps the choice through navigation and refreshes; changing
 language reloads the same route, including its query parameters. Unprefixed links
 (including room invitations) redirect to the locale last chosen with the toggle (the
-`hitster_locale` cookie), else the first of English/Spanish in the browser's
+`cronotune_locale` cookie), else the first of English/Spanish in the browser's
 `Accept-Language`, else English. Both builds use the same
 API and browser identity. The language picker is on the site pages, before joining
 a room, so switching languages does not interrupt a live turn.

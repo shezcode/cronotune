@@ -1,4 +1,4 @@
-// Dev Container definition for Hitster Online.
+// Dev Container definition for Cronotune.
 //
 // Docs: https://containers.dev/implementors/json_reference/
 //
@@ -10,14 +10,14 @@
 //     Access to the Docker socket is equivalent to root on the host.
 //   * Do NOT enable SSH agent forwarding.
 {
-  "name": "Hitster Online",
+  "name": "Cronotune",
 
   // We use Compose (not a plain Dockerfile) because we need Postgres alongside
   // the dev container. "service" says which of the compose services VS Code
   // should attach to.
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
-  "workspaceFolder": "/workspaces/hitster",
+  "workspaceFolder": "/workspaces/cronotune",
 
   // Features are prebuilt install scripts layered onto the base image.
   // https://containers.dev/features
@@ -47,7 +47,7 @@
         "[csharp]": {
           "editor.defaultFormatter": "ms-dotnettools.csharp"
         },
-        "dotnet.defaultSolution": "HitsterOnline.sln",
+        "dotnet.defaultSolution": "backend/Cronotune.slnx",
         "terminal.integrated.defaultProfile.linux": "bash"
       }
     }

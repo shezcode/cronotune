@@ -2,7 +2,7 @@ import { YearInterval } from '../api/contract';
 
 /**
  * The legal drop zones of a timeline. Mirrors `Timeline.PlacementIntervals()` in
- * backend/src/Hitster.Domain/Entities/Timeline.cs exactly: N cards give N+1 zones, one per gap,
+ * backend/src/Cronotune.Domain/Entities/Timeline.cs exactly: N cards give N+1 zones, one per gap,
  * including a `{ 1990, 1990 }` zone between two 1990 cards. Any other zone set produces claims the
  * server rejects as illegal.
  */

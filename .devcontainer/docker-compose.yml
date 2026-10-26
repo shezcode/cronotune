@@ -14,7 +14,7 @@ services:
     volumes:
       # The repository. ".." is the folder containing .devcontainer, i.e. your
       # project root. This is the ONLY host path that gets mounted.
-      - ..:/workspaces/hitster:cached
+      - ..:/workspaces/cronotune:cached
 
       # Named volumes survive container rebuilds. Without the first one you
       # would have to re-authenticate Claude Code on every rebuild.
@@ -25,7 +25,7 @@ services:
     environment:
       # Dev-only credentials. They never leave this machine. Do not reuse this
       # password anywhere, and never point this variable at the VPS database.
-      ConnectionStrings__Default: "Host=db;Port=5432;Database=hitster;Username=hitster;Password=devonly_changeme"
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=cronotune;Username=cronotune;Password=devonly_changeme"
       ASPNETCORE_ENVIRONMENT: "Development"
       ASPNETCORE_URLS: "http://0.0.0.0:5080"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -39,19 +39,19 @@ services:
         condition: service_healthy
 
     networks:
-      - hitster-dev
+      - cronotune-dev
 
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: hitster
+      POSTGRES_USER: cronotune
       POSTGRES_PASSWORD: devonly_changeme
-      POSTGRES_DB: hitster
+      POSTGRES_DB: cronotune
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hitster -d hitster"]
+      test: ["CMD-SHELL", "pg_isready -U cronotune -d cronotune"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -59,10 +59,10 @@ services:
     # container and, via VS Code's forwarding, from your host — but it is not
     # published to your LAN.
     networks:
-      - hitster-dev
+      - cronotune-dev
 
 networks:
-  hitster-dev:
+  cronotune-dev:
     driver: bridge
 
 volumes:

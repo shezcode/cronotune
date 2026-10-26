@@ -30,7 +30,7 @@ fi
 
 echo "==> Waiting for Postgres"
 for _ in $(seq 1 30); do
-    if pg_isready -h db -U hitster -d hitster >/dev/null 2>&1; then
+    if pg_isready -h db -U cronotune -d cronotune >/dev/null 2>&1; then
         echo "    Postgres is up"
         break
     fi
@@ -44,7 +44,7 @@ cat <<'BANNER'
   Next:
     claude                      authenticate Claude Code (first run only)
     dotnet ef database update   apply migrations
-    dotnet run --project src/Hitster.Api
+    dotnet run --project src/Cronotune.Api
     cd client && ng serve --host 0.0.0.0
 
   Angular must bind 0.0.0.0, not localhost, or port forwarding will not

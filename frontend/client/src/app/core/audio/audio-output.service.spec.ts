@@ -452,21 +452,21 @@ describe('personal volume', () => {
   });
 
   it.each(['27', '0', '100'])('restores %s before playing', (saved) => {
-    localStorage.setItem('hitster.personal-volume', saved);
+    localStorage.setItem('cronotune.personal-volume', saved);
     const { output } = setup();
     expect(output.volume()).toBe(Number(saved));
     expect(gain.gain.value).toBe(Number(saved) / 100);
   });
 
   it.each(['', 'oops', '-1', '101', 'NaN', '{}'])('defaults malformed preference %s', (saved) => {
-    localStorage.setItem('hitster.personal-volume', saved);
+    localStorage.setItem('cronotune.personal-volume', saved);
     expect(setup().output.volume()).toBe(50);
   });
 
   it('persists changes and preserves selected level through mute, but resets zero to 50 on unmute', () => {
     const { output } = setup();
     output.setVolume(32);
-    expect(localStorage.getItem('hitster.personal-volume')).toBe('32');
+    expect(localStorage.getItem('cronotune.personal-volume')).toBe('32');
     output.toggleMute();
     expect(output.volume()).toBe(32);
     expect(gain.gain.value).toBe(0);

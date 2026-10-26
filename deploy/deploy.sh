@@ -8,7 +8,7 @@ set -euo pipefail
 
 TAG="${1:?usage: deploy.sh <tag>}"
 HOST="${DEPLOY_HOST:-willy}"
-REMOTE_DIR="${DEPLOY_DIR:-/srv/hitster}"
+REMOTE_DIR="${DEPLOY_DIR:-/srv/cronotune}"
 
 echo "==> Deploying ${TAG} to ${HOST}:${REMOTE_DIR}"
 

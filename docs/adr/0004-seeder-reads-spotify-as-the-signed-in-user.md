@@ -8,12 +8,12 @@ user, so it can no longer read any playlist's tracks.
 
 So `scrape` signs in as the developer with the Authorization Code flow with PKCE: it prints Spotify's
 authorize URL, receives the code on a loopback redirect (`http://127.0.0.1:8888/callback`, registered in the
-Spotify dashboard), and exchanges it for a short-lived access token. Each official Hitster playlist is first
+Spotify dashboard), and exchanges it for a short-lived access token. Each source playlist is first
 copied into the developer's own Spotify account. `scrape` takes a text file of those copies' links, signs in
 once per run, and writes one `<playlist-id>.csv` per playlist next to the file.
 
 We kept Spotify (instead of building decks from Deezer playlists) because ADR-0002's split still holds:
-Spotify's playlists mirror the physical Hitster editions, and its release year is the cross-check vote in
+the curated source playlists live on Spotify, and its release year is the cross-check vote in
 the year-correction policy (spec.md §8.3).
 
 ## Consequences

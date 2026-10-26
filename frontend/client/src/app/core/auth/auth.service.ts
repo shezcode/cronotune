@@ -13,7 +13,7 @@ import {
   TokenPairResponse,
 } from '../api/contract';
 
-export const SESSION_STORAGE_KEY = 'hitster.session';
+export const SESSION_STORAGE_KEY = 'cronotune.session';
 
 /** How long before `exp` a user's access token is renewed, so it can't lapse in flight. */
 const RENEW_MARGIN_MS = 30_000;

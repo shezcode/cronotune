@@ -2,7 +2,7 @@
 
 Three decks of 250–400 playable tracks repeat within a few evenings, and growing the catalogue was blocked on
 reviewing flagged years by hand (93 left after ADR-0008, minutes each). So the catalogue grows by importing more
-official Hitster editions with no review step, and a Track whose year the vote (ADR-0008) only guesses is never
+source playlists with no review step, and a Track whose year the vote (ADR-0008) only guesses is never
 drawn. It stays in the catalogue, and a Manual year or a later vote can still make it playable, so review becomes
 a way to win tracks back rather than a gate on importing.
 

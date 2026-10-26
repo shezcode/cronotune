@@ -19,8 +19,8 @@ import {
 } from '../../core/api/contract';
 
 const DECKS: DeckDto[] = [
-  { id: 'deck-es', name: 'Hitster España', region: 'ES', trackCount: 300 },
-  { id: 'deck-en', name: 'Hitster English', region: 'EN', trackCount: 300 },
+  { id: 'deck-es', name: 'Cronotune España', region: 'ES', trackCount: 300 },
+  { id: 'deck-en', name: 'Cronotune English', region: 'EN', trackCount: 300 },
 ];
 
 const player = (playerId: string, turnOrder: number, extra: Partial<PlayerDto> = {}): PlayerDto => ({
@@ -100,7 +100,7 @@ describe('Lobby', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     const invite = (code: string) =>
-      `Join my Hitster game! Code: ${code} — ${location.origin}/play?${JOIN_CODE_PARAM}=${code}`;
+      `Join my Cronotune game! Code: ${code} — ${location.origin}/play?${JOIN_CODE_PARAM}=${code}`;
 
     it('copies an invite with the room code and a join link on this site, and announces success', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
@@ -499,13 +499,13 @@ describe('Lobby', () => {
       const { store, el, hub, emit, settle } = await setup();
       seat(store, [player('me', 0, { isReady: true })], 'me');
       await settle();
-      expect(trigger(el)!.textContent).toContain('Hitster English');
+      expect(trigger(el)!.textContent).toContain('Cronotune English');
       expect(trigger(el)!.getAttribute('aria-expanded')).toBe('false');
 
       trigger(el)!.click();
       await settle();
       expect(trigger(el)!.getAttribute('aria-expanded')).toBe('true');
-      expect(options(el).map((o) => [o.getAttribute('aria-selected'), o.textContent?.includes('Hitster')])).toEqual([
+      expect(options(el).map((o) => [o.getAttribute('aria-selected'), o.textContent?.includes('Cronotune')])).toEqual([
         ['false', true],
         ['true', true],
       ]);
@@ -515,11 +515,11 @@ describe('Lobby', () => {
       await settle();
       // Closed, and nothing changes until the server says so.
       expect(options(el)).toHaveLength(0);
-      expect(trigger(el)!.textContent).toContain('Hitster English');
+      expect(trigger(el)!.textContent).toContain('Cronotune English');
 
       emit('DeckChanged', { deckId: 'deck-es' });
       await settle();
-      expect(trigger(el)!.textContent).toContain('Hitster España');
+      expect(trigger(el)!.textContent).toContain('Cronotune España');
     });
 
     it('cycles with the arrow keys, closes on Escape and on an outside click', async () => {
@@ -551,11 +551,11 @@ describe('Lobby', () => {
       await settle();
       const shown = () => el.querySelector('[data-testid="deck"]')!.textContent;
       expect(trigger(el)).toBeNull();
-      expect(shown()).toContain('Hitster English');
+      expect(shown()).toContain('Cronotune English');
 
       emit('DeckChanged', { deckId: 'deck-es' });
       await settle();
-      expect(shown()).toContain('Hitster España');
+      expect(shown()).toContain('Cronotune España');
     });
 
     it('says so when the decks cannot be loaded', async () => {

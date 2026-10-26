@@ -1,6 +1,6 @@
-# Hitster Online
+# Cronotune
 
-A real-time online multiplayer adaptation of the Hitster music-timeline party game. This glossary fixes
+A real-time online multiplayer music-timeline party game. This glossary fixes
 the language of the domain so the spec, the code, and the memoria all use words the same way.
 
 ## Catalogue
@@ -16,7 +16,7 @@ deck size are offered. A room starts on the English Mix, and the host can change
 locked once the game starts. Regions are Spanish and English.
 
 **Edition deck**:
-A Deck mirroring one physical Hitster edition, such as HITSTER Español, HITSTER US or HITSTER Platinum.
+A Deck built from one curated source playlist, such as Cronotune Español, Cronotune US or Cronotune Platinum.
 
 **Mix**:
 The Deck holding every Playable track of every Edition deck in its region, each once. Nobody curates it: adding

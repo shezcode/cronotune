@@ -8,29 +8,29 @@
 # The client is published on localhost:8080 in place of Nginx Proxy Manager, and the proxy network is a local one.
 # Tear down with `... down -v` to drop the database volume too.
 
-name: hitster-local
+name: cronotune-local
 
 services:
   api:
-    image: hitster-api:local
+    image: cronotune-api:local
     build:
       context: backend
-      dockerfile: src/Hitster.Api/Dockerfile
+      dockerfile: src/Cronotune.Api/Dockerfile
 
   client:
-    image: hitster-client:local
+    image: cronotune-client:local
     build:
       context: frontend/client
     ports:
       - "127.0.0.1:8080:80"
 
   seeder:
-    image: hitster-seeder:local
+    image: cronotune-seeder:local
     build:
       context: backend
-      dockerfile: src/Hitster.Tools/Dockerfile
+      dockerfile: src/Cronotune.Tools/Dockerfile
 
 networks:
   proxy:
     external: false
-    name: hitster-local-proxy
+    name: cronotune-local-proxy

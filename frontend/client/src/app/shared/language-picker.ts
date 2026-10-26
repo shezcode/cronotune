@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 type Locale = 'en' | 'es';
 
 /** Read by nginx.conf (and proxy.locales.mjs in dev) to pick the locale for unprefixed URLs over Accept-Language. */
-export const LOCALE_COOKIE = 'hitster_locale';
+export const LOCALE_COOKIE = 'cronotune_locale';
 
 /** Locale builds share the API and stored identity; switching reloads the same client route. */
 @Component({

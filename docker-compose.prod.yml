@@ -9,17 +9,17 @@
 #
 # To try this stack on a development machine, see docker-compose.local.yml.
 
-name: hitster
+name: cronotune
 
 # Shared by api and seeder. GSS Encryption Mode=Disable: Npgsql otherwise tries Kerberos first and logs a libgssapi
 # error on every new connection, since the slim .NET images don't ship it. Postgres here uses password auth on a
 # private network.
 x-db-connection: &db-connection
-  "Host=db;Port=5432;Database=hitster;Username=hitster;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env};GSS Encryption Mode=Disable"
+  "Host=db;Port=5432;Database=cronotune;Username=cronotune;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env};GSS Encryption Mode=Disable"
 
 services:
   api:
-    image: ghcr.io/shezcode/hitster-api:${TAG:-latest}
+    image: ghcr.io/shezcode/cronotune-api:${TAG:-latest}
     restart: unless-stopped
     environment:
       ConnectionStrings__Default: *db-connection
@@ -43,7 +43,7 @@ services:
       - internal
 
   client:
-    image: ghcr.io/shezcode/hitster-client:${TAG:-latest}
+    image: ghcr.io/shezcode/cronotune-client:${TAG:-latest}
     restart: unless-stopped
     depends_on:
       - api
@@ -55,13 +55,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: hitster
+      POSTGRES_USER: cronotune
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
-      POSTGRES_DB: hitster
+      POSTGRES_DB: cronotune
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hitster -d hitster"]
+      test: ["CMD-SHELL", "pg_isready -U cronotune -d cronotune"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -70,7 +70,7 @@ services:
 
   # One-off: not started by `up`. Waits for a healthy api, so the schema is migrated before it writes.
   seeder:
-    image: ghcr.io/shezcode/hitster-seeder:${TAG:-latest}
+    image: ghcr.io/shezcode/cronotune-seeder:${TAG:-latest}
     profiles: ["tools"]
     environment:
       ConnectionStrings__Default: *db-connection

@@ -31,31 +31,48 @@ listens, which is after migrating.
 
 On the VPS (`willy`), once:
 
-1. **Images.** CI pushes `hitster-api`, `hitster-client` and `hitster-seeder` to GHCR only for a `v*` tag, so push
+1. **Images.** CI pushes `cronotune-api`, `cronotune-client` and `cronotune-seeder` to GHCR only for a `v*` tag, so push
    one from your machine: `git tag v0.1.0 && git push origin v0.1.0`, then wait for the three "Build and push image" jobs.
    New GHCR packages are private: either make each one public (GitHub → Packages → package settings), or on the VPS run
    `docker login ghcr.io -u shezcode` with a classic token that has only `read:packages`.
-2. **Directory and settings.** `mkdir -p /srv/hitster`, copy `.env.example` there as `.env` and fill it in.
+2. **Directory and settings.** `mkdir -p /srv/cronotune`, copy `.env.example` there as `.env` and fill it in.
    Generate secrets with the commands in the file. `NPM_NETWORK` is NPM's network: `docker network ls`, usually
    `<npm-folder>_default`.
 3. **Start.** From your machine: `./deploy/deploy.sh v0.1.0` (copies the compose file, records the tag in `.env`,
    pulls, starts). `docker compose -f docker-compose.prod.yml ps` should show `api` as `healthy`.
-4. **Catalogue.** On the VPS, in `/srv/hitster`: `docker compose -f docker-compose.prod.yml run --rm seeder`. It seeds
-   the three committed decks with the reviewed years (`backend/src/Hitster.Tools/seed-catalogue.sh`) and prints one
+4. **Catalogue.** On the VPS, in `/srv/cronotune`: `docker compose -f docker-compose.prod.yml run --rm seeder`. It seeds
+   the three committed decks with the reviewed years (`backend/src/Cronotune.Tools/seed-catalogue.sh`) and prints one
    line per deck; all three should say `Active`. Re-running is safe.
 5. **NPM.** Add the proxy host below, then do the browser check in "Verify it is actually a WebSocket".
 
 ## Updating
 
 `./deploy/deploy.sh v0.2.0` after CI has pushed that tag. If the catalogue CSVs changed, run the seeder again (step 4).
-Schema changes need nothing: the API migrates when it starts. Postgres data lives in the `hitster_pgdata` volume, which
+Schema changes need nothing: the API migrates when it starts. Postgres data lives in the `cronotune_pgdata` volume, which
 `down` keeps (and `down -v` deletes).
+
+## Moving a stack from its earlier name (one-off)
+
+A stack first deployed under an earlier project name keeps that name in its directory, compose project, volume and
+Postgres database and user, so a plain `deploy.sh` would start an empty `cronotune` database next to it. Move it
+once, keeping its data:
+
+1. **Images.** Push a `v*` tag and wait for the `cronotune-*` images, as in step 1 of "First deploy". They are new
+   GHCR packages, so make them public again or keep the VPS logged in.
+2. **Move.** From your machine: `./deploy/move-stack.sh <old-name>`. It copies `.env` to `/srv/cronotune`, dumps the
+   old database, stops the old stack (keeping its volume), starts the new `db` and restores the dump into it.
+3. **Deploy.** `./deploy/deploy.sh <tag>`. The API applies the pending migrations, which also renames the decks.
+   NPM needs no change: it forwards to the `client` alias, which the project name doesn't affect.
+4. **Clean up.** Once the site works, run the `docker volume rm` the script printed. Until then the old stack can
+   be started again from its directory.
+
+Players are signed out once, because the browser keys were renamed with the app.
 
 ## Proxy host
 
 | Proxy host | Forward to | Websockets Support | Advanced |
 |---|---|---|---|
-| e.g. `hitster.example.com`, scheme `http` | `client` port `80` | **required** | read timeout (below) |
+| e.g. `cronotune.example.com`, scheme `http` | `client` port `80` | **required** | read timeout (below) |
 
 Request a Let's Encrypt certificate on the SSL tab and enable Force SSL. Set `CORS_ORIGINS` and `JWT_ISSUER` in `.env`
 to match this hostname.

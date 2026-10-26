@@ -53,7 +53,7 @@ export class AudioOutput {
     let storage: Storage | null = null;
     try {
       storage = document.defaultView?.localStorage ?? null;
-      const saved = storage?.getItem('hitster.personal-volume');
+      const saved = storage?.getItem('cronotune.personal-volume');
       if (saved !== null && saved !== undefined && saved.trim() !== '') {
         const value = Number(saved);
         if (Number.isFinite(value) && value >= 0 && value <= 100) this._volume.set(value);
@@ -181,7 +181,7 @@ export class AudioOutput {
     }
     this.applyVolume();
     try {
-      this.storage?.setItem('hitster.personal-volume', String(this._volume()));
+      this.storage?.setItem('cronotune.personal-volume', String(this._volume()));
     } catch {
       /* In-memory fallback. */
     }
