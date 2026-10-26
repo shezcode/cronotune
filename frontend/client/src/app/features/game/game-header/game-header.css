@@ -3,7 +3,8 @@
   top: 0;
   z-index: 10;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   background: var(--surface-page);
   color: var(--ink);
   border-bottom: var(--border);
