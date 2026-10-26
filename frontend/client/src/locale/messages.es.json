@@ -282,6 +282,20 @@
     "2381111681946598764": "No",
     "1536087519743707362": "Cerrar aviso",
     "2710165956248878025": "Te has desconectado y has vuelto a unirte a la sala.",
-    "678035950571627849": "No se ha podido volver a la sala. Recarga la página para intentarlo de nuevo."
+    "678035950571627849": "No se ha podido volver a la sala. Recarga la página para intentarlo de nuevo.",
+    "2508161694743271646": "Detrás de la música",
+    "421966538268508037": "Sobre Cronotune",
+    "6941406270177934197": " Cronotune es un juego de fiesta online en tiempo real. Escucha una canción misteriosa y colócala en tu línea del tiempo donde creas que corresponde a su año de lanzamiento. Juega con entre 2 y 6 amigos, directamente en el navegador. ",
+    "813226462584921820": "Ojo",
+    "5156047489151158244": "En desarrollo",
+    "6673444161594154501": " Cronotune está en pleno desarrollo. Espera fallos, asperezas y cambios de una visita a otra. Las salas y las partidas pueden reiniciarse sin previo aviso, así que no cuentes con que una partida sobreviva a una actualización. Si algo falla, gracias por tu paciencia. ",
+    "4002025115117646558": "Los mazos",
+    "7381712903254108022": "El juego incluye tres mazos seleccionados. Quien organiza elige uno en la sala.",
+    "6576359697032614602": "Cómo se verifican los años",
+    "3273277507203596644": " Solo se reproducen canciones con un año de lanzamiento verificado. Cada año se contrasta con MusicBrainz, Wikidata, Spotify y Deezer, y se da por verificado cuando al menos dos fuentes coinciden y ninguna data la canción antes. Una corrección humana siempre prevalece. ",
+    "736815850308143734": "Un proyecto independiente",
+    "6133251238753589476": " Cronotune es un pequeño proyecto independiente, hecho por diversión y sin ánimo de lucro. No está afiliado ni respaldado por Spotify, Deezer, MusicBrainz, Wikidata ni ningún juego musical comercial. Las vistas previas se transmiten desde Deezer y nunca se guardan. ",
+    "6970511984390235473": "Cuando quieras",
+    "3160037159304158888": "Empieza tu línea del tiempo."
   }
 }
