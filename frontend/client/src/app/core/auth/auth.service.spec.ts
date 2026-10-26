@@ -168,6 +168,49 @@ describe('AuthService', () => {
     ctrl.expectNone('/api/auth/guest');
   });
 
+  it('ensureSession replaces a guest that expires while the tab stays open', async () => {
+    vi.useFakeTimers();
+    try {
+      storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(guest(12 * 60 * 60)));
+      const { auth, ctrl } = setup();
+      expect(auth.hasSession()).toBe(true);
+
+      vi.advanceTimersByTime(12 * 60 * 60 * 1000);
+      const replacement = guest();
+      const done = auth.ensureSession();
+
+      expect(auth.currentToken()).toBeNull();
+      expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+      ctrl.expectOne('/api/auth/guest').flush(replacement);
+      await done;
+
+      expect(auth.currentToken()).toBe(replacement.token);
+      expect(JSON.parse(storage.getItem(SESSION_STORAGE_KEY)!)).toEqual(replacement);
+      ctrl.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ensureSession keeps a registered session after its access token expires', async () => {
+    vi.useFakeTimers();
+    try {
+      const { auth, ctrl } = setup();
+      await logIn(auth, ctrl);
+      vi.advanceTimersByTime(901_000);
+
+      await auth.ensureSession();
+
+      expect(auth.hasUsableSession()).toBe(true);
+      expect(auth.isRegistered()).toBe(true);
+      expect(auth.currentPlayerId()).toBe('u1');
+      ctrl.expectNone('/api/auth/guest');
+      ctrl.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('login POSTs the credentials and replaces the guest session with the user', async () => {
     const { auth, ctrl } = setup();
     const signedIn = auth.bootstrapGuest();
@@ -352,7 +395,7 @@ describe('AuthService', () => {
     expect(auth.isRegistered()).toBe(true);
   });
 
-  it("adopts the pair another tab rotated instead of logging out when its own refresh token is rejected", async () => {
+  it('adopts the pair another tab rotated instead of logging out when its own refresh token is rejected', async () => {
     const a = setup();
     await logIn(a.auth, a.ctrl);
     const b = secondTab();
