@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { roomExists } from './core/api/room-exists.guard';
 import { hasSession } from './core/auth/has-session.guard';
 import { isRegistered } from './core/auth/is-registered.guard';
 import { devRoutes } from '../environments/dev-routes';
@@ -32,18 +33,22 @@ export const routes: Routes = [
   },
   {
     path: 'lobby/:roomCode',
-    canActivate: [hasSession],
+    canActivate: [hasSession, roomExists],
     loadComponent: () => import('./features/lobby/lobby').then((m) => m.Lobby),
   },
   {
     path: 'game/:roomCode',
-    canActivate: [hasSession],
+    canActivate: [hasSession, roomExists],
     loadComponent: () => import('./features/game/game-board/game-board').then((m) => m.GameBoard),
   },
   {
     path: 'results/:roomCode',
-    canActivate: [hasSession],
+    canActivate: [hasSession, roomExists],
     loadComponent: () => import('./features/game/results/results').then((m) => m.Results),
+  },
+  {
+    path: 'not-found',
+    loadComponent: () => import('./features/not-found/not-found').then((m) => m.NotFound),
   },
   ...devRoutes,
   { path: '**', redirectTo: '' },
