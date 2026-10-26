@@ -55,6 +55,7 @@
               "localize": true
             },
             "development": {
+              "baseHref": "/en/",
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
@@ -85,7 +86,8 @@
               ]
             },
             "spanish": {
-              "localize": ["es"]
+              "localize": ["es"],
+              "baseHref": "/es/"
             }
           },
           "defaultConfiguration": "production"
@@ -101,13 +103,16 @@
               "buildTarget": "hitster-client:build:production"
             },
             "development": {
-              "buildTarget": "hitster-client:build:development"
+              "buildTarget": "hitster-client:build:development",
+              "proxyConfig": "proxy.locales.mjs"
             },
             "fake": {
               "buildTarget": "hitster-client:build:fake"
             },
             "spanish": {
-              "buildTarget": "hitster-client:build:development,spanish"
+              "buildTarget": "hitster-client:build:development,spanish",
+              "port": 4201,
+              "prebundle": false
             }
           },
           "defaultConfiguration": "development"
