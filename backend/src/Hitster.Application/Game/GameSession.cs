@@ -193,7 +193,7 @@ public sealed class GameSession
             _currentTrack = value;
             CurrentAudioToken = null;
             HasGuessedCurrentTrack = false;
-            TokenAwardedForCurrentTrack = false;
+            CorrectGuessForCurrentTrack = false;
         }
     }
 
@@ -209,8 +209,9 @@ public sealed class GameSession
 
     public bool HasGuessedCurrentTrack { get; set; }
 
-    // Reports the actual award, including false at the cap; RoundResolved consumes this before EndTurn clears the track.
-    public bool TokenAwardedForCurrentTrack { get; set; }
+    // The pending award: whether the guess on CurrentTrack was right. The token is granted, cap permitting, only when
+    // the round resolves, so a skip (which replaces the track) forfeits it. Never published before RoundResolved.
+    public bool CorrectGuessForCurrentTrack { get; set; }
 
     // Set by placement resolution. Guesses are accepted only before the placement locks.
     public bool PlacementLocked { get; set; }

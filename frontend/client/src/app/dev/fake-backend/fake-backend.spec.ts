@@ -530,7 +530,13 @@ describe('fake backend', () => {
       await s.hub.startGame();
       const track = () => server['round']!.track;
       const lastError = () => errors[errors.length - 1];
-      return { ...s, code, server, errors, events, track, lastError };
+      // A token to spend this turn: one earned now only arrives with the reveal.
+      const giveMeTokens = (tokens: number) => {
+        const playerId = s.store.myPlayerId()!;
+        server['tokens'].set(playerId, tokens);
+        server['emit']('TokensChanged', { playerId, tokens });
+      };
+      return { ...s, code, server, errors, events, track, lastError, giveMeTokens };
     }
 
     it('answers rule violations with the server\'s GameError codes', async () => {
@@ -604,22 +610,20 @@ describe('fake backend', () => {
       expect(g.store.result()?.finalStandings.map((f) => f.finalRank)).toEqual([1, 2]);
     });
 
-    it('awards a token at guess time (TokensChanged before RoundResolved) and reports it on the reveal', async () => {
+    it('sends nothing for a right guess until the reveal, then the token right after RoundResolved', async () => {
       const g = await startedGame();
       const t = g.track();
       g.events.length = 0;
 
       await g.hub.submitGuess({ title: t.title, artist: t.artist });
 
-      expect(g.events).toEqual(['TokensChanged']);
-      expect(g.store.myTokens()).toBe(1);
+      expect(g.events).toEqual([]);
+      expect(g.store.myTokens()).toBe(0);
 
       await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
       expect(g.store.lastReveal()?.tokenAwarded).toBe(true);
-      expect(g.events.filter((e) => e !== 'TokensChanged')).toEqual(
-        expect.arrayContaining(['PlacementLocked', 'RoundResolved']),
-      );
-      expect(g.events.indexOf('PlacementLocked')).toBeLessThan(g.events.indexOf('RoundResolved'));
+      expect(g.store.myTokens()).toBe(1);
+      expect(g.events.slice(0, 3)).toEqual(['PlacementLocked', 'RoundResolved', 'TokensChanged']);
       if (g.store.lastReveal()?.outcome === 'Correct') {
         expect(g.events.indexOf('RoundResolved')).toBeLessThan(g.events.indexOf('TimelineChanged'));
       }
@@ -642,13 +646,14 @@ describe('fake backend', () => {
       expect(g.events).toEqual([]);
       await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
       expect(g.store.lastReveal()?.tokenAwarded).toBe(false);
+      expect(g.events).not.toContain('TokensChanged');
     });
 
     it('reports a skip as the skipper\'s TokensChanged, AudioReady then DeadlineChanged on the same round, once per turn', async () => {
       const g = await startedGame();
       const first = g.track();
-      await g.hub.submitGuess({ title: first.title, artist: first.artist }); // earns the token to spend
-      expect(g.store.myTokens()).toBe(1);
+      g.giveMeTokens(2);
+      await g.hub.submitGuess({ title: first.title, artist: first.artist }); // forfeited by the skip
       const roundNumber = g.store.roundState()!.roundNumber;
       const oldAudio = g.store.audioToken();
       g.events.length = 0;
@@ -656,7 +661,7 @@ describe('fake backend', () => {
       await g.hub.useSkipToken();
 
       expect(g.events).toEqual(['TokensChanged', 'AudioReady', 'DeadlineChanged']);
-      expect(g.store.myTokens()).toBe(0);
+      expect(g.store.myTokens()).toBe(1);
       expect(g.store.skippedThisTurn()).toBe(true);
       expect(g.store.roundState()?.roundNumber).toBe(roundNumber);
       expect(g.store.audioToken()).not.toBe(oldAudio);
@@ -665,12 +670,18 @@ describe('fake backend', () => {
       // the new track takes a fresh guess, even though one was spent on the old one
       const second = g.track();
       await g.hub.submitGuess({ title: second.title, artist: second.artist });
+      expect(g.lastError()).toBeUndefined();
       expect(g.store.myTokens()).toBe(1);
 
       await g.hub.useSkipToken(); // one skip per turn even with a token in hand
       expect(g.lastError()).toBe(GameErrorCode.SkipNotAllowed);
       expect(g.store.myTokens()).toBe(1);
       expect(g.events.filter((e) => e === 'DeadlineChanged')).toHaveLength(1);
+
+      // Only the guess on the new track earns, at the reveal.
+      await g.hub.submitPlacement(placementIntervals(g.store.myTimeline())[0]);
+      expect(g.store.lastReveal()?.tokenAwarded).toBe(true);
+      expect(g.store.myTokens()).toBe(2);
     });
 
     it("stamps its own clock, like the server's broadcaster, on every event with an absolute instant", async () => {
@@ -695,8 +706,7 @@ describe('fake backend', () => {
 
     it('restarts the turn deadline on a skip, and the timeout places the card at the new one', async () => {
       const g = await startedGame();
-      const first = g.track();
-      await g.hub.submitGuess({ title: first.title, artist: first.artist });
+      g.giveMeTokens(1);
       await vi.advanceTimersByTimeAsync(20_000);
 
       await g.hub.useSkipToken();

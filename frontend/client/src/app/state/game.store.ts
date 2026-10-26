@@ -317,7 +317,10 @@ export class GameStore {
     this._targetCards.set(joined.targetCards);
   }
 
-  /** I just sent a guess; the server takes one per track and never says whether it was right until the reveal. */
+  /**
+   * I just sent a guess; the server takes one per track and sends nothing back for it. Whether it was right
+   * shows only at the reveal: `RoundResolved.tokenAwarded`, then the `TokensChanged` that raises my count.
+   */
   noteGuessSent(): void {
     this._guessSubmitted.set(true);
   }

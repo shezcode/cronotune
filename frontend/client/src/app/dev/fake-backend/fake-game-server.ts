@@ -98,8 +98,8 @@ interface Round {
   audioToken: string;
   /** One guess per track; a skip gives the new track a fresh one (the server resets it with the track). */
   guessed: boolean;
-  /** The guess was right and the token was actually granted (not at the cap). */
-  tokenAwarded: boolean;
+  /** The guess was right; its token is granted (cap permitting) only when the round resolves. */
+  guessedRight: boolean;
   skipped: boolean;
   locked: boolean;
   /** The active player's unconfirmed pick, which a skip keeps; the timeout places the card there. */
@@ -418,14 +418,9 @@ export class FakeGameServer {
     if (round.guessed) return this.error(GameErrorCode.GuessAlreadySubmitted, 'You have already guessed this track.');
 
     round.guessed = true;
-    const right = normalise(title) === normalise(round.track.title) && normalise(artist) === normalise(round.track.artist);
-    const held = this.tokens.get(playerId) ?? 0;
-    round.tokenAwarded = right && held < MAX_TOKENS;
-    // The token is granted, and announced to the room, at guess time; a wrong guess says nothing.
-    if (round.tokenAwarded) {
-      this.tokens.set(playerId, held + 1);
-      this.emit('TokensChanged', { playerId, tokens: held + 1 });
-    }
+    // Right or wrong, nothing is announced until the round resolves (spec §7.2).
+    round.guessedRight =
+      normalise(title) === normalise(round.track.title) && normalise(artist) === normalise(round.track.artist);
   }
 
   useSkipToken(playerId: PlayerId): void {
@@ -443,7 +438,7 @@ export class FakeGameServer {
     round.track = this.draw();
     round.skipped = true;
     round.guessed = false;
-    round.tokenAwarded = false;
+    round.guessedRight = false;
     round.audioToken = this.newAudioToken();
     this.emit('AudioReady', { audioToken: round.audioToken });
     // The new track gets the full turn duration; the pick, if any, stays.
@@ -599,7 +594,7 @@ export class FakeGameServer {
       track: this.draw(),
       audioToken: this.newAudioToken(),
       guessed: false,
-      tokenAwarded: false,
+      guessedRight: false,
       skipped: false,
       locked: false,
     };
@@ -655,13 +650,20 @@ export class FakeGameServer {
     const correct =
       (claim.lowerBoundYear === null || claim.lowerBoundYear <= year) &&
       (claim.upperBoundYear === null || year <= claim.upperBoundYear);
+    // Like the server: a right guess earns its token here, capped now, and TokensChanged follows the reveal.
+    const held = this.tokens.get(playerId) ?? 0;
+    const tokenAwarded = round.guessedRight && held < MAX_TOKENS;
     this.emit('RoundResolved', {
       roundId: round.roundId,
       track: round.track,
       outcome: correct ? 'Correct' : 'Incorrect',
       awardedToPlayerId: correct ? playerId : null,
-      tokenAwarded: round.tokenAwarded,
+      tokenAwarded,
     });
+    if (tokenAwarded) {
+      this.tokens.set(playerId, held + 1);
+      this.emit('TokensChanged', { playerId, tokens: held + 1 });
+    }
     if (correct) {
       const cards = [...this.timelines.get(playerId)!, round.track].sort((a, b) => a.releaseYear - b.releaseYear);
       this.timelines.set(playerId, cards);

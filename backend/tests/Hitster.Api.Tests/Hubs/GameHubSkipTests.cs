@@ -21,7 +21,9 @@ public sealed partial class GameHubTests
                 DeezerId = 987654321, SpotifyId = "replacement", Title = "Replacement", Artist = "New Artist",
                 ReleaseYear = 2000, YearSource = YearSource.Deezer,
             }], new Random(0)));
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         var turn = await host.Hub.WaitForAsync("TurnStarted");
+        // A correct guess on the skipped track earns nothing: its award was still pending.
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
         _time.Advance(TimeSpan.FromSeconds(20));
         // A slow preview fetch for the replacement must not eat into the restarted clock.
@@ -35,7 +37,7 @@ public sealed partial class GameHubTests
         var restarted = _time.GetUtcNow().AddSeconds(45);
         foreach (var hub in new[] { host.Hub, guest.Hub })
         {
-            var changed = await hub.WaitForAsync("TokensChanged", nth: 2);
+            var changed = await hub.WaitForAsync("TokensChanged");
             Assert.Equal(host.PlayerId, changed.GetProperty("playerId").GetGuid());
             Assert.Equal(0, changed.GetProperty("tokens").GetInt32());
             var drawn = await hub.WaitForAsync("AudioReady", nth: 2);
@@ -52,9 +54,9 @@ public sealed partial class GameHubTests
         if (guessFreshTrack)
         {
             await host.Hub.InvokeAsync("SubmitGuess", new { title = "Replacement", artist = "New Artist" });
-            Assert.Equal(1, (await host.Hub.WaitForAsync("TokensChanged", nth: 3)).GetProperty("tokens").GetInt32());
             await host.Hub.InvokeAsync("SubmitGuess", new { title = "Replacement", artist = "New Artist" });
             await host.Hub.WaitForErrorAsync("GuessAlreadySubmitted");
+            Assert.Single(host.Hub.Received, e => e.Name == "TokensChanged");
         }
         // The original deadline has passed but the restarted one has not: the turn is still open.
         _time.Advance(TimeSpan.FromSeconds(44));
@@ -72,6 +74,11 @@ public sealed partial class GameHubTests
             Assert.Equal("Replacement", resolved.GetProperty("track").GetProperty("title").GetString());
             Assert.Equal(guessFreshTrack, resolved.GetProperty("tokenAwarded").GetBoolean());
             Assert.Equal("Correct", resolved.GetProperty("outcome").GetString());
+            if (guessFreshTrack)
+            {
+                Assert.Equal(1, (await hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
+            }
+            Assert.Equal(guessFreshTrack ? 2 : 1, hub.Received.Count(e => e.Name == "TokensChanged"));
         }
         _time.Advance(TimeSpan.FromSeconds(5));
         await scanner.ScanOnceAsync();
@@ -94,7 +101,7 @@ public sealed partial class GameHubTests
                 DeezerId = 987654321, SpotifyId = "replacement", Title = "Replacement", Artist = "New Artist",
                 ReleaseYear = 1970, YearSource = YearSource.Deezer,
             }], new Random(0)));
-        await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForAsync("AudioReady", nth: 2);
 
@@ -120,11 +127,10 @@ public sealed partial class GameHubTests
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForAsync("AudioReady", nth: 2);
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
-        Assert.Equal(2, (await host.Hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForErrorAsync("SkipNotAllowed");
         Assert.Equal(2, host.Hub.Received.Count(e => e.Name == "AudioReady"));
-        Assert.Equal(2, host.Hub.Received.Count(e => e.Name == "TokensChanged"));
+        Assert.Single(host.Hub.Received, e => e.Name == "TokensChanged");
         Assert.False(guest.Hub.HasReceived("GameError"));
         // The deadline restarts once, for the one skip that went through.
         foreach (var hub in new[] { host.Hub, guest.Hub })
@@ -146,6 +152,8 @@ public sealed partial class GameHubTests
         foreach (var hub in new[] { host.Hub, guest.Hub })
         {
             await hub.WaitForAsync("AudioReady", nth: 5);
+            // The fresh guess earned its token when the turn resolved: 1, then 2, and this skip spends one.
+            Assert.Equal(2, (await hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
             Assert.Equal(1, (await hub.WaitForAsync("TokensChanged", nth: 3)).GetProperty("tokens").GetInt32());
         }
     }
@@ -159,9 +167,21 @@ public sealed partial class GameHubTests
         Assert.False(host.Hub.HasReceived("TokensChanged"));
         Assert.Single(host.Hub.Received, e => e.Name == "AudioReady");
         Assert.False(guest.Hub.HasReceived("GameError"));
+        // A correct guess earns its token only when the round resolves, so it can't fund a skip in the same turn.
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
         await host.Hub.InvokeAsync("UseSkipToken");
-        await host.Hub.WaitForAsync("AudioReady", nth: 2);
+        await host.Hub.WaitForErrorAsync("SkipNotAllowed", nth: 2);
+        Assert.Single(host.Hub.Received, e => e.Name == "AudioReady");
+
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        foreach (var wait in new[] { 45, 5, 45, 5 })
+        {
+            _time.Advance(TimeSpan.FromSeconds(wait));
+            await scanner.ScanOnceAsync();
+        }
+        Assert.Equal(1, (await host.Hub.WaitForAsync("TokensChanged")).GetProperty("tokens").GetInt32());
+        await host.Hub.WaitForAsync("TurnStarted", nth: 3);
+        await host.Hub.InvokeAsync("UseSkipToken");
         Assert.Equal(0, (await host.Hub.WaitForAsync("TokensChanged", nth: 2)).GetProperty("tokens").GetInt32());
     }
 
@@ -175,7 +195,7 @@ public sealed partial class GameHubTests
         Assert.False(host.Hub.HasReceived("GameError"));
         Assert.False(guest.Hub.HasReceived("TokensChanged"));
         Assert.Single(guest.Hub.Received, e => e.Name == "AudioReady");
-        await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         await host.Hub.InvokeAsync("UseSkipToken");
         await host.Hub.WaitForAsync("AudioReady", nth: 2);
     }

@@ -94,7 +94,6 @@ public sealed partial class GameHubTests
         Assert.False(host.Hub.HasReceived("RoundResolved"));
         Assert.False(guest.Hub.HasReceived("GameError"));
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
-        await host.Hub.WaitForAsync("TokensChanged");
         await host.Hub.InvokeAsync("SubmitPlacement", new { lowerBoundYear = 1980, upperBoundYear = (int?)null });
         Assert.True((await host.Hub.WaitForAsync("RoundResolved")).GetProperty("tokenAwarded").GetBoolean());
     }
@@ -223,7 +222,6 @@ public sealed partial class GameHubTests
         await guest.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
         await guest.Hub.WaitForErrorAsync("NotYourTurn");
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
-        await host.Hub.WaitForAsync("TokensChanged");
         if (timeout)
         {
             _time.Advance(TimeSpan.FromSeconds(45));
@@ -250,7 +248,9 @@ public sealed partial class GameHubTests
                 .TakeWhile(e => e.Name != "RoundResolved").ToList();
             Assert.Equal("TurnStarted", beforeReveal[0].Name);
             Assert.Equal("PlacementLocked", beforeReveal[^1].Name);
-            Assert.Contains(beforeReveal, e => e.Name == "TokensChanged");
+            // A correct guess earns its token only with the reveal, so its award can't give the answer away.
+            Assert.DoesNotContain(beforeReveal, e => e.Name == "TokensChanged");
+            Assert.True(resolved.GetProperty("tokenAwarded").GetBoolean());
             Assert.Contains(beforeReveal, e => e.Name == "AudioReady");
             foreach (var (name, payload) in beforeReveal)
             {
@@ -307,7 +307,7 @@ public sealed partial class GameHubTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task SubmitPlacement_WrongAfterCorrectGuess_KeepsTokenAndReportsActualAward(bool atCap)
+    public async Task SubmitPlacement_WrongAfterCorrectGuess_StillEarnsTokenAndReportsActualAward(bool atCap)
     {
         var (code, host, guest) = await StartedGameAsync();
         await PreparePlacementAsync(code, host);

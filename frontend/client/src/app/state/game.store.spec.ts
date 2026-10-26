@@ -483,6 +483,33 @@ describe('GameStore', () => {
       expect(store.audioToken()).toBe('tok-1');
     });
 
+    // The server sends nothing for a guess, right or wrong; a right one's token comes in the resolution
+    // batch, TokensChanged right after RoundResolved (spec §7.2).
+    it('a correct guess raises my count once, at the reveal, not when the guess is sent', () => {
+      const { store, emit } = setup();
+      emit('GameStarted', started());
+      emit('TurnStarted', turn());
+      emit('TokensChanged', { playerId: ME, tokens: 1 });
+
+      store.noteGuessSent();
+      expect(store.myTokens()).toBe(1);
+
+      emit('PlacementLocked', { playerId: ME, lowerBoundYear: 1990, upperBoundYear: null });
+      emit('RoundResolved', {
+        roundId: 'r1',
+        track: card(1995, 'Song'),
+        outcome: 'Incorrect',
+        awardedToPlayerId: null,
+        tokenAwarded: true,
+      });
+      expect(store.myTokens()).toBe(1); // tokenAwarded is not counted on its own
+      emit('TokensChanged', { playerId: ME, tokens: 2 });
+
+      expect(store.myTokens()).toBe(2);
+      expect(store.skippedThisTurn()).toBe(false);
+      expect(store.phase()).toBe('revealed');
+    });
+
     it('a token change for somebody who is not the active player is not a skip', () => {
       const { store, emit } = setup();
       emit('TokensChanged', { playerId: BOT, tokens: 2 });

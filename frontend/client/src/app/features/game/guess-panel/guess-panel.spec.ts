@@ -178,5 +178,21 @@ describe('GuessPanel', () => {
       const { q } = await setup();
       expect(q('skip')!.textContent).toContain('1');
     });
+
+    it('keeps the count on a guess; only the held tokens, raised at the reveal, move it', async () => {
+      const { fixture, host, q, type } = await setup();
+      await type('title', 'Billie Jean');
+      await type('artist', 'Michael Jackson');
+      q('submit-guess')!.click();
+      host.guessSubmitted.set(true);
+      await fixture.whenStable();
+      expect(q('skip')!.textContent).toContain('1');
+      expect(q('skip')!.textContent).not.toContain('2');
+
+      host.phase.set('revealed');
+      host.tokens.set(2);
+      await fixture.whenStable();
+      expect(q('skip')!.textContent).toContain('2');
+    });
   });
 });

@@ -253,9 +253,12 @@ the gate shown, against the backend's C# DTOs and hub.
   token at once, since `AudioReady` is absent when the new track has no preview. The old inference ("a second
   `AudioReady` is a skip") is gone. The skip resets the guess for the new track (the server clears it with
   the track), so a guess can follow a skip.
-- **Token award flow.** A correct guess sends `TokensChanged` to the whole room at guess time (before
-  `RoundResolved`); a wrong guess sends nothing; at the cap of 3 a right guess sends nothing and
-  `RoundResolved.tokenAwarded` is `false`. One guess per track (`GuessAlreadySubmitted`) and both `title` and
+- **Token award flow.** A guess sends nothing, right or wrong (issue #80: an early `TokensChanged` gave the
+  answer away). A correct guess earns its token when the round resolves: `RoundResolved.tokenAwarded` is
+  `true` and `TokensChanged` follows it in the same batch, so the skip button's count rises once, at the
+  reveal. At the cap of 3 nothing is granted, no `TokensChanged` is sent and `tokenAwarded` is `false`. A
+  skip forfeits a correct guess on the skipped track, and a token earned in a turn cannot fund that turn's
+  skip. One guess per track (`GuessAlreadySubmitted`) and both `title` and
   `artist` must be non-blank, at most 200 characters, or the hub answers `InvalidGuess`. The guess panel now
   needs both fields (it accepted either), caps the fields at 200 and locks after one guess until a skip.
   The lock is client-side only: a rejected guess leaves it locked for the turn, and a reconnect forgets it
@@ -278,7 +281,8 @@ the gate shown, against the backend's C# DTOs and hub.
   (`finalStandings: []`). After a placement it directly follows `TimelineChanged`; after a grace expiry
   (abandoned game, empty pile) no `RoundResolved` precedes it. The results view ranks by `finalRank` and
   shows it.
-- **F2 fake aligned** to the server: the error codes above, the token granted and announced at guess time,
+- **F2 fake aligned** to the server: the error codes above, the token granted and announced at the reveal
+  (at guess time until #80),
   the skip sequence and its reset, `InvalidGuess`/`GuessAlreadySubmitted`, an inverted interval, ranked
   standings with a tie for the lead giving `winnerId: null`, and `GameEnded` straight after the resolve that
   empties the pile. Not modelled: the abandoned game and a silent (no-`AudioReady`) round.

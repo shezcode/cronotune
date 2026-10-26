@@ -45,7 +45,7 @@ public sealed class DevController(DevModeSettings devMode, GameSessionRegistry s
                 : null,
             session.HasSkippedThisTurn,
             session.HasGuessedCurrentTrack,
-            session.TokenAwardedForCurrentTrack,
+            session.CorrectGuessForCurrentTrack,
             session.CurrentAudioToken,
             session.TargetCards,
             CurrentTrack = track is null ? null : Face(track),

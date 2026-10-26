@@ -28,7 +28,7 @@ interface DevRoom {
   pendingPlacement: { lowerBound: number | null; upperBound: number | null } | null;
   hasSkippedThisTurn: boolean;
   hasGuessedCurrentTrack: boolean;
-  tokenAwardedForCurrentTrack: boolean;
+  correctGuessForCurrentTrack: boolean;
   currentAudioToken: string | null;
   targetCards: number;
   currentTrack: DevTrack | null;
@@ -201,8 +201,8 @@ const POLL_MS = 1000;
                 <td>{{ r.hasGuessedCurrentTrack }}</td>
               </tr>
               <tr>
-                <th scope="row">Token awarded (track)</th>
-                <td>{{ r.tokenAwardedForCurrentTrack }}</td>
+                <th scope="row">Guess right (token at reveal)</th>
+                <td>{{ r.correctGuessForCurrentTrack }}</td>
               </tr>
               <tr>
                 <th scope="row">Audio token</th>

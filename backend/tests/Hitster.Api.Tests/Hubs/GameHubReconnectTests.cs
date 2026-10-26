@@ -38,8 +38,10 @@ public sealed partial class GameHubTests
         var started = await host.Hub.WaitForAsync("GameStarted");
         var turn = await host.Hub.WaitForAsync("TurnStarted");
         var audio = await host.Hub.WaitForAsync("AudioReady");
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
-        await guest.Hub.WaitForAsync("TokensChanged");
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+        await host.Hub.WaitForErrorAsync("GuessAlreadySubmitted");
         await host.Hub.DisposeAsync();
         await guest.Hub.WaitForAsync("PlayerConnectionChanged", payload =>
             About(host.PlayerId)(payload) && !payload.GetProperty("isConnected").GetBoolean());
@@ -58,6 +60,7 @@ public sealed partial class GameHubTests
         Assert.All(players, player => Assert.True(player.GetProperty("isConnected").GetBoolean()));
         Assert.Equal("Host", players.Single(About(host.PlayerId)).GetProperty("displayName").GetString());
         Assert.Equal(0, players.Single(About(host.PlayerId)).GetProperty("turnOrder").GetInt32());
+        // The token held before the turn, not the one the correct guess earns only when the round resolves.
         Assert.Equal(1, state.GetProperty("tokens").GetProperty(host.PlayerId.ToString()).GetInt32());
         Assert.Equal(0, state.GetProperty("tokens").GetProperty(guest.PlayerId.ToString()).GetInt32());
         var timelines = state.GetProperty("timelines").EnumerateArray().ToList();
@@ -142,8 +145,7 @@ public sealed partial class GameHubTests
     {
         var (code, host, guest) = await StartedGameAsync();
         var original = (await host.Hub.WaitForAsync("AudioReady")).GetProperty("audioToken").GetGuid();
-        await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
-        await host.Hub.WaitForAsync("TokensChanged");
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         if (!available)
         {
             _previewHttp.Preview = null;

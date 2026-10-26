@@ -138,7 +138,7 @@ public sealed partial class GameHubTests
     {
         var (code, host, guest) = await StartedGameAsync(session => session.TurnDurationSeconds = 90);
         await PreparePlacementAsync(code, host);
-        await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         _time.Advance(TimeSpan.FromSeconds(20));
 
         await host.Hub.InvokeAsync("UseSkipToken");

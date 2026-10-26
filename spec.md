@@ -403,8 +403,8 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 | `GamePaused` | `{ pausedAtUtc, serverNowUtc }` — the Host paused the game (§7.3) | room |
 | `GameResumed` | `{}` — mid-turn followed in the same batch by a fresh `AudioReady` and `DeadlineChanged` (§7.3) | room |
 | `PlacementLocked` | `{ playerId, lowerBoundYear, upperBoundYear }` | room |
-| `RoundResolved` | `{ roundId, track: { title, artist, releaseYear }, outcome, awardedToPlayerId, tokenAwarded }` | room |
-| `TokensChanged` | `{ playerId, tokens }` | room |
+| `RoundResolved` | `{ roundId, track: { title, artist, releaseYear }, outcome, awardedToPlayerId, tokenAwarded }` — `tokenAwarded` is `true` exactly when the active player's correct guess on this track was granted a token now, at resolution (`false` at the cap of 3) | room |
+| `TokensChanged` | `{ playerId, tokens }` — the absolute new count: after a skip (§7.3), and after `RoundResolved` in the same batch when it grants a token. Never sent for a guess | room |
 | `TimelineChanged` | `{ playerId, cards[] }` | room |
 | `GameEnded` | `{ winnerId, finalStandings[] }` — abandonment sends `winnerId: null`, empty standings, and records `Abandoned` without results or stats | room |
 | `GameState` | `{ players[], turnOrder[], hostPlayerId, tokens, timelines[], currentRound: { activePlayerId, roundNumber, deadlineUtc }, audioToken?, audioMode, deckId, turnDurationSeconds, targetCards, pausedAtUtc?, serverNowUtc }` — in the lobby `timelines` and `currentRound` are empty; while paused `pausedAtUtc` is set, `deadlineUtc` and `audioToken` are null | reconnecting caller only |
@@ -427,7 +427,10 @@ shows `message` and need not branch on a code, except that `SeatTakenOver` means
 before it may carry identifying information about the track. This is the invariant the whole anti-cheat
 design rests on — if you add a field to an earlier event, check it against this rule. The `GameState`
 snapshot sent on reconnect is bound by the same rule: it may carry the in-flight `audioToken` but never
-the current track's identity.
+the current track's identity. Whether a guess was right counts as identifying information too, so
+`SubmitGuess` publishes nothing and changes no visible state, right or wrong: its token is granted, and
+`TokensChanged` sent, only when the round resolves, and a reconnect mid-turn sees the pre-guess count. A
+token earned this way cannot fund a skip in the same turn.
 
 ### 7.3 Round state machine
 
