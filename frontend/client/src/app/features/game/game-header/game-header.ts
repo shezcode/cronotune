@@ -1,13 +1,6 @@
-import {
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PersonalVolume } from '../personal-volume/personal-volume';
 import { GameStore } from '../../../state/game.store';
 
 /**
@@ -16,7 +9,7 @@ import { GameStore } from '../../../state/game.store';
  */
 @Component({
   selector: 'app-game-header',
-  imports: [RouterLink],
+  imports: [RouterLink, PersonalVolume],
   styleUrl: './game-header.css',
   host: { '(document:click)': 'closeIfOutside($event)' },
   template: `
@@ -72,6 +65,7 @@ import { GameStore } from '../../../state/game.store';
           }
         </div>
       </div>
+      <app-personal-volume />
     </header>
   `,
 })
@@ -93,7 +87,9 @@ export class GameHeader {
   private readonly activeName = computed(
     () => this.store.players().find((p) => p.playerId === this.activeId())?.displayName ?? null,
   );
-  protected readonly turnInitial = computed(() => this.activeName()?.trim()[0]?.toUpperCase() ?? null);
+  protected readonly turnInitial = computed(
+    () => this.activeName()?.trim()[0]?.toUpperCase() ?? null,
+  );
   protected readonly turnText = computed(() =>
     this.myTurn() ? 'Your turn' : (this.activeName() ?? '–'),
   );

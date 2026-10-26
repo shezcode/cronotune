@@ -878,3 +878,25 @@ describe('GameBoard', () => {
     });
   });
 });
+
+
+describe('personal volume availability', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('remains available with no preview, on an excluded device, between Tracks and during a Pause', async () => {
+    const { el, startGame, turn, emit, settle } = await setup({ audioMode: 'ActivePlayerOnly' });
+    const volume = () => el.querySelector('app-personal-volume input[type="range"]');
+    await startGame();
+    expect(volume()).not.toBeNull();
+    await turn('bot');
+    emit('AudioReady', { audioToken: 'tok' });
+    await settle();
+    expect(el.querySelector('app-audio-player')).toBeNull();
+    expect(volume()).not.toBeNull();
+    emit('RoundResolved', resolved);
+    await settle();
+    expect(volume()).not.toBeNull();
+    emit('GamePaused', { pausedAtUtc: new Date().toISOString() });
+    await settle();
+    expect(volume()).not.toBeNull();
+  });
+});
