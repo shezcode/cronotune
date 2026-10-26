@@ -96,7 +96,9 @@ pick is private to the active player; once it locks, the whole room sees the gap
 
 **Token (game token)**:
 An in-play currency a player earns by correctly naming a Track's title and artist on their turn, spent
-to skip the current Track. (Spending tokens to challenge another player is deferred; see decisions.)
+to skip the current Track. The award is revealed only when the Round resolves: until then nobody, the
+guesser included, can tell a right guess from a wrong one. (Spending tokens to challenge another player is
+deferred; see decisions.)
 _Avoid_: confusing with an auth token or the Audio token.
 
 **Audio token**:

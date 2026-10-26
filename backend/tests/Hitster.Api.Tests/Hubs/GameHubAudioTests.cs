@@ -57,9 +57,9 @@ public sealed partial class GameHubTests
     [Fact]
     public async Task Skip_AndNextTurn_IssueFreshTokens_AndTheSkipKeepsTheRoundId()
     {
-        var (_, host, guest) = await StartedGameAsync();
+        var (code, host, guest) = await StartedGameAsync();
         var first = (await host.Hub.WaitForAsync("AudioReady")).GetProperty("audioToken").GetGuid();
-        await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         await host.Hub.InvokeAsync("UseSkipToken");
         var skipped = (await host.Hub.WaitForAsync("AudioReady", nth: 2)).GetProperty("audioToken").GetGuid();
         Assert.NotEqual(first, skipped);
@@ -186,9 +186,11 @@ public sealed partial class GameHubTests
             var (_, host, _) = await StartedGameAsync(session => session.DrawPile = MysteryThenNext());
             await requested.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
+            await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" })
+                .WaitAsync(TimeSpan.FromSeconds(2));
             await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
 
-            await host.Hub.WaitForAsync("TokensChanged").WaitAsync(TimeSpan.FromSeconds(2));
+            await host.Hub.WaitForErrorAsync("GuessAlreadySubmitted").WaitAsync(TimeSpan.FromSeconds(2));
         }
         finally
         {

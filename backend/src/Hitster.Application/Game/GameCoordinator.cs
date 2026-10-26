@@ -460,12 +460,10 @@ public sealed class GameCoordinator(
                     [new GameError(GameErrorCodes.GuessAlreadySubmitted, "You have already guessed this track.")]);
             }
 
+            // Right or wrong, nothing is published: ResolvePlacement grants the token (spec.md §7.2).
             session.HasGuessedCurrentTrack = true;
-            session.TokenAwardedForCurrentTrack = GuessMatcher.IsCorrect(session.CurrentTrack!, title, artist) && seat.AwardToken();
-            IReadOnlyList<GameEvent> events = session.TokenAwardedForCurrentTrack
-                ? [new TokensChanged(seat.Id, seat.Tokens)]
-                : NoEvents;
-            return Task.FromResult(events);
+            session.CorrectGuessForCurrentTrack = GuessMatcher.IsCorrect(session.CurrentTrack!, title, artist);
+            return Task.FromResult(NoEvents);
         }, cancellationToken);
 
     public Task<IReadOnlyList<GameEvent>> UseSkipTokenAsync(
@@ -615,8 +613,9 @@ public sealed class GameCoordinator(
         session.Phase == GamePhase.AwaitingPlacement && !session.PlacementLocked
         && session.CurrentTrack is not null && session.PhaseDeadline is { } deadline && deadline > time.GetUtcNow();
 
-    // Manual placements and the scanner share resolution under the room lock. Snapshot the mystery track and
-    // actual token award before EndTurn clears them; only the reveal and later events carry the card face.
+    // Manual placements and the scanner share resolution under the room lock. Snapshot the mystery track and the
+    // guess before EndTurn clears them; only the reveal and later events carry the card face. A correct guess earns
+    // its token only here, capped at this moment, so nothing before RoundResolved tells right from wrong.
     private IReadOnlyList<GameEvent> ResolvePlacement(GameSession session, GamePlayer seat, YearInterval interval)
     {
         var track = session.CurrentTrack!;
@@ -628,7 +627,7 @@ public sealed class GameCoordinator(
 
         session.PlacementLocked = true;
         var revealed = new CardFace(track.Title, track.Artist, track.ReleaseYear);
-        var tokenAwarded = session.TokenAwardedForCurrentTrack;
+        var tokenAwarded = session.CorrectGuessForCurrentTrack && seat.AwardToken();
         var roundId = session.RoundId!.Value;
         var cardAwarded = outcome == PlacementOutcome.Correct;
         var ended = _rounds.EndTurn(session, cardAwarded);
@@ -637,6 +636,10 @@ public sealed class GameCoordinator(
             new PlacementLocked(seat.Id, interval.LowerBound, interval.UpperBound),
             new RoundResolved(roundId, revealed, outcome, cardAwarded ? seat.Id : null, tokenAwarded),
         ];
+        if (tokenAwarded)
+        {
+            events.Add(new TokensChanged(seat.Id, seat.Tokens));
+        }
         if (cardAwarded)
         {
             events.Add(new TimelineChanged(seat.Id,

@@ -377,9 +377,9 @@ export interface RoundResolvedEvent {
   tokenAwarded: boolean;
 }
 /**
- * Settled at Gate C: the absolute new count, to the whole room. Sent (a) when the active player's guess is
- * right and the cap of 3 is not reached, at guess time and before `RoundResolved`, and (b) when they spend
- * one to skip, which is how a skip is reported. A wrong guess sends nothing.
+ * Settled at Gate C: the absolute new count, to the whole room. Sent (a) right after `RoundResolved`, in the
+ * same batch, when the active player's guess was right and the cap of 3 was not reached (a guess itself
+ * sends nothing, right or wrong), and (b) when they spend one to skip, which is how a skip is reported.
  */
 export interface TokensChangedEvent {
   playerId: PlayerId;

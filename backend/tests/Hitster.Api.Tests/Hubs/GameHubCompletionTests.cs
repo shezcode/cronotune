@@ -100,7 +100,8 @@ public sealed partial class GameHubTests
             {
                 await host.Hub.WaitForAsync("TurnStarted", nth: turn);
                 await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
-                if (turn == 1)
+                // Spends the token turn 1's guess earned when that round resolved.
+                if (turn == 3)
                 {
                     await host.Hub.InvokeAsync("UseSkipToken");
                     await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });

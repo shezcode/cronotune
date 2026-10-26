@@ -15,8 +15,7 @@ public sealed partial class GameHubTests
     public async Task Disconnect_DuringGame_BroadcastsDisconnectedAndPreservesSeat()
     {
         var (code, host, guest) = await StartedGameAsync();
-        await host.Hub.InvokeAsync("SubmitGuess", new { title = "dont stop me now", artist = "Artist" });
-        await guest.Hub.WaitForAsync("TokensChanged");
+        await SetSessionAsync(code, session => session.FindSeat(host.PlayerId)!.AwardToken());
         var before = await SeatStateAsync(code, host.PlayerId);
         Assert.Equal(1, before.Tokens);
         Assert.NotEmpty(before.Cards);
