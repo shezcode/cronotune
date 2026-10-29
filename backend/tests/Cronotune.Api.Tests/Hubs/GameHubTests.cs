@@ -210,6 +210,20 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     }
 
     [Fact]
+    public async Task IdleLobbyRemoval_NotifiesEveryConnectedClient()
+    {
+        var (code, _, host, guest) = await LobbyAsync();
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+
+        _time.Advance(DeadlineDecision.LobbyIdleTimeout + TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+
+        await host.Hub.WaitForAsync("RoomClosed");
+        await guest.Hub.WaitForAsync("RoomClosed");
+        Assert.Equal(404, (int)(await host.Guest.Http.GetAsync($"/api/rooms/{code}")).StatusCode);
+    }
+
+    [Fact]
     public async Task ClosingTheConnection_InTheLobby_KeepsTheSeatUntilTheGraceWindowExpires()
     {
         var (code, _, host, guest) = await LobbyAsync();
