@@ -40,6 +40,7 @@ builder.Services.AddSignalR().AddHubOptions<GameHub>(options => options.MaximumR
 // Read eagerly, like the connection string: a missing or short key stops the host at startup.
 var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
     ?? throw new InvalidOperationException("The Jwt section is not configured.");
+jwtOptions.Validate();
 builder.Services.Configure<IdentityOptions>(options =>
 {
     options.User.RequireUniqueEmail = true;
