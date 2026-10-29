@@ -194,7 +194,7 @@ public sealed partial class GameHubTests
     public async Task CompletionCommittedBeforeFailure_IsRetriedAndReturnsToLobbyWithoutDoubleCounting()
     {
         var saveAttempts = 0;
-        WrapGameResults(repository => new CommitThenFailOnceResults(repository, () => saveAttempts++));
+        WrapGameResults(repository => new CommitThenFailOnceResults(repository, () => Interlocked.Increment(ref saveAttempts)));
         var (registered, userId) = await RegisteredPlayerAsync();
         var (code, sessionId, host, guest) = await LobbyAsync(hostIdentity: registered);
         await guest.Hub.InvokeAsync("SetReady", new { ready = true });
@@ -309,16 +309,14 @@ public sealed partial class GameHubTests
         }
     }
 
-    private sealed class CommitThenFailOnceResults(IGameResultRepository inner, Action recordAttempt) : IGameResultRepository
+    private sealed class CommitThenFailOnceResults(IGameResultRepository inner, Func<int> recordAttempt) : IGameResultRepository
     {
-        private int _shouldFail = 1;
-
         public async Task SaveResultsAsync(
             Guid sessionId, IReadOnlyCollection<FinalStanding> standings, CancellationToken cancellationToken = default)
         {
-            recordAttempt();
+            var attempt = recordAttempt();
             await inner.SaveResultsAsync(sessionId, standings, cancellationToken);
-            if (Interlocked.Exchange(ref _shouldFail, 0) == 1)
+            if (attempt == 1)
             {
                 throw new InvalidOperationException("The commit acknowledgement was lost.");
             }
