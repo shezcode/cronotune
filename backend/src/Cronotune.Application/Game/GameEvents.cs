@@ -47,6 +47,8 @@ public sealed record PlayerJoined(Guid PlayerId, string DisplayName, int TurnOrd
 
 public sealed record PlayerLeft(Guid PlayerId) : GameEvent(Audience.Room);
 
+public sealed record RoomClosed() : GameEvent(Audience.Room);
+
 public sealed record PlayerConnectionChanged(Guid PlayerId, bool IsConnected) : GameEvent(Audience.Room);
 
 public sealed record PlayerNameChanged(Guid PlayerId, string DisplayName) : GameEvent(Audience.Room);

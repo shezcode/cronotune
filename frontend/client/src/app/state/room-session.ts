@@ -39,6 +39,14 @@ export class RoomSession {
 
   constructor() {
     this.hub
+      .on('RoomClosed')
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe(() => {
+        this.toasts.show($localize`This room closed.`);
+        void this.router.navigateByUrl('/');
+      });
+
+    this.hub
       .on('GameError')
       .pipe(
         filter((e) => e.code === GameErrorCode.NoSuchSeat),

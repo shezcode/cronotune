@@ -172,6 +172,22 @@ describe('RoomSession', () => {
     });
   });
 
+  describe('a room closed by idle timeout', () => {
+    it('notifies the player, returns home and forgets the seat', async () => {
+      const { hub, store, session, emit, router, toasts } = setup();
+      await router.navigateByUrl(`/lobby/${CODE}`);
+      await session.join(CODE);
+
+      emit('RoomClosed', {});
+      await flush();
+
+      expect(toasts.show).toHaveBeenCalledWith('This room closed.');
+      expect(router.url).toBe('/');
+      expect(hub.disconnect).toHaveBeenCalledOnce();
+      expect(store.myPlayerId()).toBeNull();
+    });
+  });
+
   describe('a lobby seat the server no longer has (NoSuchSeat)', () => {
     it('joins again over REST, applies the roster and host, sends JoinRoom and says so', async () => {
       const { hub, rooms, toasts, store, session, noSuchSeat } = setup();

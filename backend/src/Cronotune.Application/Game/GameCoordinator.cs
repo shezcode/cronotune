@@ -689,7 +689,14 @@ public sealed class GameCoordinator(
                 var now = time.GetUtcNow();
                 var expired = session.ExpiredUnattachedSeats(now).Union(session.ExpiredDisconnectedSeats(now))
                     .OrderBy(seat => seat.TurnOrder).ToList();
-                if (action == DeadlineAction.RemoveLobby || (expired.Count > 0 && expired.Count == session.Players.Count))
+                if (action == DeadlineAction.RemoveLobby)
+                {
+                    // Persist first: a failed audit write leaves the live lobby available for a retry.
+                    await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
+                    sessions.Remove(roomCode);
+                    return await PublishAsync(roomCode, callerConnectionId: null, [new RoomClosed()]);
+                }
+                if (expired.Count > 0 && expired.Count == session.Players.Count)
                 {
                     // Persist first: a failed audit write leaves the live lobby available for a retry.
                     await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);

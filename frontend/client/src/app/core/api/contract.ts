@@ -249,6 +249,7 @@ export const HubEvent = {
   GameEnded: 'GameEnded',
   GameState: 'GameState',
   ReturnedToLobby: 'ReturnedToLobby',
+  RoomClosed: 'RoomClosed',
   GameError: 'GameError',
 } as const;
 
@@ -469,6 +470,8 @@ export interface GameStateEvent extends ServerNow {
  * REST (idempotent on identity) to learn its new seat, then sends `JoinRoom`. An empty object.
  */
 export type ReturnedToLobbyEvent = Record<string, never>;
+/** Sent to every connected client when an idle Lobby is removed. An empty object. */
+export type RoomClosedEvent = Record<string, never>;
 /**
  * Every `GameError.code` the server sends (`GameErrorCodes` in GameEvents.cs), settled at Gate C. Errors go to
  * the calling connection only, except that a takeover's eviction notice goes to the old one. `RoomFull`
@@ -545,5 +548,6 @@ export interface HubEventMap {
   GameEnded: GameEndedEvent;
   GameState: GameStateEvent;
   ReturnedToLobby: ReturnedToLobbyEvent;
+  RoomClosed: RoomClosedEvent;
   GameError: GameErrorEvent;
 }

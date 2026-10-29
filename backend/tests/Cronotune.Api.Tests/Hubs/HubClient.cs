@@ -14,7 +14,7 @@ public sealed class HubClient : IAsyncDisposable
     private static readonly string[] EventNames =
     [
         "PlayerJoined", "PlayerNameChanged", "PlayerLeft", "PlayerConnectionChanged", "PlayerReadyChanged", "HostChanged", "GameStarted",
-        "GameError", "TurnStarted", "GameEnded", "TokensChanged", "PlacementLocked", "RoundResolved",
+        "GameError", "TurnStarted", "GameEnded", "TokensChanged", "PlacementLocked", "RoundResolved", "RoomClosed",
         "TimelineChanged", "TrackDrawn", "AudioReady", "DeadlineChanged", "GameState",
     ];
 

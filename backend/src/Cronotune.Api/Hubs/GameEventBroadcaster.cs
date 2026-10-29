@@ -32,6 +32,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub, TimeProvider 
     {
         PlayerJoined joined => new { joined.PlayerId, joined.DisplayName, joined.TurnOrder },
         PlayerLeft left => new { left.PlayerId },
+        RoomClosed => new { },
         PlayerConnectionChanged changed => new { changed.PlayerId, changed.IsConnected },
         PlayerNameChanged changed => new { changed.PlayerId, changed.DisplayName },
         PlayerReadyChanged changed => new { changed.PlayerId, changed.Ready },
