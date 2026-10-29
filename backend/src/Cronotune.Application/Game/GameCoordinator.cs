@@ -76,11 +76,11 @@ public sealed class GameCoordinator(
                 events.Add(TakenOver with { Audience = Audience.Connection(replaced) });
             }
 
-            // A host who kept the role because nobody else was connected hands it over now someone is, and a role
-            // left empty (the host left a paused game nobody else was connected to) is taken up. Not in the lobby:
-            // there the host keeps the role through their grace window, and seats start unattached anyway.
-            if (session.Phase != GamePhase.Lobby
-                && session.FindSeat(session.HostSeatId ?? Guid.Empty) is not { IsConnected: true })
+            // A disconnected Lobby host keeps the role through the grace window; an empty Lobby role is restored
+            // when a Seat attaches. During a game, an absent host is replaced on the first connection.
+            if (session.Phase == GamePhase.Lobby
+                ? session.HostSeatId is null
+                : session.FindSeat(session.HostSeatId ?? Guid.Empty) is not { IsConnected: true })
             {
                 events.AddRange(PassHost(session));
             }
@@ -485,9 +485,9 @@ public sealed class GameCoordinator(
                 return [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can skip a track.")];
             }
 
-            if (!seat.TrySpendTokenToSkip(session.HasSkippedThisTurn))
+            if (session.DrawPile!.Count == 0 || !seat.TrySpendTokenToSkip(session.HasSkippedThisTurn))
             {
-                return [new GameError(GameErrorCodes.SkipNotAllowed, "Skipping needs a token and is allowed once per turn.")];
+                return [new GameError(GameErrorCodes.SkipNotAllowed, "Skipping needs a token and a replacement track, and is allowed once per turn.")];
             }
 
             session.HasSkippedThisTurn = true;
@@ -689,11 +689,19 @@ public sealed class GameCoordinator(
                 var now = time.GetUtcNow();
                 var expired = session.ExpiredUnattachedSeats(now).Union(session.ExpiredDisconnectedSeats(now))
                     .OrderBy(seat => seat.TurnOrder).ToList();
-                if (action == DeadlineAction.RemoveLobby || (expired.Count > 0 && expired.Count == session.Players.Count))
+                var closingLobby = action == DeadlineAction.RemoveLobby;
+                if (closingLobby || (expired.Count > 0 && expired.Count == session.Players.Count))
                 {
                     // Persist first: a failed audit write leaves the live lobby available for a retry.
                     await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
+                    var closureEvents = closingLobby
+                        ? await PublishAsync(roomCode, callerConnectionId: null, [new RoomClosed()])
+                        : null;
                     sessions.Remove(roomCode);
+                    if (closureEvents is not null)
+                    {
+                        return closureEvents;
+                    }
                 }
 
                 List<GameEvent> removed = [];

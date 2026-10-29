@@ -288,7 +288,7 @@ public sealed partial class GameCoordinatorTests
     public async Task JoinRoom_AttachesTheConnectionAndTellsTheRoom()
     {
         var session = AddRoom();
-        var seat = Seat(session, Guid.NewGuid(), "Ada");
+        var seat = Seat(session, session.CreatorIdentityId, "Ada");
 
         var result = await _coordinator.JoinRoomAsync(session.RoomCode, seat.IdentityId, "conn-1");
 
@@ -337,6 +337,7 @@ public sealed partial class GameCoordinatorTests
     public async Task AnEvictedConnection_CanNoLongerActForTheSeat()
     {
         var session = AddRoom();
+        await AttachAsync(session, Seat(session, session.CreatorIdentityId), "conn-host");
         var seat = Seat(session, Guid.NewGuid());
         var old = await AttachAsync(session, seat, "conn-old");
         await AttachAsync(session, seat, "conn-new");
@@ -366,6 +367,7 @@ public sealed partial class GameCoordinatorTests
     public async Task EveryCall_PublishesTheEventsItReturns_ForItsRoomAndCaller()
     {
         var session = AddRoom();
+        await AttachAsync(session, Seat(session, session.CreatorIdentityId), "conn-host");
         var seat = Seat(session, Guid.NewGuid());
         var caller = await AttachAsync(session, seat, "conn-1");
         _publisher.Published.Clear();
@@ -381,6 +383,7 @@ public sealed partial class GameCoordinatorTests
     public async Task Events_ArePublishedBeforeTheRoomLockIsReleased()
     {
         var session = AddRoom();
+        await AttachAsync(session, Seat(session, session.CreatorIdentityId), "conn-host");
         var caller = await AttachAsync(session, Seat(session, Guid.NewGuid()));
         var lockFreeDuringPublish = true;
         _publisher.OnPublish = () =>
@@ -453,6 +456,7 @@ public sealed partial class GameCoordinatorTests
     public async Task SetReady_InTheLobby_ChangesTheSeatAndTellsTheRoom()
     {
         var session = AddRoom();
+        await AttachAsync(session, Seat(session, session.CreatorIdentityId), "conn-host");
         var seat = Seat(session, Guid.NewGuid());
         var caller = await AttachAsync(session, seat);
 

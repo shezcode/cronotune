@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cronotune.Api.BackgroundServices;
+using Cronotune.Application.Abstractions;
 using Cronotune.Application.Game;
 using Cronotune.Domain.Entities;
 using Cronotune.Infrastructure.Persistence.Audit;
@@ -190,6 +191,56 @@ public sealed partial class GameHubTests
     }
 
     [Fact]
+    public async Task CompletionCommittedBeforeFailure_IsRetriedAndReturnsToLobbyWithoutDoubleCounting()
+    {
+        var saveAttempts = 0;
+        WrapGameResults(repository => new CommitThenFailOnceResults(repository, () => Interlocked.Increment(ref saveAttempts)));
+        var (registered, userId) = await RegisteredPlayerAsync();
+        var (code, sessionId, host, guest) = await LobbyAsync(hostIdentity: registered);
+        await guest.Hub.InvokeAsync("SetReady", new { ready = true });
+        await host.Hub.InvokeAsync("StartGame");
+        await host.Hub.WaitForAsync("GameStarted");
+        await SetSessionAsync(code, session => AddCards(session.FindSeat(host.PlayerId)!, 9));
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        await scanner.ScanOnceAsync();
+        await PreparePlacementAsync(code, host);
+        await host.Hub.InvokeAsync("SubmitGuess", new { title = "Secret Track Title", artist = "Secret Artist Name" });
+
+        await Assert.ThrowsAsync<Microsoft.AspNetCore.SignalR.HubException>(() => host.Hub.InvokeAsync("SubmitPlacement",
+            new { lowerBoundYear = 1980, upperBoundYear = (int?)null }));
+        await using (var committed = _database.CreateDbContext())
+        {
+            Assert.Equal(2, await committed.GameResults.CountAsync(result => result.SessionId == sessionId));
+            var stats = await committed.UserStats.SingleAsync(row => row.UserId == userId);
+            Assert.Equal((1, 1, 1, 1, 1),
+                (stats.GamesPlayed, stats.GamesWon, stats.CardsPlaced, stats.CardsCorrect, stats.TokensEarned));
+        }
+
+        await scanner.ScanOnceAsync();
+        await host.Hub.WaitForAsync("GameEnded");
+        await guest.Hub.WaitForAsync("GameEnded");
+        await scanner.ScanOnceAsync();
+        Assert.Equal(2, saveAttempts);
+        await host.Hub.InvokeAsync("ReturnToLobby");
+        await host.Hub.WaitForAsync("ReturnedToLobby");
+        await guest.Hub.WaitForAsync("ReturnedToLobby");
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await scanner.ScanOnceAsync();
+        await scanner.ScanOnceAsync();
+        Assert.Equal(2, saveAttempts);
+
+        Assert.Single(host.Hub.Received, received => received.Name == "GameEnded");
+        Assert.Single(guest.Hub.Received, received => received.Name == "GameEnded");
+        await using var recovered = _database.CreateDbContext();
+        Assert.Equal(2, await recovered.GameResults.CountAsync(result => result.SessionId == sessionId));
+        var recoveredStats = await recovered.UserStats.SingleAsync(row => row.UserId == userId);
+        Assert.Equal((1, 1, 1, 1, 1),
+            (recoveredStats.GamesPlayed, recoveredStats.GamesWon, recoveredStats.CardsPlaced,
+                recoveredStats.CardsCorrect, recoveredStats.TokensEarned));
+    }
+
+    [Fact]
     public async Task FullGame_TwoHubConnections_PlayFromLobbyToTenCards()
     {
         var (code, sessionId, host, guest) = await LobbyAsync(playableTracks: 40);
@@ -255,6 +306,20 @@ public sealed partial class GameHubTests
         while (player.Timeline.Cards.Count < total)
         {
             player.Timeline.AddCard(MysteryTrack(1980));
+        }
+    }
+
+    private sealed class CommitThenFailOnceResults(IGameResultRepository inner, Func<int> recordAttempt) : IGameResultRepository
+    {
+        public async Task SaveResultsAsync(
+            Guid sessionId, IReadOnlyCollection<FinalStanding> standings, CancellationToken cancellationToken = default)
+        {
+            var attempt = recordAttempt();
+            await inner.SaveResultsAsync(sessionId, standings, cancellationToken);
+            if (attempt == 1)
+            {
+                throw new InvalidOperationException("The commit acknowledgement was lost.");
+            }
         }
     }
 }

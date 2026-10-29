@@ -4,6 +4,7 @@ using System.Text.Json;
 using Cronotune.Api.BackgroundServices;
 using Cronotune.Api.Tests.Auth;
 using Cronotune.Api.Tests.TestInfrastructure;
+using Cronotune.Application.Abstractions;
 using Cronotune.Application.Auth;
 using Cronotune.Application.Game;
 using Cronotune.Domain.ValueObjects;
@@ -23,6 +24,7 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     private readonly TestDatabase _database;
     private AuthApiFactory? _factoryInstance;
     private int? _devModeStartingTokens;
+    private Func<IGameResultRepository, IGameResultRepository>? _wrapGameResults;
     private readonly List<IDisposable> _disposables = [];
     private readonly List<HubClient> _hubClients = [];
 
@@ -35,13 +37,19 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     private AuthApiFactory _factory => _factoryInstance ??= new AuthApiFactory
     {
         ConnectionString = _database.ConnectionString, Time = _time, PreviewHandler = () => _previewHttp,
-        DisableBackgroundServices = true, DevModeStartingTokens = _devModeStartingTokens,
+        DisableBackgroundServices = true, DevModeStartingTokens = _devModeStartingTokens, WrapGameResults = _wrapGameResults,
     };
 
     private void UseDevMode(int startingTokens)
     {
         Assert.Null(_factoryInstance);
         _devModeStartingTokens = startingTokens;
+    }
+
+    private void WrapGameResults(Func<IGameResultRepository, IGameResultRepository> wrapper)
+    {
+        Assert.Null(_factoryInstance);
+        _wrapGameResults = wrapper;
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -207,6 +215,20 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
         await guest.Hub.InvokeAsync("LeaveRoom");
 
         await host.Hub.WaitForAsync("PlayerLeft", About(guest.PlayerId));
+    }
+
+    [Fact]
+    public async Task IdleLobbyRemoval_NotifiesEveryConnectedClient()
+    {
+        var (code, _, host, guest) = await LobbyAsync();
+        var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
+
+        _time.Advance(DeadlineDecision.LobbyIdleTimeout + TimeSpan.FromSeconds(1));
+        await scanner.ScanOnceAsync();
+
+        await host.Hub.WaitForAsync("RoomClosed");
+        await guest.Hub.WaitForAsync("RoomClosed");
+        Assert.Equal(404, (int)(await host.Guest.Http.GetAsync($"/api/rooms/{code}")).StatusCode);
     }
 
     [Fact]

@@ -28,6 +28,24 @@ public class GameResultRepositoryTests(TestDatabase database) : IClassFixture<Te
     }
 
     [Fact]
+    public async Task SaveResults_IdenticalStandingsTwice_LeavesOneRowPerSeat()
+    {
+        var (sessionId, seats) = await AddFinishedSessionAsync(seatCount: 2);
+        FinalStanding[] standings =
+        [
+            new FinalStanding(seats[0], 1, 10, true),
+            new FinalStanding(seats[1], 2, 6, false),
+        ];
+
+        await UsingRepositoryAsync(results => results.SaveResultsAsync(sessionId, standings));
+        await UsingRepositoryAsync(results => results.SaveResultsAsync(sessionId, standings));
+
+        var stored = await ReadResultsAsync(sessionId);
+        Assert.Equal(2, stored.Count);
+        Assert.Equal(seats.Order(), stored.Select(result => result.PlayerId).Order());
+    }
+
+    [Fact]
     public async Task SaveResults_ASecondTime_IsRejectedAndKeepsTheFirstResults()
     {
         var (sessionId, seats) = await AddFinishedSessionAsync(seatCount: 2);
@@ -39,6 +57,24 @@ public class GameResultRepositoryTests(TestDatabase database) : IClassFixture<Te
 
         var stored = Assert.Single(await ReadResultsAsync(sessionId));
         Assert.Equal(seats[0], stored.PlayerId);
+    }
+
+    [Theory]
+    [InlineData(2, 10, true)]
+    [InlineData(1, 9, true)]
+    [InlineData(1, 10, false)]
+    public async Task SaveResults_SecondTimeWithDifferentOutcome_IsRejectedAndKeepsTheFirstResults(
+        int rank, int cards, bool won)
+    {
+        var (sessionId, seats) = await AddFinishedSessionAsync(seatCount: 1);
+        await UsingRepositoryAsync(results => results.SaveResultsAsync(sessionId,
+            [new FinalStanding(seats[0], 1, 10, true)]));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => UsingRepositoryAsync(results =>
+            results.SaveResultsAsync(sessionId, [new FinalStanding(seats[0], rank, cards, won)])));
+
+        var stored = Assert.Single(await ReadResultsAsync(sessionId));
+        Assert.Equal((seats[0], 1, 10, true), (stored.PlayerId, stored.FinalRank, stored.CardsAtEnd, stored.Won));
     }
 
     [Fact]
