@@ -280,10 +280,7 @@ export class GameStore {
       this._returnedToLobby.set(false);
       this._phase.set(e.currentRound ? 'awaitingPlacement' : 'revealed');
     });
-    on(this.hub.on('ReturnedToLobby'), () => {
-      this.reset();
-      this._returnedToLobby.set(true);
-    });
+    on(this.hub.on('ReturnedToLobby'), () => this.noteReturnedToLobby());
     on(this.hub.on('GameError'), (e) => {
       // A refreshed tab forgot what it did this turn; the server's refusal is how it finds out.
       if (e.code === GameErrorCode.GuessAlreadySubmitted) this._guessSubmitted.set(true);
@@ -342,6 +339,12 @@ export class GameStore {
     this._round.set(null);
     this._audioToken.set(null);
     this._phase.set('ended');
+  }
+
+  /** The room went back to the lobby: forget the game and my seat, which the lobby's REST join replaces. */
+  noteReturnedToLobby(): void {
+    this.reset();
+    this._returnedToLobby.set(true);
   }
 
   clearError(): void {

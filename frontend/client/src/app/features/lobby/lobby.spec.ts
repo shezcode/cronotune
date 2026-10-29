@@ -58,6 +58,7 @@ async function setup(
   );
   const hub = {
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
+    reconnected: new Subject<void>(),
     connect: vi.fn().mockResolvedValue(undefined),
     joinRoom: vi.fn().mockResolvedValue(undefined),
     isInRoom: vi.fn(() => false),
@@ -216,6 +217,12 @@ describe('Lobby', () => {
   it('shows an error and does not join the hub when the room is gone', async () => {
     const { el, hub } = await setup('me', () => Promise.reject(new HttpErrorResponse({ status: 404 })));
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Room not found');
+    expect(hub.joinRoom).not.toHaveBeenCalled();
+  });
+
+  it('says the room is full rather than asking for a refresh that would fail again', async () => {
+    const { el, hub } = await setup('me', () => Promise.reject(new HttpErrorResponse({ status: 409 })));
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('This room is full');
     expect(hub.joinRoom).not.toHaveBeenCalled();
   });
 
@@ -590,6 +597,7 @@ describe('Lobby', () => {
     TestBed.resetTestingModule();
     const hub = {
       on: () => new Subject(),
+      reconnected: new Subject<void>(),
       connect: vi.fn().mockRejectedValue(new Error('down')),
       joinRoom: vi.fn(),
       isInRoom: () => false,

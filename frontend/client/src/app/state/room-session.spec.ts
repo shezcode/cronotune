@@ -14,6 +14,7 @@ import {
   HubEventMap,
   HubEventName,
   JoinRoomResponse,
+  LobbyStateResponse,
   PlayerDto,
 } from '../core/api/contract';
 
@@ -46,6 +47,28 @@ const joined = (playerId: string, extra: Partial<JoinRoomResponse> = {}): JoinRo
 
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
+const gameStarted: HubEventMap['GameStarted'] = {
+  players: [player('me', 0), player('bot', 1)],
+  turnOrder: ['me', 'bot'],
+  hostPlayerId: 'me',
+  startingCards: [{ playerId: 'me', card: { title: 'T', artist: 'A', releaseYear: 1990 } }],
+};
+
+/** The Lobby's GameState: nobody holds a card yet. */
+const lobbySnapshot = (playerId: string): HubEventMap['GameState'] => ({
+  players: [player(playerId, 0), player('bot', 1)],
+  turnOrder: [],
+  hostPlayerId: playerId,
+  tokens: {},
+  timelines: [],
+  currentRound: null,
+  audioMode: 'ActivePlayerOnly',
+  deckId: 'deck-es',
+  turnDurationSeconds: 60,
+  targetCards: 12,
+  serverNowUtc: '2026-10-29T12:00:00Z',
+});
+
 @Component({ template: '' })
 class Page {}
 
@@ -59,8 +82,10 @@ function setup(join: () => Promise<JoinRoomResponse> = () => Promise.resolve(joi
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
   );
   let room: string | null = null;
+  const reconnected = new Subject<void>();
   const hub = {
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
+    reconnected: reconnected.asObservable(),
     connect: vi.fn().mockResolvedValue(undefined),
     joinRoom: vi.fn(async (code: string) => {
       room = code;
@@ -71,7 +96,10 @@ function setup(join: () => Promise<JoinRoomResponse> = () => Promise.resolve(joi
       room = null;
     }),
   };
-  const rooms = { join: vi.fn(join) };
+  const rooms = {
+    join: vi.fn(join),
+    lobby: vi.fn(async (): Promise<Pick<LobbyStateResponse, 'status'>> => ({ status: 'Lobby' })),
+  };
   const toasts = { show: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
@@ -88,7 +116,8 @@ function setup(join: () => Promise<JoinRoomResponse> = () => Promise.resolve(joi
   const noSuchSeat = () =>
     emit('GameError', { code: GameErrorCode.NoSuchSeat, message: 'Join the room first.' });
   const router = TestBed.inject(Router);
-  return { hub, rooms, toasts, store, session, emit, noSuchSeat, router };
+  const reconnect = () => reconnected.next();
+  return { hub, rooms, toasts, store, session, emit, noSuchSeat, reconnect, router };
 }
 
 describe('RoomSession', () => {
@@ -244,6 +273,134 @@ describe('RoomSession', () => {
       await session.join('XYZ789', { fresh: true });
 
       expect(session.seatLost()).toBe(false);
+    });
+  });
+
+  describe('a reconnect after the room went back to the lobby (ReturnedToLobby missed)', () => {
+    async function endedGame(join?: () => Promise<JoinRoomResponse>) {
+      const s = setup(join);
+      await s.session.join(CODE);
+      s.emit('GameStarted', gameStarted);
+      s.emit('GameEnded', { winnerId: 'me', finalStandings: [] });
+      return s;
+    }
+
+    it('drops the old seat and game, and sends the game screens to the lobby', async () => {
+      const { rooms, store, reconnect } = await endedGame();
+
+      reconnect();
+      await flush();
+
+      expect(rooms.lobby).toHaveBeenCalledWith(CODE);
+      expect(store.returnedToLobby()).toBe(true);
+      expect(store.myPlayerId()).toBeNull();
+      expect(store.gameStarted()).toBe(false);
+      expect(store.phase()).toBe('lobby');
+      expect(store.myTimeline()).toEqual([]);
+    });
+
+    it("a fresh seat's lobby snapshot first: the lobby's join takes the new seat and its settings", async () => {
+      const { rooms, store, session, emit, reconnect } = await endedGame();
+      reconnect();
+      // The reconnect's JoinRoom attached the fresh seat; its answer beats the room status.
+      emit('GameState', lobbySnapshot('me-again'));
+      await flush();
+      rooms.join.mockResolvedValue(
+        joined('me-again', {
+          players: [player('me-again', 0), player('bot', 1)],
+          audioMode: 'ActivePlayerOnly',
+          deckId: 'deck-es',
+          turnDurationSeconds: 60,
+          targetCards: 12,
+        }),
+      );
+
+      await session.join(CODE); // the lobby page's
+      emit('GameState', lobbySnapshot('me-again'));
+
+      expect(store.myPlayerId()).toBe('me-again');
+      expect(store.players().map((p) => p.playerId)).toEqual(['me-again', 'bot']);
+      expect(store.host()).toBe('me-again');
+      expect(store.audioMode()).toBe('ActivePlayerOnly');
+      expect(store.deckId()).toBe('deck-es');
+      expect(store.turnDurationSeconds()).toBe(60);
+      expect(store.targetCards()).toBe(12);
+      expect(store.gameStarted()).toBe(false);
+    });
+
+    it.each([
+      ['before', true],
+      ['after', false],
+    ])(
+      'a seat left behind answers NoSuchSeat %s the room status: only the lobby page joins again',
+      async (_, refusalFirst) => {
+        let status!: (r: Pick<LobbyStateResponse, 'status'>) => void;
+        const { rooms, store, session, noSuchSeat, reconnect } = await endedGame();
+        rooms.lobby.mockReturnValue(new Promise((resolve) => (status = resolve)));
+
+        reconnect();
+        if (refusalFirst) noSuchSeat();
+        status({ status: 'Lobby' });
+        await flush();
+        if (!refusalFirst) noSuchSeat();
+        await flush();
+
+        expect(store.returnedToLobby()).toBe(true);
+        expect(rooms.join).toHaveBeenCalledTimes(1);
+        expect(session.seatLost()).toBe(false);
+
+        rooms.join.mockResolvedValue(joined('seated-again'));
+        await session.join(CODE); // the lobby page's
+        expect(store.myPlayerId()).toBe('seated-again');
+      },
+    );
+
+    it('leaves a game still in progress alone', async () => {
+      const { rooms, store, session, emit, reconnect } = setup();
+      await session.join(CODE);
+      emit('GameStarted', gameStarted);
+      rooms.lobby.mockResolvedValue({ status: 'InProgress' });
+
+      reconnect();
+      await flush();
+
+      expect(store.gameStarted()).toBe(true);
+      expect(store.myPlayerId()).toBe('me');
+      expect(store.myTimeline()).toHaveLength(1);
+      expect(store.returnedToLobby()).toBe(false);
+    });
+
+    it('does not ask about a lobby this tab already shows', async () => {
+      const { rooms, store, session, reconnect } = setup();
+      await session.join(CODE);
+
+      reconnect();
+      await flush();
+
+      expect(rooms.lobby).not.toHaveBeenCalled();
+      expect(store.myPlayerId()).toBe('me');
+    });
+
+    it('sends a room that is gone to the lobby page, which says so', async () => {
+      const { rooms, store, reconnect } = await endedGame();
+      rooms.lobby.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+
+      reconnect();
+      await flush();
+
+      expect(store.returnedToLobby()).toBe(true);
+      expect(store.myPlayerId()).toBeNull();
+    });
+
+    it('keeps the results when the room status cannot be read', async () => {
+      const { rooms, store, reconnect } = await endedGame();
+      rooms.lobby.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
+
+      reconnect();
+      await flush();
+
+      expect(store.phase()).toBe('ended');
+      expect(store.returnedToLobby()).toBe(false);
     });
   });
 

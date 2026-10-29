@@ -42,6 +42,10 @@ export class SignalrService {
   private readonly state = signal<HubConnectionStatus>('disconnected');
   readonly connectionState = this.state.asReadonly();
 
+  private readonly _reconnected = new Subject<void>();
+  /** A dropped connection is back and has sent `JoinRoom` again: whatever this tab missed meanwhile is lost. */
+  readonly reconnected = this._reconnected.asObservable();
+
   constructor() {
     // A logout, or a log-in over a guest, leaves the socket (or the room it would resume) as the previous identity.
     effect(() => {
@@ -173,6 +177,7 @@ export class SignalrService {
       // NoSuchSeat, which RoomSession recovers from.
       if (this.currentRoom) {
         this.send(HubMethod.JoinRoom, { roomCode: this.currentRoom }).catch(() => undefined);
+        this._reconnected.next();
       }
     });
     connection.onclose(() => {
@@ -232,6 +237,7 @@ export class SignalrService {
     try {
       await this.connect();
       await this.joinRoom(room);
+      this._reconnected.next();
     } catch {
       // still unreachable: try again at the next visibility change, unless the room was left meanwhile
       if (this.currentRoom === room) this.resumeWhenVisible();

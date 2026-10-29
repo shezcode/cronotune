@@ -521,7 +521,9 @@ export class Lobby implements OnInit {
       this.error.set(
         e.status === 404
           ? $localize`Room not found. It may have closed.`
-          : $localize`Could not load the lobby. Refresh to try again.`,
+          : e.status === 409
+            ? $localize`This room is full or its game has already started.`
+            : $localize`Could not load the lobby. Refresh to try again.`,
       );
     }
   }

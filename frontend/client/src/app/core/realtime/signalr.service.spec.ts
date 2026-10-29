@@ -141,6 +141,20 @@ describe('SignalrService', () => {
     expect(connection.invocations).toEqual([{ method: 'JoinRoom', args: [{ roomCode: 'ABC123' }] }]);
   });
 
+  it('says it reconnected once it rejoined the room, and not for a reconnect outside one', async () => {
+    const { service, connection } = setup();
+    let reconnects = 0;
+    service.reconnected.subscribe(() => reconnects++);
+    await service.connect();
+
+    connection.simulateReconnected();
+    expect(reconnects).toBe(0);
+
+    await service.joinRoom('ABC123');
+    connection.simulateReconnected();
+    expect(reconnects).toBe(1);
+  });
+
   it('knows the room it joined until it leaves, and is only in it while connected', async () => {
     const { service } = setup();
     expect(service.room()).toBeNull();
@@ -181,6 +195,8 @@ describe('SignalrService', () => {
 
     it('opens a fresh connection and rejoins the room once the tab is visible again', async () => {
       const { service, connection, second, created } = setup();
+      let reconnects = 0;
+      service.reconnected.subscribe(() => reconnects++);
       await service.connect();
       await service.joinRoom('ABC123');
 
@@ -197,6 +213,7 @@ describe('SignalrService', () => {
       expect(second.started).toBe(true);
       expect(second.invocations).toEqual([{ method: 'JoinRoom', args: [{ roomCode: 'ABC123' }] }]);
       expect(service.connectionState()).toBe('connected');
+      expect(reconnects).toBe(1);
     });
 
     it('resumes only once, however often the tab flips back and forth', async () => {

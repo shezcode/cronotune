@@ -25,6 +25,7 @@ async function setup({ amHost = true, refreshed = false, status = 'Finished', ro
   );
   const hub = {
     on: (name: HubEventName) => subjects.get(name)!.asObservable(),
+    reconnected: new Subject<void>(),
     connect: vi.fn().mockResolvedValue(undefined),
     joinRoom: vi.fn().mockResolvedValue(undefined),
     isInRoom: vi.fn(() => false),

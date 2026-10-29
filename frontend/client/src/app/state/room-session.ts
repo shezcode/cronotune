@@ -46,6 +46,10 @@ export class RoomSession {
       )
       .subscribe(() => void this.recover());
 
+    this.hub.reconnected
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe(() => void this.catchUp());
+
     // Leaving the room's pages by any way but its Leave button (the header's wordmark, Back, a typed URL) leaves
     // the room as that button does: otherwise the seat stays connected, so the server counts the player as
     // present and the room's events, sounds included, follow them around the app. Within the grace window the
@@ -86,7 +90,8 @@ export class RoomSession {
       return;
     }
     const code = this.hub.room();
-    if (!code || this.store.gameStarted()) return;
+    // No seat to recover after a missed ReturnedToLobby (see catchUp): the lobby page joins over REST.
+    if (!code || this.store.gameStarted() || this.store.myPlayerId() === null) return;
     this.recovering = true;
     this.refusedWhileRecovering = false;
     try {
@@ -109,6 +114,29 @@ export class RoomSession {
       }
     } finally {
       this.recovering = false;
+    }
+  }
+
+  /**
+   * A reconnect may have missed `ReturnedToLobby`, the one event that says the game this tab still shows is
+   * over and its seats are gone. The reconnect's `JoinRoom` answers with a lobby snapshot the store cannot
+   * apply (it does not name my new seat) or `NoSuchSeat`, so ask the room: if it is a Lobby again, follow it
+   * there as if the event had arrived, and the lobby's REST join gives this tab its current seat.
+   */
+  private async catchUp(): Promise<void> {
+    const code = this.hub.room();
+    if (!code || !this.store.gameStarted()) return;
+    try {
+      const { status } = await this.rooms.lobby(code);
+      if (status === 'Lobby' && this.hub.room() === code && this.store.gameStarted()) {
+        this.store.noteReturnedToLobby();
+      }
+    } catch (e) {
+      // The room is gone: the lobby page says so and offers the way out. Any other failure is the game
+      // screens' to report; an unreadable status is no reason to leave the game.
+      if (e instanceof HttpErrorResponse && e.status === 404 && this.hub.room() === code) {
+        this.store.noteReturnedToLobby();
+      }
     }
   }
 
