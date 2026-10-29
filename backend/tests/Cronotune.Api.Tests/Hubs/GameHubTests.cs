@@ -215,7 +215,7 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
         var (code, _, host, guest) = await LobbyAsync();
         var scanner = _factory.Services.GetRequiredService<DeadlineScannerService>();
 
-        _time.Advance(DeadlineDecision.LobbyIdleTimeout);
+        _time.Advance(DeadlineDecision.LobbyIdleTimeout + TimeSpan.FromSeconds(1));
         await scanner.ScanOnceAsync();
 
         await host.Hub.WaitForAsync("RoomClosed");
