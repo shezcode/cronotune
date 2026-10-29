@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Cronotune.Application.Abstractions;
 using Cronotune.Application.Auth;
+using Cronotune.Domain.Rules;
 using Cronotune.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -53,7 +54,13 @@ public sealed class AuthController(
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
-        var user = new ApplicationUser { UserName = request.Email, Email = request.Email, DisplayName = request.DisplayName };
+        if (PlayerDisplayName.Normalize(request.DisplayName) is not { } displayName)
+        {
+            ModelState.AddModelError(nameof(request.DisplayName), PlayerDisplayName.Requirement);
+            return ValidationProblem(ModelState);
+        }
+
+        var user = new ApplicationUser { UserName = request.Email, Email = request.Email, DisplayName = displayName };
         var result = await users.CreateAsync(user, request.Password);
         if (result.Succeeded)
         {

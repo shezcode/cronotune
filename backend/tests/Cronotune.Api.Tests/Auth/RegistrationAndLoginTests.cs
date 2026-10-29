@@ -64,6 +64,29 @@ public sealed class RegistrationAndLoginTests : IClassFixture<TestDatabase>, IDi
     }
 
     [Fact]
+    public async Task Register_TrimsTheDisplayName()
+    {
+        var email = NewEmail();
+
+        var response = await RegisterAsync(email, displayName: " Ana ");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        await using var context = _database.CreateDbContext();
+        Assert.Equal("Ana", (await context.Users.SingleAsync(u => u.Email == email)).DisplayName);
+    }
+
+    [Theory]
+    [InlineData("a\0b")]
+    [InlineData("\u200B\u200B")] // zero-width spaces render blank
+    [InlineData("Ana\u202Eabc")] // right-to-left override can impersonate another player
+    public async Task Register_WithAnUnusableDisplayName_ReturnsBadRequest(string displayName)
+    {
+        var response = await RegisterAsync(NewEmail(), displayName: displayName);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Register_WithAnEmailAlreadyInUse_ReturnsConflict()
     {
         var email = NewEmail();

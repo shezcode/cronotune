@@ -111,7 +111,7 @@ public sealed class GameCoordinator(
             if (name is null)
             {
                 return Task.FromResult<IReadOnlyList<GameEvent>>([new GameError(
-                    GameErrorCodes.InvalidDisplayName, "Use 2–32 characters without control characters for your name.")]);
+                    GameErrorCodes.InvalidDisplayName, PlayerDisplayName.Requirement)]);
             }
 
             if (seat.DisplayName == name)
