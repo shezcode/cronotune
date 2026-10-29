@@ -63,7 +63,7 @@ public sealed class RefreshTokenTests : IClassFixture<TestDatabase>, IDisposable
         Assert.Equal(TimeSpan.FromMinutes(15), jwt.ValidTo - jwt.ValidFrom);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(original)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(pair.RefreshToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(pair.RefreshToken)).StatusCode);
     }
 
     [Fact]
@@ -71,10 +71,14 @@ public sealed class RefreshTokenTests : IClassFixture<TestDatabase>, IDisposable
     {
         var (_, userId) = await RegisterAndLoginAsync();
         const string expiredRaw = "expired-token-value";
+        var expiredId = Guid.NewGuid();
         await using (var context = _database.CreateDbContext())
         {
             context.RefreshTokens.Add(new RefreshToken
             {
+                Id = expiredId,
+                FamilyId = expiredId,
+                SessionStartedAt = DateTime.UtcNow.AddDays(-7),
                 UserId = userId,
                 TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(expiredRaw))),
                 ExpiresAt = DateTime.UtcNow.AddMinutes(-1),
@@ -114,6 +118,9 @@ public sealed class RefreshTokenTests : IClassFixture<TestDatabase>, IDisposable
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => RefreshAsync(token)));
 
-        Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
+        var success = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(4, responses.Count(response => response.StatusCode == HttpStatusCode.Unauthorized));
+        var pair = (await success.Content.ReadFromJsonAsync<TokenPair>(Web))!;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RefreshAsync(pair.RefreshToken)).StatusCode);
     }
 }

@@ -136,7 +136,11 @@ Three actor types. This is the hybrid you asked for.
 ### 3.2 Registered flow
 
 - ASP.NET Core Identity with EF Core, Npgsql provider.
-- Access token 15 min, refresh token 7 days, rotated on use, stored hashed.
+- Access token 15 min, refresh token up to 7 days, rotated on use, stored hashed.
+- Each login starts a refresh-token family with an absolute 30-day lifetime. Reusing a revoked token or
+  logging out revokes that family, not the user's other logins. Rotation and family revocation are atomic.
+- Expired refresh rows are pruned at startup and daily; revoked hashes are retained until the family's
+  absolute expiry so cleanup cannot disable reuse detection.
 - Registered players get rows in `user_stats` updated at game end.
 
 ### 3.3 Mixing
@@ -183,7 +187,7 @@ Cronotune US and Cronotune Platinum (both `EN`). A new room starts on the first 
 
 **`users`** — ASP.NET Identity schema, plus `display_name`
 **`user_stats`** — `user_id` PK, `games_played`, `games_won`, `cards_placed`, `cards_correct`, `tokens_earned`
-**`refresh_tokens`** — `id`, `user_id`, `token_hash`, `expires_at`, `revoked_at`
+**`refresh_tokens`** — `id`, `user_id`, `family_id`, `session_started_at`, `token_hash`, `expires_at`, `revoked_at`
 
 ### 4.3 Game state
 

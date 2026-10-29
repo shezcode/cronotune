@@ -13,6 +13,7 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
 
         builder.Property(token => token.TokenHash).IsRequired();
         builder.HasIndex(token => token.TokenHash).IsUnique(); // refresh and logout look a token up by its hash
+        builder.HasIndex(token => token.FamilyId);
 
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(token => token.UserId)
             .OnDelete(DeleteBehavior.Cascade);

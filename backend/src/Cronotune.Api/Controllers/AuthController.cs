@@ -106,12 +106,12 @@ public sealed class AuthController(
             new UserResponse(user.Id, user.Email!, user.DisplayName)));
     }
 
-    // Rotation: the presented token is revoked, so replaying it fails.
+    // Rotation and reuse detection are atomic within the login family.
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken cancellationToken)
     {
-        var userId = await refreshTokens.ConsumeAsync(request.RefreshToken, cancellationToken);
-        var user = userId is null ? null : await users.FindByIdAsync(userId.Value.ToString());
+        var rotation = await refreshTokens.RotateAsync(request.RefreshToken, cancellationToken);
+        var user = rotation is null ? null : await users.FindByIdAsync(rotation.UserId.ToString());
         if (user is null)
         {
             return Unauthorized();
@@ -119,14 +119,14 @@ public sealed class AuthController(
 
         return Ok(new TokenPairResponse(
             tokens.IssueUserToken(user.Id, user.DisplayName),
-            await refreshTokens.IssueAsync(user.Id, cancellationToken)));
+            rotation!.RefreshToken));
     }
 
     // Idempotent: an unknown or already revoked token is not an error.
     [HttpPost("logout")]
     public async Task<NoContentResult> Logout(RefreshRequest request, CancellationToken cancellationToken)
     {
-        await refreshTokens.ConsumeAsync(request.RefreshToken, cancellationToken);
+        await refreshTokens.RevokeAsync(request.RefreshToken, cancellationToken);
         return NoContent();
     }
 }
