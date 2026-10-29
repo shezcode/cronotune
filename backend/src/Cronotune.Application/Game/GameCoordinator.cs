@@ -76,11 +76,11 @@ public sealed class GameCoordinator(
                 events.Add(TakenOver with { Audience = Audience.Connection(replaced) });
             }
 
-            // A host who kept the role because nobody else was connected hands it over now someone is, and a role
-            // left empty (the host left a paused game nobody else was connected to) is taken up. Not in the lobby:
-            // there the host keeps the role through their grace window, and seats start unattached anyway.
-            if (session.Phase != GamePhase.Lobby
-                && session.FindSeat(session.HostSeatId ?? Guid.Empty) is not { IsConnected: true })
+            // A disconnected Lobby host keeps the role through the grace window; an empty Lobby role is restored
+            // when a Seat attaches. During a game, an absent host is replaced on the first connection.
+            if (session.Phase == GamePhase.Lobby
+                ? session.HostSeatId is null
+                : session.FindSeat(session.HostSeatId ?? Guid.Empty) is not { IsConnected: true })
             {
                 events.AddRange(PassHost(session));
             }

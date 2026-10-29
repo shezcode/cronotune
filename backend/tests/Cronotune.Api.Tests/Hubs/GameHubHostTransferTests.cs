@@ -9,6 +9,33 @@ namespace Cronotune.Api.Tests.Hubs;
 public sealed partial class GameHubTests
 {
     [Fact]
+    public async Task HostLeavesBeforePlayersAttach_FirstAttachingSeatBecomesHost()
+    {
+        var hostGuest = NewGuest("Host");
+        var (code, _) = await CreateRoomAsync(hostGuest, await AddDeckAsync(20));
+        var hostId = await SeatAsync(hostGuest, code);
+        var hostHub = await ConnectAsync(hostGuest);
+        await hostHub.InvokeAsync("JoinRoom", new { roomCode = code });
+        await hostHub.WaitForAsync("PlayerJoined", About(hostId));
+        var firstGuest = NewGuest("First");
+        var firstId = await SeatAsync(firstGuest, code);
+        var secondGuest = NewGuest("Second");
+        await SeatAsync(secondGuest, code);
+
+        await hostHub.InvokeAsync("LeaveRoom");
+        var hostChanged = await hostHub.WaitForAsync("HostChanged");
+        Assert.Equal(JsonValueKind.Null, hostChanged.GetProperty("playerId").ValueKind);
+
+        var firstHub = await ConnectAsync(firstGuest);
+        await firstHub.InvokeAsync("JoinRoom", new { roomCode = code });
+
+        var changed = await firstHub.WaitForAsync("HostChanged");
+        var state = await firstHub.WaitForAsync("GameState");
+        Assert.Equal(firstId, changed.GetProperty("playerId").GetGuid());
+        Assert.Equal(firstId, state.GetProperty("hostPlayerId").GetGuid());
+    }
+
+    [Fact]
     public async Task HostDisconnect_InTheLobby_KeepsTheHostWhenTheyReturnWithinTheGraceWindow()
     {
         var (code, _, host, guest) = await LobbyAsync();
