@@ -41,7 +41,12 @@ public class AccountMappingTests(TestDatabase database) : IClassFixture<TestData
             {
                 UserId = userId, GamesPlayed = 4, GamesWon = 1, CardsPlaced = 30, CardsCorrect = 21, TokensEarned = 6,
             });
-            context.RefreshTokens.Add(new RefreshToken { UserId = userId, TokenHash = "hash-bo", ExpiresAt = expiresAt });
+            var tokenId = Guid.NewGuid();
+            context.RefreshTokens.Add(new RefreshToken
+            {
+                Id = tokenId, UserId = userId, FamilyId = tokenId, SessionStartedAt = expiresAt.AddDays(-7),
+                TokenHash = "hash-bo", ExpiresAt = expiresAt,
+            });
             await context.SaveChangesAsync();
         }
 
@@ -52,6 +57,8 @@ public class AccountMappingTests(TestDatabase database) : IClassFixture<TestData
 
             var token = await context.RefreshTokens.SingleAsync(t => t.UserId == userId);
             Assert.NotEqual(Guid.Empty, token.Id);
+            Assert.Equal(token.Id, token.FamilyId);
+            Assert.Equal(expiresAt.AddDays(-7), token.SessionStartedAt);
             Assert.Equal("hash-bo", token.TokenHash);
             Assert.Equal(expiresAt, token.ExpiresAt);
             Assert.Null(token.RevokedAt);
@@ -66,8 +73,18 @@ public class AccountMappingTests(TestDatabase database) : IClassFixture<TestData
         var expiresAt = DateTime.UtcNow.AddDays(7);
 
         await using var context = database.CreateDbContext();
-        context.RefreshTokens.Add(new RefreshToken { UserId = userId, TokenHash = "same-hash", ExpiresAt = expiresAt });
-        context.RefreshTokens.Add(new RefreshToken { UserId = userId, TokenHash = "same-hash", ExpiresAt = expiresAt });
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = firstId, UserId = userId, FamilyId = firstId, SessionStartedAt = expiresAt.AddDays(-7),
+            TokenHash = "same-hash", ExpiresAt = expiresAt,
+        });
+        context.RefreshTokens.Add(new RefreshToken
+        {
+            Id = secondId, UserId = userId, FamilyId = secondId, SessionStartedAt = expiresAt.AddDays(-7),
+            TokenHash = "same-hash", ExpiresAt = expiresAt,
+        });
 
         await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
     }

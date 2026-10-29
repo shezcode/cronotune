@@ -32,6 +32,7 @@ if (devMode.Enabled && !builder.Environment.IsDevelopment())
 builder.Services.AddSingleton(devMode);
 builder.Services.AddSingleton<DeadlineScannerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DeadlineScannerService>());
+builder.Services.AddHostedService<RefreshTokenCleanupService>();
 builder.Services.AddSingleton<IGameEventPublisher, GameEventBroadcaster>();
 // Two 200-character fields fit even when every character is JSON-escaped (6 bytes each).
 // Reject oversized messages at the transport before deserialising a guess DTO.
