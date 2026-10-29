@@ -89,6 +89,53 @@ public sealed partial class GameHubTests
         var returned = await guest.Hub.WaitForAsync("RoundResolved", nth: 2);
         Assert.Equal("Secret Track Title", returned.GetProperty("track").GetProperty("title").GetString());
     }
+
+    [Fact]
+    public async Task UseSkipToken_EmptyDrawPile_IsRejectedWithoutChangingTheTurn()
+    {
+        var (code, host, guest) = await StartedGameAsync();
+        await SetSessionAsync(code, session =>
+        {
+            session.DrawPile = new DrawPile([], new Random(0));
+            session.FindSeat(host.PlayerId)!.AwardToken();
+            session.HasGuessedCurrentTrack = true;
+            session.CorrectGuessForCurrentTrack = true;
+        });
+        Assert.True(RoomCode.TryParse(code, out var roomCode));
+        var registry = _factory.Services.GetRequiredService<GameSessionRegistry>();
+        var before = await registry.WithSessionAsync(roomCode, session => Task.FromResult((
+            session.DrawPile!.Count,
+            session.FindSeat(host.PlayerId)!.Tokens,
+            session.CurrentTrack,
+            session.CurrentAudioToken,
+            session.PhaseDeadline,
+            session.HasGuessedCurrentTrack,
+            session.CorrectGuessForCurrentTrack,
+            session.HasSkippedThisTurn)));
+
+        await host.Hub.InvokeAsync("UseSkipToken");
+        await host.Hub.WaitForErrorAsync("SkipNotAllowed");
+
+        var after = await registry.WithSessionAsync(roomCode, session => Task.FromResult((
+            session.DrawPile!.Count,
+            session.FindSeat(host.PlayerId)!.Tokens,
+            session.CurrentTrack,
+            session.CurrentAudioToken,
+            session.PhaseDeadline,
+            session.HasGuessedCurrentTrack,
+            session.CorrectGuessForCurrentTrack,
+            session.HasSkippedThisTurn)));
+        Assert.True(before.Found);
+        Assert.True(after.Found);
+        Assert.Equal(before.Value, after.Value);
+        foreach (var hub in new[] { host.Hub, guest.Hub })
+        {
+            Assert.False(hub.HasReceived("TokensChanged"));
+            Assert.Single(hub.Received, e => e.Name == "AudioReady");
+            Assert.False(hub.HasReceived("DeadlineChanged"));
+        }
+    }
+
     [Fact]
     public async Task SubmitPlacement_AfterSkip_IsJudgedAgainstTheReplacementTrack()
     {
