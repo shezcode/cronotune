@@ -4,6 +4,7 @@ using System.Text.Json;
 using Cronotune.Api.BackgroundServices;
 using Cronotune.Api.Tests.Auth;
 using Cronotune.Api.Tests.TestInfrastructure;
+using Cronotune.Application.Abstractions;
 using Cronotune.Application.Auth;
 using Cronotune.Application.Game;
 using Cronotune.Domain.ValueObjects;
@@ -23,6 +24,7 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     private readonly TestDatabase _database;
     private AuthApiFactory? _factoryInstance;
     private int? _devModeStartingTokens;
+    private Func<IGameResultRepository, IGameResultRepository>? _wrapGameResults;
     private readonly List<IDisposable> _disposables = [];
     private readonly List<HubClient> _hubClients = [];
 
@@ -35,13 +37,19 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
     private AuthApiFactory _factory => _factoryInstance ??= new AuthApiFactory
     {
         ConnectionString = _database.ConnectionString, Time = _time, PreviewHandler = () => _previewHttp,
-        DisableBackgroundServices = true, DevModeStartingTokens = _devModeStartingTokens,
+        DisableBackgroundServices = true, DevModeStartingTokens = _devModeStartingTokens, WrapGameResults = _wrapGameResults,
     };
 
     private void UseDevMode(int startingTokens)
     {
         Assert.Null(_factoryInstance);
         _devModeStartingTokens = startingTokens;
+    }
+
+    private void WrapGameResults(Func<IGameResultRepository, IGameResultRepository> wrapper)
+    {
+        Assert.Null(_factoryInstance);
+        _wrapGameResults = wrapper;
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
