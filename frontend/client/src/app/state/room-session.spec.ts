@@ -173,9 +173,9 @@ describe('RoomSession', () => {
   });
 
   describe('a room closed by idle timeout', () => {
-    it('notifies the player, returns home and forgets the seat', async () => {
+    it.each([`/lobby/${CODE}`, '/'])('notifies the player and clears the room from %s', async (page) => {
       const { hub, store, session, emit, router, toasts } = setup();
-      await router.navigateByUrl(`/lobby/${CODE}`);
+      await router.navigateByUrl(page);
       await session.join(CODE);
 
       emit('RoomClosed', {});

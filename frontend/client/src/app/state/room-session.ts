@@ -43,6 +43,7 @@ export class RoomSession {
       .pipe(takeUntilDestroyed(inject(DestroyRef)))
       .subscribe(() => {
         this.toasts.show($localize`This room closed.`);
+        void this.leave();
         void this.router.navigateByUrl('/');
       });
 

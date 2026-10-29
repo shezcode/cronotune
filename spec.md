@@ -388,6 +388,7 @@ headers — configure `JwtBearerEvents.OnMessageReceived` to read it).
 |---|---|---|
 | `PlayerJoined` | `{ playerId, displayName, turnOrder }` | room |
 | `PlayerLeft` | `{ playerId }` | room |
+| `RoomClosed` | `{}` — an idle Lobby removed after 30 minutes; clients show a notice and return home | room |
 | `PlayerConnectionChanged` | `{ playerId, isConnected }` | room |
 | `PlayerNameChanged` | `{ playerId, displayName }` | room, including caller |
 | `PlayerReadyChanged` | `{ playerId, ready }` | room |
