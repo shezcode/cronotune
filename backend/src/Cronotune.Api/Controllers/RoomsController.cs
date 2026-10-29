@@ -130,7 +130,7 @@ public sealed class RoomsController(
             var normalized = PlayerDisplayName.Normalize(preferred);
             if (normalized is null)
             {
-                ModelState.AddModelError(nameof(request.DisplayName), "Use 2–32 characters without control characters for your name.");
+                ModelState.AddModelError(nameof(request.DisplayName), PlayerDisplayName.Requirement);
                 return ValidationProblem(ModelState);
             }
             displayName = normalized;
