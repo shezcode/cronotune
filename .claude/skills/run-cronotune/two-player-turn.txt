@@ -1,0 +1,26 @@
+# Two guests: p1 hosts, p2 joins with the code, p1 starts and plays turn 1 (turn order = join order).
+nav /en/play
+click text=Create room
+wait-url /lobby/
+room
+as p2
+nav /en/play
+fill input $ROOM
+click text=Join room
+wait-url /lobby/
+click [data-testid=ready]
+as p1
+click text=Start game
+wait-url /game/
+wait-for text=Pick a spot on your timeline
+# The timeline re-renders as the turn opens; a click before this lands on a stale button.
+sleep 1000
+click [data-testid=zone]
+click text=Place card here
+wait-for [data-testid=placed-gap]
+eval document.querySelector('[data-testid=placed-gap]').dataset.result
+screenshot turn1-reveal
+errors
+as p2
+screenshot turn1-p2
+errors

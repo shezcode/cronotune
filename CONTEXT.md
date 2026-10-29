@@ -139,6 +139,14 @@ time it had left, but never less than 10 seconds, and its preview plays again fr
 Turns restarts the full gap before the next Turn. A Seat still disconnected starts a fresh reconnect grace
 window.
 
+**Chat**:
+The room's shared text channel, open to every attached Seat in any phase, Paused and game over included, and mid-Turn
+too: nothing hides a Round's Track from what players say to each other. Live-only: a Chat message reaches only the
+connections attached when it is sent, and is never stored, replayed to a returning Seat, or written to the Audit
+trail. It names its sender by the display name they had when sending, so it stays readable after Return to Lobby
+gives everyone new Player ids. Chat is not a game action: a Pause does not stop it.
+_Avoid_: "message" on its own (the Invite is a message too); "guess" (a Guess is the title and artist named for a Token).
+
 **Room settings**:
 The choices the host makes in the Lobby that shape a game: Deck, Audio mode, Turn duration and Target cards.
 Only the Host can change them, only in the Lobby; every player sees the current values, read-only, and they
