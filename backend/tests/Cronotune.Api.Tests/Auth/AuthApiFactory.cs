@@ -1,4 +1,5 @@
 using System.Net;
+using Cronotune.Application.Abstractions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -27,6 +28,8 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
     // Non-null turns dev mode on with this starting allowance.
     public int? DevModeStartingTokens { get; init; }
 
+    public Func<IGameResultRepository, IGameResultRepository>? WrapGameResults { get; init; }
+
     // Off, every rate limit is raised out of reach: TestServer gives each request the same (null) client address,
     // so the suite would otherwise share one bucket per policy.
     public bool EnforceRateLimits { get; init; }
@@ -42,6 +45,17 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
         if (DisableBackgroundServices)
         {
             builder.ConfigureTestServices(services => services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>());
+        }
+
+        if (WrapGameResults is not null)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                var registration = services.Single(descriptor => descriptor.ServiceType == typeof(IGameResultRepository));
+                services.Remove(registration);
+                services.AddScoped(provider => WrapGameResults((IGameResultRepository)
+                    ActivatorUtilities.CreateInstance(provider, registration.ImplementationType!)));
+            });
         }
 
         if (PreviewHandler is not null)

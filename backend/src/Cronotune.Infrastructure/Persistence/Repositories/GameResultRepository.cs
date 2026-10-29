@@ -24,9 +24,20 @@ internal sealed class GameResultRepository(CronotuneDbContext context, TimeProvi
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        if (await context.GameResults.AnyAsync(result => result.SessionId == sessionId, cancellationToken))
+        var existing = await context.GameResults.Where(result => result.SessionId == sessionId).ToListAsync(cancellationToken);
+        if (existing.Count > 0)
         {
-            throw new InvalidOperationException($"Game session {sessionId} already has results; they are written once.");
+            var byPlayerId = existing.ToDictionary(result => result.PlayerId);
+            if (byPlayerId.Count == standings.Count && standings.All(standing =>
+                byPlayerId.TryGetValue(standing.PlayerId, out var result)
+                && result.FinalRank == standing.FinalRank
+                && result.CardsAtEnd == standing.CardsAtEnd
+                && result.Won == standing.Won))
+            {
+                return;
+            }
+
+            throw new InvalidOperationException($"Game session {sessionId} already has different results.");
         }
 
         var seats = await context.GamePlayers
