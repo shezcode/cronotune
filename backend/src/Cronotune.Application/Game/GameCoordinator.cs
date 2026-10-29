@@ -485,9 +485,9 @@ public sealed class GameCoordinator(
                 return [new GameError(GameErrorCodes.NotYourTurn, "Only the active player can skip a track.")];
             }
 
-            if (!seat.TrySpendTokenToSkip(session.HasSkippedThisTurn))
+            if (session.DrawPile!.Count == 0 || !seat.TrySpendTokenToSkip(session.HasSkippedThisTurn))
             {
-                return [new GameError(GameErrorCodes.SkipNotAllowed, "Skipping needs a token and is allowed once per turn.")];
+                return [new GameError(GameErrorCodes.SkipNotAllowed, "Skipping needs a token and a replacement track, and is allowed once per turn.")];
             }
 
             session.HasSkippedThisTurn = true;
