@@ -429,6 +429,25 @@ describe('Lobby', () => {
     });
   });
 
+  describe('solo lobby', () => {
+    const solo = (store: GameStore) =>
+      store.applyJoin(
+        joined('me', { players: [player('me', 0), player('bot', 1, { isBot: true, isReady: true })], isSolo: true }),
+      );
+
+    it('hides the audio mode and the invite, but keeps deck, turn duration and target cards', async () => {
+      const { store, el, settle } = await setup();
+      solo(store);
+      await settle();
+
+      expect(el.querySelector('[data-testid^="audio-mode"]')).toBeNull();
+      expect(el.querySelector('[data-testid="copy-invite"]')).toBeNull();
+      expect(el.querySelector('button[data-testid="deck"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="turn-duration-90"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="target-cards-more"]')).not.toBeNull();
+    });
+  });
+
   describe('turn duration', () => {
     const cell = (el: HTMLElement, seconds: number) =>
       el.querySelector<HTMLButtonElement>(`[data-testid="turn-duration-${seconds}"]`)!;

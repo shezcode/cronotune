@@ -73,24 +73,26 @@ const COPIED_MS = 1500;
         </header>
 
         <div class="setup">
-          <section class="room-code" aria-label="Room code" i18n-aria-label>
-            <span class="label" i18n>Room code</span>
-            <span class="code" data-testid="room-code">{{ roomCode() }}</span>
-            <div class="room-code-actions">
-              <button
-                appButton
-                type="button"
-                data-testid="copy-invite"
-                [disabled]="copying()"
-                (click)="copyInvite()"
-              >
-                {{ copied() ? copiedLabel : copyCodeLabel }}
-              </button>
-            </div>
-            <p class="copy-feedback" role="status" [class.visually-hidden]="!copyFailed()">
-              {{ copyFeedback() }}
-            </p>
-          </section>
+          @if (!store.isSolo()) {
+            <section class="room-code" aria-label="Room code" i18n-aria-label>
+              <span class="label" i18n>Room code</span>
+              <span class="code" data-testid="room-code">{{ roomCode() }}</span>
+              <div class="room-code-actions">
+                <button
+                  appButton
+                  type="button"
+                  data-testid="copy-invite"
+                  [disabled]="copying()"
+                  (click)="copyInvite()"
+                >
+                  {{ copied() ? copiedLabel : copyCodeLabel }}
+                </button>
+              </div>
+              <p class="copy-feedback" role="status" [class.visually-hidden]="!copyFailed()">
+                {{ copyFeedback() }}
+              </p>
+            </section>
+          }
 
           <section class="section" aria-labelledby="deck-heading">
             <div class="section-head">
@@ -218,24 +220,26 @@ const COPIED_MS = 1500;
                   </div>
                 </div>
 
-                <div class="field" role="radiogroup" aria-labelledby="audio-mode-label">
-                  <span id="audio-mode-label" class="label" i18n>Music plays on</span>
-                  <div class="segmented">
-                    @for (option of audioModes; track option.mode) {
-                      <button
-                        type="button"
-                        role="radio"
-                        class="cell audio"
-                        [attr.data-testid]="'audio-mode-' + option.mode"
-                        [attr.aria-checked]="store.audioMode() === option.mode"
-                        [class.selected]="store.audioMode() === option.mode"
-                        (click)="setAudioMode(option.mode)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    }
+                @if (!store.isSolo()) {
+                  <div class="field" role="radiogroup" aria-labelledby="audio-mode-label">
+                    <span id="audio-mode-label" class="label" i18n>Music plays on</span>
+                    <div class="segmented">
+                      @for (option of audioModes; track option.mode) {
+                        <button
+                          type="button"
+                          role="radio"
+                          class="cell audio"
+                          [attr.data-testid]="'audio-mode-' + option.mode"
+                          [attr.aria-checked]="store.audioMode() === option.mode"
+                          [class.selected]="store.audioMode() === option.mode"
+                          (click)="setAudioMode(option.mode)"
+                        >
+                          {{ option.label }}
+                        </button>
+                      }
+                    </div>
                   </div>
-                </div>
+                }
               </div>
             } @else {
               <dl class="rules-card">

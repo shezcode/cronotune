@@ -162,6 +162,13 @@ public sealed class GameCoordinator(
                     [new GameError(GameErrorCodes.NotHost, "Only the host can change the audio mode.")]);
             }
 
+            // One person on one device: a Solo game is always AllDevices (CONTEXT.md "Solo game").
+            if (session.IsSolo && mode != AudioMode.AllDevices)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.InvalidAudioMode, "A Solo game plays on all devices.")]);
+            }
+
             if (session.AudioMode == mode)
             {
                 return Task.FromResult(NoEvents);

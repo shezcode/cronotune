@@ -78,6 +78,7 @@ export class GameStore {
   private readonly _deckId = signal<string | null>(null);
   private readonly _turnDurationSeconds = signal(DEFAULT_TURN_DURATION_SECONDS);
   private readonly _targetCards = signal(DEFAULT_TARGET_CARDS);
+  private readonly _isSolo = signal(false);
   private readonly _skipped = signal(false);
   private readonly _guessSubmitted = signal(false);
   private readonly _placement = signal<PlacementLockedEvent | null>(null);
@@ -100,6 +101,8 @@ export class GameStore {
   readonly turnDurationSeconds = this._turnDurationSeconds.asReadonly();
   /** Cards that win the game: a lobby setting of the host's. */
   readonly targetCards = this._targetCards.asReadonly();
+  /** One person against a Bot (ADR-0012): the Lobby hides what only matters to a group. */
+  readonly isSolo = this._isSolo.asReadonly();
   readonly skippedThisTurn = this._skipped.asReadonly();
   /** I already guessed this track. The server takes one per track and a snapshot does not say (Gate D). */
   readonly guessSubmitted = this._guessSubmitted.asReadonly();
@@ -268,6 +271,7 @@ export class GameStore {
       this._deckId.set(e.deckId);
       this._turnDurationSeconds.set(e.turnDurationSeconds);
       this._targetCards.set(e.targetCards);
+      this._isSolo.set(e.isSolo ?? false);
       if (lobby) return;
       this._tokens.set({ ...e.tokens });
       this._timelines.set(Object.fromEntries(e.timelines.map((t) => [t.playerId, byYear(t.cards)])));
@@ -318,6 +322,7 @@ export class GameStore {
     this._deckId.set(joined.deckId);
     this._turnDurationSeconds.set(joined.turnDurationSeconds);
     this._targetCards.set(joined.targetCards);
+    this._isSolo.set(joined.isSolo ?? false);
   }
 
   /**
@@ -349,7 +354,9 @@ export class GameStore {
 
   /** The room went back to the lobby: forget the game and my seat, which the lobby's REST join replaces. */
   noteReturnedToLobby(): void {
+    const isSolo = this._isSolo(); // the room stays Solo across Return to Lobby (CONTEXT.md "Solo game")
     this.reset();
+    this._isSolo.set(isSolo);
     this._returnedToLobby.set(true);
   }
 
@@ -371,6 +378,7 @@ export class GameStore {
     this._deckId.set(null);
     this._turnDurationSeconds.set(DEFAULT_TURN_DURATION_SECONDS);
     this._targetCards.set(DEFAULT_TARGET_CARDS);
+    this._isSolo.set(false);
     this.clearTurnMemory();
     this._placement.set(null);
     this._reveal.set(null);
