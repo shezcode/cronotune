@@ -28,6 +28,7 @@ export function gameErrorMessage(code: GameErrorCodeValue): string {
     GamePaused: $localize`The game is paused.`,
     NotPaused: $localize`The game is not paused.`,
     PauseNotAllowed: $localize`You cannot pause right now.`,
+    SoloGame: $localize`This room is someone's Solo game. Nobody else can join it.`,
   };
   return messages[code] ?? $localize`Something went wrong. Please try again.`;
 }

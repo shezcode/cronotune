@@ -313,6 +313,11 @@
     "1875540170962793170": " ¿Quieres informar de un error? También puedes {$START_LINK}abrir una incidencia en GitHub{$CLOSE_LINK}. ",
     "7546235570022150987": "Escribe tu nombre.",
     "8161597657251780256": "Escribe un mensaje.",
-    "5014055158751570272": "Ese mensaje es demasiado largo para enviarlo por correo. Acórtalo."
+    "5014055158751570272": "Ese mensaje es demasiado largo para enviarlo por correo. Acórtalo.",
+    "7410115617488541645": "Esta sala es la partida en solitario de otra persona. Nadie más puede unirse.",
+    "1639965139274343626": "Bot",
+    "5504809204846429995": " Prueba en solitario ",
+    "5153411365135900418": "✕ Algo ha fallado. Inténtalo de nuevo.",
+    "4197624585907837887": "Cronobot"
   }
 }

@@ -170,3 +170,11 @@ h3 {
     font-size: var(--display-lg);
   }
 }
+
+.alert {
+  margin-top: var(--space-3);
+  background: var(--status-wrong);
+  border: var(--border);
+  padding: var(--space-3);
+  font-weight: var(--font-weight-bold);
+}

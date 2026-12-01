@@ -44,8 +44,14 @@ const roundOf = ({ activePlayerId, roundNumber, deadlineUtc }: CurrentRound): Ro
 const byYear = (cards: readonly Card[]): Card[] =>
   [...cards].sort((a, b) => a.releaseYear - b.releaseYear);
 
-const byTurnOrder = (players: readonly PlayerDto[]): PlayerDto[] =>
-  [...players].sort((a, b) => a.turnOrder - b.turnOrder);
+/** The Bot's fixed name, in the client's language (CONTEXT.md "Bot"); the server always sends "Cronobot". */
+export const BOT_NAME = $localize`Cronobot`;
+
+/** Seats in turn order, the Bot under its translated name, so every page that names a seat names it right. */
+const seatsInTurnOrder = (players: readonly PlayerDto[]): PlayerDto[] =>
+  players
+    .map((p) => (p.isBot ? { ...p, displayName: BOT_NAME } : p))
+    .sort((a, b) => a.turnOrder - b.turnOrder);
 
 /**
  * The client's projection of the game (spec §7.4): the server wins every disagreement. It adapts the
@@ -185,7 +191,7 @@ export class GameStore {
     on(this.hub.on('PlayerReadyChanged'), (e) => this.patchPlayer(e.playerId, { isReady: e.ready }));
 
     on(this.hub.on('GameStarted'), (e) => {
-      this._players.set(byTurnOrder(e.players));
+      this._players.set(seatsInTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
       this._hostPlayerId.set(e.hostPlayerId);
       this._timelines.set(Object.fromEntries(e.startingCards.map((s) => [s.playerId, [s.card]])));
@@ -255,7 +261,7 @@ export class GameStore {
       // already follows is not undone by one; that would be a missed ReturnedToLobby, whose seats are new.
       const lobby = e.timelines.length === 0;
       if (lobby && this._gameStarted()) return;
-      this._players.set(byTurnOrder(e.players));
+      this._players.set(seatsInTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
       this._hostPlayerId.set(e.hostPlayerId);
       this._audioMode.set(e.audioMode);
@@ -306,7 +312,7 @@ export class GameStore {
    */
   applyJoin(joined: JoinRoomResponse): void {
     this._mySeatId.set(joined.playerId);
-    this._players.set(byTurnOrder(joined.players));
+    this._players.set(seatsInTurnOrder(joined.players));
     this._hostPlayerId.set(joined.hostPlayerId);
     this._audioMode.set(joined.audioMode);
     this._deckId.set(joined.deckId);
@@ -423,7 +429,7 @@ export class GameStore {
   }
 
   private upsertPlayer(player: PlayerDto): void {
-    this._players.update((ps) => byTurnOrder([...ps.filter((p) => p.playerId !== player.playerId), player]));
+    this._players.update((ps) => seatsInTurnOrder([...ps.filter((p) => p.playerId !== player.playerId), player]));
   }
 
   private patchPlayer(playerId: PlayerId, patch: Partial<PlayerDto>): void {

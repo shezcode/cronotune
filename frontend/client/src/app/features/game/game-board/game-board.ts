@@ -133,6 +133,9 @@ const RESULTS_DELAY_MS = 3000;
         @for (p of store.players(); track p.playerId) {
           <li [class.offline]="!p.isConnected">
             <strong>{{ p.displayName }}</strong>
+            @if (p.isBot) {
+              <span appBadge tone="lime" data-testid="bot-badge" i18n>Bot</span>
+            }
             <span appBadge tone="cyan" i18n>{{ store.timelineOf(p.playerId).length }} cards</span>
             <span>{{ store.tokensOf(p.playerId) }} 🪙</span>
             @if (!p.isConnected) {

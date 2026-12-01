@@ -164,6 +164,19 @@ describe('Lobby', () => {
     });
   });
 
+  it('marks the Bot with a "Bot" badge and its translated name, and lets the Host start against it alone', async () => {
+    const { el, store, settle } = await setup();
+    seat(store, [player('me', 0, { isReady: true }), player('bot', 1, { displayName: 'Cronobot', isBot: true, isReady: true })], 'me');
+    await settle();
+
+    const seats = [...el.querySelectorAll('[data-testid="player"]')];
+    expect(seats[0].querySelector('[data-testid="bot-badge"]')).toBeNull();
+    expect(seats[1].querySelector('[data-testid="bot-badge"]')?.textContent?.trim()).toBe('Bot');
+    expect(seats[1].textContent).toContain('Cronobot');
+    expect(seats[1].textContent).not.toContain('offline');
+    expect(store.canStart()).toBe(true);
+  });
+
   it('offers the name editor only for my own seat', async () => {
     const { store, el, settle } = await setup();
     seat(store, [player('me', 0), player('ann', 1)], 'me');

@@ -336,7 +336,8 @@ public sealed class GameCoordinator(
                 return [new GameError(GameErrorCodes.NotEnoughPlayers, $"A game needs at least {MinimumPlayers} players.")];
             }
 
-            if (players.Any(player => !player.IsConnected || !player.IsReady))
+            // The Bot never connects but is always there to play (ADR-0012).
+            if (players.Any(player => !(player.IsConnected || player.IsBot) || !player.IsReady))
             {
                 return [new GameError(GameErrorCodes.PlayersNotReady, "Every player must be connected and ready.")];
             }
@@ -690,7 +691,7 @@ public sealed class GameCoordinator(
                 var expired = session.ExpiredUnattachedSeats(now).Union(session.ExpiredDisconnectedSeats(now))
                     .OrderBy(seat => seat.TurnOrder).ToList();
                 var closingLobby = action == DeadlineAction.RemoveLobby;
-                if (closingLobby || (expired.Count > 0 && expired.Count == session.Players.Count))
+                if (closingLobby || (expired.Count > 0 && expired.Count == session.Players.Count(player => !player.IsBot)))
                 {
                     // Persist first: a failed audit write leaves the live lobby available for a retry.
                     await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
@@ -798,8 +799,9 @@ public sealed class GameCoordinator(
         return [new GameError(GameErrorCodes.StartFailed, "The game could not be started. Try again.")];
     }
 
+    // Clients see the Bot as connected: it is always there to play, though the server's rules never count it.
     private static SeatSnapshot Snapshot(GamePlayer player) =>
-        new(player.Id, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady);
+        new(player.Id, player.DisplayName, player.TurnOrder, player.IsConnected || player.IsBot, player.IsReady, player.IsBot);
 
     // Copy live truth while the room is locked. Only owned card faces may appear in this event. In the lobby nobody
     // owns a card yet, so the timelines are empty.
@@ -828,7 +830,8 @@ public sealed class GameCoordinator(
             session.TurnDurationSeconds,
             session.TargetCards,
             // An ended game is not paused, whatever it was when it ended.
-            session.IsInProgress ? session.PausedAt : null);
+            session.IsInProgress ? session.PausedAt : null,
+            session.IsSolo);
     }
 
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the
@@ -868,7 +871,8 @@ public sealed class GameCoordinator(
     {
         // Last-seat departures and timed expiry share the same audit write. Keep the seat and room
         // intact on failure, so a later departure or scanner pass can retry.
-        if (!session.IsRemoved && session.Players.Count == 1)
+        // A Bot left alone has nobody to play against.
+        if (!session.IsRemoved && session.Players.Count(player => !player.IsBot) == 1)
         {
             await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
             sessions.Remove(session.RoomCode);

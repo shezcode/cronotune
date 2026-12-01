@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { Badge } from '../../shared/ui/badge/badge';
 import { Button } from '../../shared/ui/button/button';
 import { Panel } from '../../shared/ui/panel/panel';
 import { AudioMode, DeckDto } from '../../core/api/contract';
@@ -40,7 +41,7 @@ const COPIED_MS = 1500;
 
 @Component({
   selector: 'app-lobby',
-  imports: [Button, LobbyHeader, Panel, PlayerNameEditor],
+  imports: [Badge, Button, LobbyHeader, Panel, PlayerNameEditor],
   styleUrl: './lobby.css',
   host: { '(document:mousedown)': 'closeDeckIfOutside($event)' },
   template: `
@@ -283,6 +284,9 @@ const COPIED_MS = 1500;
                       </span>
                       @if (p.playerId === store.host()) {
                         <span class="eyebrow" i18n>Host</span>
+                      }
+                      @if (p.isBot) {
+                        <span appBadge tone="lime" data-testid="bot-badge" i18n>Bot</span>
                       }
                       @if (!p.isConnected) {
                         <span class="eyebrow" i18n>(offline)</span>
