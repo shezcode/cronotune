@@ -16,13 +16,15 @@ public sealed partial class GameCoordinatorTests
     private readonly FakeStoredSessions _storedSessions = new();
     private readonly RecordingPublisher _publisher = new();
     private readonly FakeAudio _audio = new();
+    private readonly PinnedRandom _random = new();
     private readonly GameCoordinator _coordinator;
 
     public GameCoordinatorTests()
     {
         _registry = new GameSessionRegistry(_time);
         _coordinator = new GameCoordinator(
-            _registry, _decks, _storedSessions, new StubResults(), _publisher, _audio, _time, NullLogger<GameCoordinator>.Instance);
+            _registry, _decks, _storedSessions, new StubResults(), _publisher, _audio, _time, NullLogger<GameCoordinator>.Instance,
+            random: _random);
         _decks.Playable.AddRange(Enumerable.Range(1970, 30).Select(TrackFrom));
     }
 
@@ -1377,5 +1379,17 @@ public sealed partial class GameCoordinatorTests
     {
         public Task SaveResultsAsync(Guid sessionId, IReadOnlyCollection<FinalStanding> standings,
             CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    // Random with the Bot's choices pinned: its wait at either end of its range, and the gap it places in.
+    private sealed class PinnedRandom : Random
+    {
+        public bool WaitAtUpperEnd { get; set; }
+
+        public int Gap { get; set; }
+
+        public override int Next(int minValue, int maxValue) => WaitAtUpperEnd ? maxValue - 1 : minValue;
+
+        public override int Next(int maxValue) => Gap;
     }
 }

@@ -207,6 +207,9 @@ public sealed class GameSession
     // a turn begins: the pick is on the timeline, which a skip does not change, so it outlives a skip.
     public YearInterval? PendingPlacement { get; set; }
 
+    // When the Bot places during its Turn; null on a person's Turn. Only read while the Turn clock runs.
+    public DateTimeOffset? BotMoveAt { get; set; }
+
     public bool HasGuessedCurrentTrack { get; set; }
 
     // The pending award: whether the guess on CurrentTrack was right. The token is granted, cap permitting, only when

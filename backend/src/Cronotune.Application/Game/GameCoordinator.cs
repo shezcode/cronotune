@@ -19,7 +19,8 @@ public sealed class GameCoordinator(
     IAudioTokenIssuer audio,
     TimeProvider time,
     ILogger<GameCoordinator> logger,
-    DevModeSettings? devMode = null)
+    DevModeSettings? devMode = null,
+    Random? random = null)
 {
     public const int MinimumPlayers = 2;
 
@@ -37,6 +38,8 @@ public sealed class GameCoordinator(
     private static readonly GameError Paused = new(GameErrorCodes.GamePaused, "The host has paused the game.");
 
     private readonly RoundStateMachine _rounds = new(time);
+
+    private readonly Random _random = random ?? Random.Shared;
 
     // Attaches the caller's connection to the seat REST join gave their identity. A seat already attached elsewhere
     // is taken over: the old connection is told SeatTakenOver and can no longer act for it.
@@ -60,6 +63,7 @@ public sealed class GameCoordinator(
             {
                 session.CurrentAudioToken = await audio.IssueAsync(session.CurrentTrack.DeezerId, session.RoundId!.Value,
                     session.Id, cancellationToken);
+                ScheduleBotMove(session);
             }
             List<GameEvent> events = [];
             if (session.Phase == GamePhase.Lobby)
@@ -607,6 +611,7 @@ public sealed class GameCoordinator(
             }
 
             var events = await WithAudioAsync(session, [new GameResumed()], cancellationToken);
+            ScheduleBotMove(session);
             return [.. events, new DeadlineChanged(session.Resume(time.GetUtcNow()))];
         }, cancellationToken);
 
@@ -726,6 +731,10 @@ public sealed class GameCoordinator(
             {
                 DeadlineAction.BeginTurn => [_rounds.BeginTurn(session)],
                 DeadlineAction.AutoSubmit => AutoPlace(session),
+                // A held clock (Pause, Empty game) holds the Bot too.
+                _ when session.Phase == GamePhase.AwaitingPlacement && session.PhaseDeadline is not null
+                    && session.BotMoveAt <= time.GetUtcNow() && session.FindSeat(session.ActivePlayerId!.Value)!.IsBot
+                    => AutoPlace(session),
                 _ => NoEvents,
             };
             return await CompleteAndPublishAsync(session, null, events, cancellationToken);
@@ -786,12 +795,24 @@ public sealed class GameCoordinator(
 
     private IReadOnlyList<GameEvent> AutoPlace(GameSession session)
     {
-        // The player's unconfirmed pick if they made one (legal when made, and the timeline cannot change during the
-        // turn), otherwise after the latest card.
+        // The Bot guesses a gap uniformly (ADR-0012). A person's unconfirmed pick if they made one (legal when made,
+        // and the timeline cannot change during the turn), otherwise after the latest card.
         var active = session.FindSeat(session.ActivePlayerId!.Value)!;
+        if (active.IsBot)
+        {
+            var gaps = active.Timeline.PlacementIntervals();
+            return ResolvePlacement(session, active, gaps[_random.Next(gaps.Count)]);
+        }
         return ResolvePlacement(session, active, session.PendingPlacement
             ?? new YearInterval(active.Timeline.Cards.LastOrDefault()?.ReleaseYear, null));
     }
+
+    // CONTEXT.md "Bot": it moves 10–15 s after its preview is ready, so every start of its Turn clock draws a fresh
+    // wait. A Resume can leave under 15 s on the clock; then the deadline places for it first, the same way.
+    private void ScheduleBotMove(GameSession session) =>
+        session.BotMoveAt = session.FindSeat(session.ActivePlayerId!.Value)!.IsBot
+            ? time.GetUtcNow() + TimeSpan.FromMilliseconds(_random.Next(10_000, 15_001))
+            : null;
 
     private IReadOnlyList<GameEvent> StartFailed(Exception exception, GameSession session)
     {
@@ -958,6 +979,7 @@ public sealed class GameCoordinator(
     {
         var deadline = time.GetUtcNow() + session.TurnDuration;
         session.PhaseDeadline = deadline;
+        ScheduleBotMove(session);
         return deadline;
     }
 
