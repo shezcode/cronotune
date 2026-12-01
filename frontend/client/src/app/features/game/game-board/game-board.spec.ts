@@ -743,6 +743,26 @@ describe('GameBoard', () => {
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
+  it('leaving a Solo game gives it up with LeaveRoom first, so the server ends it and removes the room', async () => {
+    const { el, hub, emit, navigate, settle } = await setup();
+    emit('GameStarted', {
+      players: [player('me', 0), { ...player('bot', 1), isBot: true }],
+      turnOrder: ['me', 'bot'],
+      hostPlayerId: 'me',
+      startingCards: [],
+    });
+    await settle();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="menu-toggle"]')!.click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="leave"]')!.click();
+    await settle();
+
+    expect(hub.leaveRoom).toHaveBeenCalledOnce();
+    expect(hub.leaveRoom.mock.invocationCallOrder[0]).toBeLessThan(hub.disconnect.mock.invocationCallOrder[0]);
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
   it('leaving a paused game still goes when LeaveRoom fails', async () => {
     const { el, hub, emit, navigate, settle, startGame } = await setup();
     hub.leaveRoom.mockRejectedValue(new Error('socket down'));
