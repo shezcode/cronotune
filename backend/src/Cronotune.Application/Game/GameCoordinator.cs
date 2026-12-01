@@ -19,7 +19,8 @@ public sealed class GameCoordinator(
     IAudioTokenIssuer audio,
     TimeProvider time,
     ILogger<GameCoordinator> logger,
-    DevModeSettings? devMode = null)
+    DevModeSettings? devMode = null,
+    Random? random = null)
 {
     public const int MinimumPlayers = 2;
 
@@ -37,6 +38,8 @@ public sealed class GameCoordinator(
     private static readonly GameError Paused = new(GameErrorCodes.GamePaused, "The host has paused the game.");
 
     private readonly RoundStateMachine _rounds = new(time);
+
+    private readonly Random _random = random ?? Random.Shared;
 
     // Attaches the caller's connection to the seat REST join gave their identity. A seat already attached elsewhere
     // is taken over: the old connection is told SeatTakenOver and can no longer act for it.
@@ -60,6 +63,7 @@ public sealed class GameCoordinator(
             {
                 session.CurrentAudioToken = await audio.IssueAsync(session.CurrentTrack.DeezerId, session.RoundId!.Value,
                     session.Id, cancellationToken);
+                ScheduleBotMove(session);
             }
             List<GameEvent> events = [];
             if (session.Phase == GamePhase.Lobby)
@@ -156,6 +160,13 @@ public sealed class GameCoordinator(
             {
                 return Task.FromResult<IReadOnlyList<GameEvent>>(
                     [new GameError(GameErrorCodes.NotHost, "Only the host can change the audio mode.")]);
+            }
+
+            // One person on one device: a Solo game is always AllDevices (CONTEXT.md "Solo game").
+            if (session.IsSolo && mode != AudioMode.AllDevices)
+            {
+                return Task.FromResult<IReadOnlyList<GameEvent>>(
+                    [new GameError(GameErrorCodes.InvalidAudioMode, "A Solo game plays on all devices.")]);
             }
 
             if (session.AudioMode == mode)
@@ -255,10 +266,20 @@ public sealed class GameCoordinator(
         var left = false;
         var events = await AsSeatAsync(caller, async (session, seat) =>
         {
-            if (session.IsPaused && session.IsInProgress)
+            // A Solo game follows its one person: their leaving abandons it, and the room goes once it has completed.
+            if ((session.IsPaused || session.IsSolo) && session.IsInProgress)
             {
                 left = true;
                 return RemoveFromGame(session, [seat]);
+            }
+
+            // Its game is over and its audit row final, so nobody is left for the room to wait on.
+            if (session.IsSolo && session.Phase is (GamePhase.Ended or GamePhase.Abandoned)
+                && session.PendingCompletion is null)
+            {
+                left = true;
+                sessions.Remove(session.RoomCode);
+                return [new PlayerLeft(seat.Id)];
             }
 
             if (session.Phase != GamePhase.Lobby)
@@ -336,7 +357,8 @@ public sealed class GameCoordinator(
                 return [new GameError(GameErrorCodes.NotEnoughPlayers, $"A game needs at least {MinimumPlayers} players.")];
             }
 
-            if (players.Any(player => !player.IsConnected || !player.IsReady))
+            // The Bot never connects but is always there to play (ADR-0012).
+            if (players.Any(player => !(player.IsConnected || player.IsBot) || !player.IsReady))
             {
                 return [new GameError(GameErrorCodes.PlayersNotReady, "Every player must be connected and ready.")];
             }
@@ -606,6 +628,7 @@ public sealed class GameCoordinator(
             }
 
             var events = await WithAudioAsync(session, [new GameResumed()], cancellationToken);
+            ScheduleBotMove(session);
             return [.. events, new DeadlineChanged(session.Resume(time.GetUtcNow()))];
         }, cancellationToken);
 
@@ -690,7 +713,7 @@ public sealed class GameCoordinator(
                 var expired = session.ExpiredUnattachedSeats(now).Union(session.ExpiredDisconnectedSeats(now))
                     .OrderBy(seat => seat.TurnOrder).ToList();
                 var closingLobby = action == DeadlineAction.RemoveLobby;
-                if (closingLobby || (expired.Count > 0 && expired.Count == session.Players.Count))
+                if (closingLobby || (expired.Count > 0 && expired.Count == session.Players.Count(player => !player.IsBot)))
                 {
                     // Persist first: a failed audit write leaves the live lobby available for a retry.
                     await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
@@ -725,6 +748,10 @@ public sealed class GameCoordinator(
             {
                 DeadlineAction.BeginTurn => [_rounds.BeginTurn(session)],
                 DeadlineAction.AutoSubmit => AutoPlace(session),
+                // A held clock (Pause, Empty game) holds the Bot too.
+                _ when session.Phase == GamePhase.AwaitingPlacement && session.PhaseDeadline is not null
+                    && session.BotMoveAt <= time.GetUtcNow() && session.FindSeat(session.ActivePlayerId!.Value)!.IsBot
+                    => AutoPlace(session),
                 _ => NoEvents,
             };
             return await CompleteAndPublishAsync(session, null, events, cancellationToken);
@@ -785,12 +812,24 @@ public sealed class GameCoordinator(
 
     private IReadOnlyList<GameEvent> AutoPlace(GameSession session)
     {
-        // The player's unconfirmed pick if they made one (legal when made, and the timeline cannot change during the
-        // turn), otherwise after the latest card.
+        // The Bot guesses a gap uniformly (ADR-0012). A person's unconfirmed pick if they made one (legal when made,
+        // and the timeline cannot change during the turn), otherwise after the latest card.
         var active = session.FindSeat(session.ActivePlayerId!.Value)!;
+        if (active.IsBot)
+        {
+            var gaps = active.Timeline.PlacementIntervals();
+            return ResolvePlacement(session, active, gaps[_random.Next(gaps.Count)]);
+        }
         return ResolvePlacement(session, active, session.PendingPlacement
             ?? new YearInterval(active.Timeline.Cards.LastOrDefault()?.ReleaseYear, null));
     }
+
+    // CONTEXT.md "Bot": it moves 10–15 s after its preview is ready, so every start of its Turn clock draws a fresh
+    // wait. A Resume can leave under 15 s on the clock; then the deadline places for it first, the same way.
+    private void ScheduleBotMove(GameSession session) =>
+        session.BotMoveAt = session.FindSeat(session.ActivePlayerId!.Value)!.IsBot
+            ? time.GetUtcNow() + TimeSpan.FromMilliseconds(_random.Next(10_000, 15_001))
+            : null;
 
     private IReadOnlyList<GameEvent> StartFailed(Exception exception, GameSession session)
     {
@@ -798,8 +837,9 @@ public sealed class GameCoordinator(
         return [new GameError(GameErrorCodes.StartFailed, "The game could not be started. Try again.")];
     }
 
+    // Clients see the Bot as connected: it is always there to play, though the server's rules never count it.
     private static SeatSnapshot Snapshot(GamePlayer player) =>
-        new(player.Id, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady);
+        new(player.Id, player.DisplayName, player.TurnOrder, player.IsConnected || player.IsBot, player.IsReady, player.IsBot);
 
     // Copy live truth while the room is locked. Only owned card faces may appear in this event. In the lobby nobody
     // owns a card yet, so the timelines are empty.
@@ -828,7 +868,8 @@ public sealed class GameCoordinator(
             session.TurnDurationSeconds,
             session.TargetCards,
             // An ended game is not paused, whatever it was when it ended.
-            session.IsInProgress ? session.PausedAt : null);
+            session.IsInProgress ? session.PausedAt : null,
+            session.IsSolo);
     }
 
     // Runs work for the caller's seat under the room's lock, after checking the room and seat still exist and the
@@ -868,7 +909,8 @@ public sealed class GameCoordinator(
     {
         // Last-seat departures and timed expiry share the same audit write. Keep the seat and room
         // intact on failure, so a later departure or scanner pass can retry.
-        if (!session.IsRemoved && session.Players.Count == 1)
+        // A Bot left alone has nobody to play against.
+        if (!session.IsRemoved && session.Players.Count(player => !player.IsBot) == 1)
         {
             await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
             sessions.Remove(session.RoomCode);
@@ -919,6 +961,11 @@ public sealed class GameCoordinator(
                 {
                     await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
                 }
+                else if (session.IsSolo)
+                {
+                    // A Solo game doesn't count (ADR-0012): no Final standings, no stats, no match history.
+                    await storedSessions.MarkFinishedWithoutResultsAsync(session.Id, time.GetUtcNow(), cancellationToken);
+                }
                 else
                 {
                     await results.SaveResultsAsync(session.Id, ended.FinalStandings.Select(standing =>
@@ -954,6 +1001,7 @@ public sealed class GameCoordinator(
     {
         var deadline = time.GetUtcNow() + session.TurnDuration;
         session.PhaseDeadline = deadline;
+        ScheduleBotMove(session);
         return deadline;
     }
 

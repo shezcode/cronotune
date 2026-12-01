@@ -70,6 +70,28 @@ public class GameSessionRepositoryTests(TestDatabase database) : IClassFixture<T
         Assert.Equal(GameStatus.Lobby, (await context.GameSessions.SingleAsync(row => row.Id == other.Id)).Status);
     }
 
+    // A Solo game doesn't count (ADR-0012): its row closes so the room can play again, but nothing reaches
+    // game_results or user_stats, which is all a profile's match history and stats read.
+    [Fact]
+    public async Task MarkFinishedWithoutResults_ClosesTheRow_AndLeavesResultsAndStatsUntouched()
+    {
+        var session = await CreateStoredSessionAsync();
+        var userId = Guid.NewGuid();
+        Assert.True(session.TrySeat(userId, isGuest: false, "Ada", out _));
+        await CreateUserAsync(userId);
+        await UsingRepositoryAsync(sessions => sessions.StartAsync(session, session.Players, StartedAt));
+        var finishedAt = StartedAt.AddMinutes(20);
+
+        await UsingRepositoryAsync(sessions => sessions.MarkFinishedWithoutResultsAsync(session.Id, finishedAt));
+        await UsingRepositoryAsync(sessions => sessions.CreateNextAsync(session, Guid.NewGuid()));
+
+        await using var context = database.CreateDbContext();
+        var stored = await context.GameSessions.SingleAsync(row => row.Id == session.Id);
+        Assert.Equal((GameStatus.Finished, (DateTime?)finishedAt.UtcDateTime), (stored.Status, stored.FinishedAt));
+        Assert.False(await context.GameResults.AnyAsync(row => row.SessionId == session.Id));
+        Assert.False(await context.UserStats.AnyAsync(row => row.UserId == userId));
+    }
+
     [Fact]
     public async Task CreateNext_SharesTheRoomCodeWithTheGameItFollows_ButOnlyOneGamePerCodeIsOpen()
     {

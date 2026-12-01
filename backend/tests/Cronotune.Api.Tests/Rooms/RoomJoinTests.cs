@@ -145,6 +145,51 @@ public sealed class RoomJoinTests : IClassFixture<TestDatabase>, IDisposable
         Assert.Equal(Enumerable.Range(0, 8), turnOrders);
     }
 
+    [Fact]
+    public async Task SoloRoom_AGuestCreatesIt_AndJoiningSeatsTheBotAfterThem()
+    {
+        var creator = await NewGuestAsync();
+        var deck = await AddDeckAsync();
+        var created = await creator.Client.PostAsJsonAsync("/api/rooms", new { deckId = deck.Id, solo = true });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var code = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("roomCode").GetString()!;
+
+        var body = await (await creator.Client.PostAsync($"/api/rooms/{code}/join", content: null))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(body.GetProperty("isSolo").GetBoolean());
+        var players = body.GetProperty("players").EnumerateArray().ToList();
+        Assert.Equal(2, players.Count);
+        Assert.Equal(body.GetProperty("playerId").GetGuid(), players[0].GetProperty("playerId").GetGuid());
+        Assert.False(players[0].GetProperty("isBot").GetBoolean());
+        Assert.True(players[1].GetProperty("isBot").GetBoolean());
+        Assert.Equal(GameSession.BotDisplayName, players[1].GetProperty("displayName").GetString());
+        var lobby = await creator.Client.GetFromJsonAsync<JsonElement>($"/api/rooms/{code}");
+        Assert.True(lobby.GetProperty("isSolo").GetBoolean());
+    }
+
+    [Fact]
+    public async Task SoloRoom_JoiningAsAnotherIdentity_IsRefusedWithAGameError_WhileTheCreatorKeepsTheirSeat()
+    {
+        var creator = await NewGuestAsync();
+        var stranger = await NewGuestAsync();
+        var deck = await AddDeckAsync();
+        var code = (await (await creator.Client.PostAsJsonAsync("/api/rooms", new { deckId = deck.Id, solo = true }))
+            .Content.ReadFromJsonAsync<JsonElement>()).GetProperty("roomCode").GetString()!;
+        var first = await (await creator.Client.PostAsync($"/api/rooms/{code}/join", content: null))
+            .Content.ReadFromJsonAsync<JsonElement>();
+
+        var refused = await stranger.Client.PostAsync($"/api/rooms/{code}/join", content: null);
+        var again = await creator.Client.PostAsync($"/api/rooms/{code}/join", content: null);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal(GameErrorCodes.SoloGame,
+            (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(first.GetProperty("playerId").GetGuid(),
+            (await again.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("playerId").GetGuid());
+    }
+
     private static RoomCode RoomCodeOf(string code)
     {
         Assert.True(RoomCode.TryParse(code, out var roomCode));
@@ -168,7 +213,7 @@ public sealed class RoomJoinTests : IClassFixture<TestDatabase>, IDisposable
         var mine = players[1];
         Assert.Equal(body.GetProperty("playerId").GetGuid(), mine.GetProperty("playerId").GetGuid());
         Assert.Equal(
-            ["displayName", "isConnected", "isReady", "playerId", "turnOrder"],
+            ["displayName", "isBot", "isConnected", "isReady", "playerId", "turnOrder"],
             mine.EnumerateObject().Select(property => property.Name).Order().ToArray());
         Assert.Equal((guest.DisplayName, 1, false, false),
             (mine.GetProperty("displayName").GetString(), mine.GetProperty("turnOrder").GetInt32(),
@@ -320,7 +365,8 @@ public sealed class RoomJoinTests : IClassFixture<TestDatabase>, IDisposable
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(
-            ["audioMode", "deck", "hostPlayerId", "players", "roomCode", "sessionId", "status", "targetCards", "turnDurationSeconds"],
+            ["audioMode", "deck", "hostPlayerId", "isSolo", "players", "roomCode", "sessionId", "status", "targetCards",
+                "turnDurationSeconds"],
             body.EnumerateObject().Select(property => property.Name).Order().ToArray());
         Assert.Equal((code, sessionId, "Lobby", 10),
             (body.GetProperty("roomCode").GetString(), body.GetProperty("sessionId").GetGuid(),

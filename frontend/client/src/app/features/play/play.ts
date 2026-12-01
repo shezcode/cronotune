@@ -16,7 +16,8 @@ import { form, FormField, FormRoot, TreeValidationResult, validate } from '@angu
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { RoomsApi } from '../../core/api/rooms.api';
-import { RoomCode } from '../../core/api/contract';
+import { GameErrorCode, RoomCode } from '../../core/api/contract';
+import { gameErrorMessage } from '../../core/api/game-error-message';
 import { RoomSession } from '../../state/room-session';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
@@ -205,11 +206,13 @@ export class Play implements OnInit {
           fieldTree: this.joinForm.code,
         };
       }
-      // The server's 409 has no body to tell "full" from "started", so both get one message.
+      // A full or started room's 409 has no body, so both get one message; a Solo game's names itself.
       this.joinError.set(
-        e instanceof HttpErrorResponse && e.status === 409
-          ? ROOM_UNAVAILABLE
-          : SOMETHING_WENT_WRONG,
+        !(e instanceof HttpErrorResponse && e.status === 409)
+          ? SOMETHING_WENT_WRONG
+          : e.error?.code === GameErrorCode.SoloGame
+            ? gameErrorMessage(GameErrorCode.SoloGame)
+            : ROOM_UNAVAILABLE,
       );
     }
     return null;

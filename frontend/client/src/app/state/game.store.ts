@@ -44,8 +44,14 @@ const roundOf = ({ activePlayerId, roundNumber, deadlineUtc }: CurrentRound): Ro
 const byYear = (cards: readonly Card[]): Card[] =>
   [...cards].sort((a, b) => a.releaseYear - b.releaseYear);
 
-const byTurnOrder = (players: readonly PlayerDto[]): PlayerDto[] =>
-  [...players].sort((a, b) => a.turnOrder - b.turnOrder);
+/** The Bot's fixed name, in the client's language (CONTEXT.md "Bot"); the server always sends "Cronobot". */
+export const BOT_NAME = $localize`Cronobot`;
+
+/** Seats in turn order, the Bot under its translated name, so every page that names a seat names it right. */
+const seatsInTurnOrder = (players: readonly PlayerDto[]): PlayerDto[] =>
+  players
+    .map((p) => (p.isBot ? { ...p, displayName: BOT_NAME } : p))
+    .sort((a, b) => a.turnOrder - b.turnOrder);
 
 /**
  * The client's projection of the game (spec §7.4): the server wins every disagreement. It adapts the
@@ -72,6 +78,7 @@ export class GameStore {
   private readonly _deckId = signal<string | null>(null);
   private readonly _turnDurationSeconds = signal(DEFAULT_TURN_DURATION_SECONDS);
   private readonly _targetCards = signal(DEFAULT_TARGET_CARDS);
+  private readonly _isSolo = signal(false);
   private readonly _skipped = signal(false);
   private readonly _guessSubmitted = signal(false);
   private readonly _placement = signal<PlacementLockedEvent | null>(null);
@@ -94,6 +101,8 @@ export class GameStore {
   readonly turnDurationSeconds = this._turnDurationSeconds.asReadonly();
   /** Cards that win the game: a lobby setting of the host's. */
   readonly targetCards = this._targetCards.asReadonly();
+  /** One person against a Bot (ADR-0012): the Lobby hides what only matters to a group. */
+  readonly isSolo = this._isSolo.asReadonly();
   readonly skippedThisTurn = this._skipped.asReadonly();
   /** I already guessed this track. The server takes one per track and a snapshot does not say (Gate D). */
   readonly guessSubmitted = this._guessSubmitted.asReadonly();
@@ -185,7 +194,7 @@ export class GameStore {
     on(this.hub.on('PlayerReadyChanged'), (e) => this.patchPlayer(e.playerId, { isReady: e.ready }));
 
     on(this.hub.on('GameStarted'), (e) => {
-      this._players.set(byTurnOrder(e.players));
+      this._players.set(seatsInTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
       this._hostPlayerId.set(e.hostPlayerId);
       this._timelines.set(Object.fromEntries(e.startingCards.map((s) => [s.playerId, [s.card]])));
@@ -255,13 +264,14 @@ export class GameStore {
       // already follows is not undone by one; that would be a missed ReturnedToLobby, whose seats are new.
       const lobby = e.timelines.length === 0;
       if (lobby && this._gameStarted()) return;
-      this._players.set(byTurnOrder(e.players));
+      this._players.set(seatsInTurnOrder(e.players));
       this._turnOrder.set(e.turnOrder);
       this._hostPlayerId.set(e.hostPlayerId);
       this._audioMode.set(e.audioMode);
       this._deckId.set(e.deckId);
       this._turnDurationSeconds.set(e.turnDurationSeconds);
       this._targetCards.set(e.targetCards);
+      this._isSolo.set(e.isSolo ?? false);
       if (lobby) return;
       this._tokens.set({ ...e.tokens });
       this._timelines.set(Object.fromEntries(e.timelines.map((t) => [t.playerId, byYear(t.cards)])));
@@ -306,12 +316,13 @@ export class GameStore {
    */
   applyJoin(joined: JoinRoomResponse): void {
     this._mySeatId.set(joined.playerId);
-    this._players.set(byTurnOrder(joined.players));
+    this._players.set(seatsInTurnOrder(joined.players));
     this._hostPlayerId.set(joined.hostPlayerId);
     this._audioMode.set(joined.audioMode);
     this._deckId.set(joined.deckId);
     this._turnDurationSeconds.set(joined.turnDurationSeconds);
     this._targetCards.set(joined.targetCards);
+    this._isSolo.set(joined.isSolo ?? false);
   }
 
   /**
@@ -343,7 +354,9 @@ export class GameStore {
 
   /** The room went back to the lobby: forget the game and my seat, which the lobby's REST join replaces. */
   noteReturnedToLobby(): void {
+    const isSolo = this._isSolo(); // the room stays Solo across Return to Lobby (CONTEXT.md "Solo game")
     this.reset();
+    this._isSolo.set(isSolo);
     this._returnedToLobby.set(true);
   }
 
@@ -365,6 +378,7 @@ export class GameStore {
     this._deckId.set(null);
     this._turnDurationSeconds.set(DEFAULT_TURN_DURATION_SECONDS);
     this._targetCards.set(DEFAULT_TARGET_CARDS);
+    this._isSolo.set(false);
     this.clearTurnMemory();
     this._placement.set(null);
     this._reveal.set(null);
@@ -423,7 +437,7 @@ export class GameStore {
   }
 
   private upsertPlayer(player: PlayerDto): void {
-    this._players.update((ps) => byTurnOrder([...ps.filter((p) => p.playerId !== player.playerId), player]));
+    this._players.update((ps) => seatsInTurnOrder([...ps.filter((p) => p.playerId !== player.playerId), player]));
   }
 
   private patchPlayer(playerId: PlayerId, patch: Partial<PlayerDto>): void {

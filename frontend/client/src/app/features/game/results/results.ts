@@ -175,6 +175,10 @@ export class Results implements OnInit {
   }
 
   protected async home(): Promise<void> {
+    // A Solo room waits for nobody else, so leaving it removes it at once rather than at eviction.
+    if (this.store.players().some((p) => p.isBot)) {
+      await this.hub.leaveRoom().catch(() => undefined);
+    }
     await this.hub.disconnect();
     this.store.reset();
     await this.router.navigate(['/']);

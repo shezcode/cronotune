@@ -36,7 +36,8 @@ public sealed record Audience(AudienceKind Kind, string? ConnectionId = null)
 }
 
 // A seat as clients see it, copied under the lock so the broadcaster never reads live state.
-public sealed record SeatSnapshot(Guid PlayerId, string DisplayName, int TurnOrder, bool IsConnected, bool IsReady);
+public sealed record SeatSnapshot(
+    Guid PlayerId, string DisplayName, int TurnOrder, bool IsConnected, bool IsReady, bool IsBot = false);
 
 // A revealed card. Starting cards are dealt face up; a round's track becomes one only at RoundResolved (spec.md §7.2).
 public sealed record CardFace(string Title, string Artist, int ReleaseYear);
@@ -116,7 +117,8 @@ public sealed record GameState(
     Guid DeckId,
     int TurnDurationSeconds,
     int TargetCards,
-    DateTimeOffset? PausedAtUtc) : GameEvent(Audience.Caller);
+    DateTimeOffset? PausedAtUtc,
+    bool IsSolo = false) : GameEvent(Audience.Caller);
 
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
@@ -159,4 +161,6 @@ public static class GameErrorCodes
     public const string GamePaused = nameof(GamePaused);
     public const string NotPaused = nameof(NotPaused);
     public const string PauseNotAllowed = nameof(PauseNotAllowed);
+    // REST join's 409 body when someone but its creator tries to join a Solo game's room.
+    public const string SoloGame = nameof(SoloGame);
 }

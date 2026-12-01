@@ -334,7 +334,7 @@ public sealed partial class GameHubTests : IClassFixture<TestDatabase>, IAsyncLi
             Assert.Equal(host.PlayerId, started.GetProperty("hostPlayerId").GetGuid());
             Assert.Equal([host.PlayerId, guest.PlayerId], started.GetProperty("turnOrder").EnumerateArray().Select(id => id.GetGuid()));
             Assert.Equal(
-                ["displayName", "isConnected", "isReady", "playerId", "turnOrder"],
+                ["displayName", "isBot", "isConnected", "isReady", "playerId", "turnOrder"],
                 started.GetProperty("players")[0].EnumerateObject().Select(property => property.Name).Order());
             var cards = started.GetProperty("startingCards").EnumerateArray().ToList();
             Assert.Equal([host.PlayerId, guest.PlayerId], cards.Select(card => card.GetProperty("playerId").GetGuid()));

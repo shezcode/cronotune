@@ -1,5 +1,8 @@
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { RoomsApi } from '../../core/api/rooms.api';
+import { AuthService } from '../../core/auth/auth.service';
+import { RoomSession } from '../../state/room-session';
 import { SiteFooter } from '../../shared/site-footer/site-footer';
 import { SiteHeader } from '../../shared/site-header/site-header';
 import { Badge } from '../../shared/ui/badge/badge';
@@ -30,8 +33,23 @@ import { HeroTimeline } from './hero-timeline/hero-timeline';
           </p>
           <div class="buttons">
             <a appButton variant="primary" size="lg" routerLink="/play" i18n>Play now</a>
+            <button
+              type="button"
+              appButton
+              variant="yellow"
+              size="lg"
+              data-testid="try-solo"
+              [disabled]="startingSolo()"
+              (click)="trySolo()"
+              i18n
+            >
+              Try it solo
+            </button>
             <a appButton size="lg" routerLink="/rules" i18n>Game rules</a>
           </div>
+          @if (soloError()) {
+            <p class="alert" role="alert" i18n>✕ Something went wrong. Please try again.</p>
+          }
         </div>
 
         <app-hero-timeline class="hero-visual" />
@@ -86,4 +104,28 @@ import { HeroTimeline } from './hero-timeline/hero-timeline';
     <app-site-footer />
   `,
 })
-export class Landing {}
+export class Landing {
+  private readonly auth = inject(AuthService);
+  private readonly rooms = inject(RoomsApi);
+  private readonly session = inject(RoomSession);
+  private readonly router = inject(Router);
+
+  protected readonly startingSolo = signal(false);
+  protected readonly soloError = signal(false);
+
+  /** A Solo game (CONTEXT.md): the server seats the Bot once we join, so the Lobby opens ready to start. */
+  protected async trySolo(): Promise<void> {
+    this.soloError.set(false);
+    this.startingSolo.set(true);
+    try {
+      await this.auth.ensureSession();
+      const { roomCode } = await this.rooms.createRoom({ solo: true });
+      await this.session.join(roomCode, { fresh: true });
+      await this.router.navigate(['/lobby', roomCode]);
+    } catch {
+      this.soloError.set(true);
+    } finally {
+      this.startingSolo.set(false);
+    }
+  }
+}

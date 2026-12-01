@@ -1,10 +1,26 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Landing } from './landing';
+import { AuthService } from '../../core/auth/auth.service';
+import { RoomsApi } from '../../core/api/rooms.api';
+import { RoomSession } from '../../state/room-session';
 
 describe('Landing', () => {
+  const auth = { ensureSession: vi.fn().mockResolvedValue(undefined), isRegistered: signal(false) };
+  const rooms = { createRoom: vi.fn().mockResolvedValue({ roomCode: 'SOLO12', sessionId: 's' }) };
+  const session = { join: vi.fn().mockResolvedValue(undefined) };
+
   async function render() {
-    TestBed.configureTestingModule({ imports: [Landing], providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      imports: [Landing],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        { provide: RoomsApi, useValue: rooms },
+        { provide: RoomSession, useValue: session },
+      ],
+    });
     const fixture = TestBed.createComponent(Landing);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
@@ -41,5 +57,27 @@ describe('Landing', () => {
     // Players may be on a desktop too, so the copy says devices rather than phones.
     expect(text).not.toMatch(/\bsong\b|\bbonus\b|\b10\b|\bphones?\b/i);
     expect(text).toContain('token');
+  });
+
+  it('"Try it solo" creates a Solo room, joins it and opens its Lobby', async () => {
+    const el = await render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    el.querySelector<HTMLButtonElement>('[data-testid="try-solo"]')!.click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(['/lobby', 'SOLO12']));
+
+    expect(el.querySelector('[data-testid="try-solo"]')?.textContent?.trim()).toBe('Try it solo');
+    expect(auth.ensureSession).toHaveBeenCalled();
+    expect(rooms.createRoom).toHaveBeenCalledWith({ solo: true });
+    expect(session.join).toHaveBeenCalledWith('SOLO12', { fresh: true });
+  });
+
+  it('says so when the Solo room cannot be created', async () => {
+    rooms.createRoom.mockRejectedValueOnce(new Error('429'));
+    const el = await render();
+
+    el.querySelector<HTMLButtonElement>('[data-testid="try-solo"]')!.click();
+
+    await vi.waitFor(() => expect(el.querySelector('[role="alert"]')?.textContent).toContain('Something went wrong'));
   });
 });

@@ -45,7 +45,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub, TimeProvider 
         {
             Players = started.Players.Select(player => new
             {
-                player.PlayerId, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady,
+                player.PlayerId, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady, player.IsBot,
             }),
             started.TurnOrder,
             started.HostPlayerId,
@@ -87,7 +87,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub, TimeProvider 
         {
             Players = state.Players.Select(player => new
             {
-                player.PlayerId, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady,
+                player.PlayerId, player.DisplayName, player.TurnOrder, player.IsConnected, player.IsReady, player.IsBot,
             }),
             state.TurnOrder,
             state.HostPlayerId,
@@ -106,6 +106,7 @@ public sealed class GameEventBroadcaster(IHubContext<GameHub> hub, TimeProvider 
             state.TurnDurationSeconds,
             state.TargetCards,
             state.PausedAtUtc,
+            state.IsSolo,
             ServerNowUtc = time.GetUtcNow(),
         },
         ReturnedToLobby => new { },

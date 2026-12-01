@@ -152,6 +152,21 @@ The choices the host makes in the Lobby that shape a game: Deck, Audio mode, Tur
 Only the Host can change them, only in the Lobby; every player sees the current values, read-only, and they
 are locked once the game starts. They carry over when the room returns to the Lobby for the next game.
 
+**Solo game**:
+A game one person, Guest or Registered user, plays against one Bot, so they can try Cronotune without gathering
+a group. It is played by the same rules as any game, but its room is closed to anyone else, the person is
+always its Host and always takes the first Turn, its Audio mode is fixed to `AllDevices`, and Return to Lobby
+keeps the Bot. It does not count: it writes nothing to the Audit trail and leaves a Registered user's stats untouched.
+_Avoid_: "demo" (it is the real game, not a cut-down one); confusing it with Dev mode, which exists only in
+Development.
+
+**Bot**:
+A Seat the server plays itself, with no person behind it. On its Turn it lets 10–15 seconds of the preview
+play, then places the Track in one of its Timeline's gaps at random; it never names a Track, so it never earns
+or spends Tokens. A Bot never counts as connected and is never Host, so it cannot keep a game going by
+itself: a Solo game whose person is away is an Empty game, and one they leave is over.
+_Avoid_: "AI", "CPU", "AI player" — it promises no skill.
+
 ## State & identity
 
 **Live truth**:

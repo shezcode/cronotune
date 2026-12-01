@@ -40,8 +40,11 @@ export interface PlayerDto {
   playerId: PlayerId;
   displayName: string;
   turnOrder: number;
+  /** Always true for a Bot: it is always there to play, though it never holds a connection. */
   isConnected: boolean;
   isReady: boolean;
+  /** A Seat the server plays itself (CONTEXT.md "Bot"). Clients show their own translation of its name. */
+  isBot?: boolean;
 }
 
 // ---------------------------------------------------------------- REST §6
@@ -99,6 +102,8 @@ export interface CreateRoomRequest {
   deckId?: string;
   /** Left out by the client: the host sets Target cards in the lobby. The server defaults it to 10. */
   targetCards?: number;
+  /** A Solo game (CONTEXT.md): the Bot is seated once the creator joins, and nobody else can join. */
+  solo?: boolean;
 }
 
 /** `POST /api/rooms` answers 201 with this body. It carries no playerId: the creator then joins. */
@@ -126,6 +131,7 @@ export interface JoinRoomResponse {
   turnDurationSeconds: number;
   /** Cards that win the game; the host changes it in the lobby with `SetTargetCards`. */
   targetCards: number;
+  isSolo?: boolean;
 }
 
 /** `GET /api/rooms/{code}`: readable without a seat. */
@@ -139,6 +145,7 @@ export interface LobbyStateResponse {
   audioMode: AudioMode;
   hostPlayerId: PlayerId | null;
   players: PlayerDto[];
+  isSolo?: boolean;
 }
 
 export const REST = {
@@ -463,6 +470,7 @@ export interface GameStateEvent extends ServerNow {
   targetCards: number;
   /** When the Host paused the game; absent (null) when it isn't paused. */
   pausedAtUtc?: string | null;
+  isSolo?: boolean;
 }
 /**
  * To the room once the host takes a finished (or abandoned) game back to the lobby. The room is a fresh lobby
@@ -513,6 +521,8 @@ export const GameErrorCode = {
   NotPaused: 'NotPaused',
   /** `PauseGame` outside a game in progress. */
   PauseNotAllowed: 'PauseNotAllowed',
+  /** Not a hub code: the `{ code, message }` body of REST join's 409 for anyone but a Solo game's creator. */
+  SoloGame: 'SoloGame',
 } as const;
 
 export type GameErrorCodeValue = (typeof GameErrorCode)[keyof typeof GameErrorCode];

@@ -623,6 +623,25 @@ describe('GameStore', () => {
         expect(store.timelineOf(ME)).toEqual([]);
       });
 
+      it('keeps a Solo room Solo, so its lobby never flashes the group-only settings', () => {
+        const { store, emit } = setup();
+        store.applyJoin({
+          sessionId: 's',
+          playerId: ME,
+          hostPlayerId: ME,
+          players: [],
+          audioMode: 'AllDevices',
+          deckId: 'deck-en',
+          turnDurationSeconds: 45,
+          targetCards: 10,
+          isSolo: true,
+        });
+
+        emit('ReturnedToLobby', {});
+
+        expect(store.isSolo()).toBe(true);
+      });
+
       it('is forgotten once the next game starts', () => {
         const { store, emit } = setup();
         emit('ReturnedToLobby', {});

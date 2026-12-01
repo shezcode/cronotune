@@ -207,6 +207,9 @@ public sealed class GameSession
     // a turn begins: the pick is on the timeline, which a skip does not change, so it outlives a skip.
     public YearInterval? PendingPlacement { get; set; }
 
+    // When the Bot places during its Turn; null on a person's Turn. Only read while the Turn clock runs.
+    public DateTimeOffset? BotMoveAt { get; set; }
+
     public bool HasGuessedCurrentTrack { get; set; }
 
     // The pending award: whether the guess on CurrentTrack was right. The token is granted, cap permitting, only when
@@ -218,6 +221,12 @@ public sealed class GameSession
 
     // The identity that created the room. It is the host once it has a seat (CONTEXT.md).
     public required Guid CreatorIdentityId { get; init; }
+
+    // CONTEXT.md "Solo game": closed to all but its creator, who plays the Bot seated after them.
+    public bool IsSolo { get; init; }
+
+    // The Bot's fixed name; clients show their own translation of it.
+    public const string BotDisplayName = "Cronobot";
 
     // The host's seat id, or null until the creator joins. It passes to a connected seat when the host leaves or disconnects (spec.md §7.6).
     public Guid? HostSeatId { get; private set; }
@@ -238,7 +247,7 @@ public sealed class GameSession
             return true;
         }
 
-        if (Phase != GamePhase.Lobby || _players.Count >= MaxPlayers)
+        if (Phase != GamePhase.Lobby || _players.Count >= MaxPlayers || (IsSolo && identityId != CreatorIdentityId))
         {
             seat = null;
             return false;
@@ -247,8 +256,7 @@ public sealed class GameSession
         seat = new GamePlayer(userId: isGuest ? null : identityId, guestId: isGuest ? identityId : null)
         {
             DisplayName = displayName,
-            // One past the highest, not the count, so a seat that left never leaves a duplicate behind.
-            TurnOrder = _players.Count == 0 ? 0 : _players.Max(player => player.TurnOrder) + 1,
+            TurnOrder = NextTurnOrder(),
             // Seated over REST; the seat connects when its owner attaches over the hub (spec.md §6 Rooms).
             IsConnected = false,
         };
@@ -261,8 +269,27 @@ public sealed class GameSession
         _players.Add(seat);
         // REST join runs under WithSessionAsync, which stamps LastActivityAt from the injected clock.
         _unattachedSince[seat.Id] = LastActivityAt;
+        // Seated after the person, so turn order gives them the first Turn.
+        if (IsSolo && !_players.Any(player => player.IsBot))
+        {
+            SeatBot();
+        }
         return true;
     }
+
+    // One past the highest, not the count, so a seat that left never leaves a duplicate behind.
+    private int NextTurnOrder() => _players.Count == 0 ? 0 : _players.Max(player => player.TurnOrder) + 1;
+
+    // ADR-0012: owned by an identity no client can present, ready from the start, and never on a seat-expiry clock
+    // since it never attaches.
+    private void SeatBot() => _players.Add(new GamePlayer(userId: null, guestId: Guid.NewGuid())
+    {
+        DisplayName = BotDisplayName,
+        TurnOrder = NextTurnOrder(),
+        IsConnected = false,
+        IsReady = true,
+        IsBot = true,
+    });
 
     // The host is ready from the moment they hold the role (spec.md §7.1). Call under the room's lock.
     public void AssignHost(GamePlayer seat)
@@ -357,6 +384,11 @@ public sealed class GameSession
 
             _players.Add(seat);
             _unattachedSince[seat.Id] = LastActivityAt;
+        }
+        // The Bot never connects, so it isn't among those staying; a Solo room seats a fresh one to play again.
+        if (IsSolo)
+        {
+            SeatBot();
         }
 
         Id = sessionId;

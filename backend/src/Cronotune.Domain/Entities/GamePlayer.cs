@@ -33,6 +33,10 @@ public class GamePlayer
 
     public bool IsConnected { get; set; } = true;
 
+    // A Seat the server plays itself (CONTEXT.md "Bot"). It never holds a connection, so IsConnected stays false and
+    // the rules that count connected Seats (Empty game, Host passing) never count it.
+    public bool IsBot { get; init; }
+
     // Lobby only (spec.md §7.1 SetReady); meaningless once the game starts.
     public bool IsReady { get; set; }
 
