@@ -30,6 +30,19 @@ public sealed partial class GameCoordinatorTests
         return (session, person);
     }
 
+    // Lets every Turn's deadline place for whoever holds it, until the game ends.
+    private async Task PlayOutAsync(GameSession session)
+    {
+        for (var turn = 0; turn < 200 && session.IsInProgress; turn++)
+        {
+            _time.Advance(RoundStateMachine.BetweenTurnsPause);
+            await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+            _time.Advance(session.TurnDuration);
+            await _coordinator.ProcessDeadlinesAsync(session.RoomCode);
+        }
+        Assert.Equal(GamePhase.Ended, session.Phase);
+    }
+
     [Fact]
     public async Task SoloRoom_SeatsTheBotAfterTheCreator_AndTheSnapshotShowsIt()
     {
@@ -232,5 +245,46 @@ public sealed partial class GameCoordinatorTests
         Assert.Equal(0, bot.Tokens);
         Assert.DoesNotContain(_publisher.Published.SelectMany(published => published.Events),
             e => e is TokensChanged changed && changed.PlayerId == bot.Id);
+    }
+
+    // ADR-0012: a Solo game doesn't count, so a win against a Bot that guesses cannot be farmed for stats.
+    [Fact]
+    public async Task SoloGame_ThatEnds_SavesNoResults_AndMarksItsRowFinished()
+    {
+        var (session, person) = await SoloLobbyAsync();
+        await _coordinator.StartGameAsync(person);
+
+        await PlayOutAsync(session);
+
+        Assert.Empty(_results.Saved);
+        Assert.Empty(_storedSessions.Abandoned);
+        Assert.Equal((session.Id, _time.GetUtcNow()), Assert.Single(_storedSessions.FinishedWithoutResults));
+    }
+
+    [Fact]
+    public async Task SoloGame_ThePersonLeaves_IsAbandonedAndSavesNoResults()
+    {
+        var (session, person) = await SoloLobbyAsync();
+        await _coordinator.StartGameAsync(person);
+        await _coordinator.PauseGameAsync(person);
+
+        Assert.True((await _coordinator.LeaveRoomAsync(person)).Left);
+
+        Assert.Equal(GamePhase.Abandoned, session.Phase);
+        Assert.Empty(_results.Saved);
+        Assert.Empty(_storedSessions.FinishedWithoutResults);
+        Assert.Contains(session.Id, _storedSessions.Abandoned);
+    }
+
+    [Fact]
+    public async Task OrdinaryGame_ThatEnds_SavesResults()
+    {
+        var (session, host, _) = await ReadyLobbyAsync();
+        await _coordinator.StartGameAsync(host);
+
+        await PlayOutAsync(session);
+
+        Assert.Equal(session.Id, Assert.Single(_results.Saved));
+        Assert.Empty(_storedSessions.FinishedWithoutResults);
     }
 }

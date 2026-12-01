@@ -17,13 +17,14 @@ public sealed partial class GameCoordinatorTests
     private readonly RecordingPublisher _publisher = new();
     private readonly FakeAudio _audio = new();
     private readonly PinnedRandom _random = new();
+    private readonly RecordingResults _results = new();
     private readonly GameCoordinator _coordinator;
 
     public GameCoordinatorTests()
     {
         _registry = new GameSessionRegistry(_time);
         _coordinator = new GameCoordinator(
-            _registry, _decks, _storedSessions, new StubResults(), _publisher, _audio, _time, NullLogger<GameCoordinator>.Instance,
+            _registry, _decks, _storedSessions, _results, _publisher, _audio, _time, NullLogger<GameCoordinator>.Instance,
             random: _random);
         _decks.Playable.AddRange(Enumerable.Range(1970, 30).Select(TrackFrom));
     }
@@ -1342,6 +1343,15 @@ public sealed partial class GameCoordinatorTests
             return Task.CompletedTask;
         }
 
+        public List<(Guid SessionId, DateTimeOffset FinishedAt)> FinishedWithoutResults { get; } = [];
+
+        public Task MarkFinishedWithoutResultsAsync(
+            Guid sessionId, DateTimeOffset finishedAt, CancellationToken cancellationToken = default)
+        {
+            FinishedWithoutResults.Add((sessionId, finishedAt));
+            return Task.CompletedTask;
+        }
+
         public Action<GameSession, IReadOnlyList<GamePlayer>>? OnStart { get; set; }
 
         public int Starts { get; private set; }
@@ -1375,10 +1385,16 @@ public sealed partial class GameCoordinatorTests
             return Task.CompletedTask;
         }
     }
-    private sealed class StubResults : IGameResultRepository
+    private sealed class RecordingResults : IGameResultRepository
     {
+        public List<Guid> Saved { get; } = [];
+
         public Task SaveResultsAsync(Guid sessionId, IReadOnlyCollection<FinalStanding> standings,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
+            CancellationToken cancellationToken = default)
+        {
+            Saved.Add(sessionId);
+            return Task.CompletedTask;
+        }
     }
 
     // Random with the Bot's choices pinned: its wait at either end of its range, and the gap it places in.

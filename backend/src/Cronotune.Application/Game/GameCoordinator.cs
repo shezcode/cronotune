@@ -951,6 +951,11 @@ public sealed class GameCoordinator(
                 {
                     await storedSessions.MarkAbandonedAsync(session.Id, cancellationToken);
                 }
+                else if (session.IsSolo)
+                {
+                    // A Solo game doesn't count (ADR-0012): no Final standings, no stats, no match history.
+                    await storedSessions.MarkFinishedWithoutResultsAsync(session.Id, time.GetUtcNow(), cancellationToken);
+                }
                 else
                 {
                     await results.SaveResultsAsync(session.Id, ended.FinalStandings.Select(standing =>

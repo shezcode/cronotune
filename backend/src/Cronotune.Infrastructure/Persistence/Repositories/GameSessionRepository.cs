@@ -37,6 +37,15 @@ internal sealed class GameSessionRepository(CronotuneDbContext context) : IGameS
             .ExecuteUpdateAsync(update => update.SetProperty(session => session.Status, GameStatus.Abandoned), cancellationToken);
     }
 
+    public async Task MarkFinishedWithoutResultsAsync(
+        Guid sessionId, DateTimeOffset finishedAt, CancellationToken cancellationToken = default)
+    {
+        await context.GameSessions.Where(session => session.Id == sessionId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(session => session.Status, GameStatus.Finished)
+                .SetProperty(session => session.FinishedAt, finishedAt.UtcDateTime), cancellationToken);
+    }
+
     // One SaveChanges, so the seat rows and the session update commit together or not at all.
     public async Task StartAsync(
         GameSession session, IReadOnlyList<GamePlayer> seats, DateTimeOffset startedAt,

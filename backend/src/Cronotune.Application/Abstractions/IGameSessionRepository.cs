@@ -17,6 +17,10 @@ public interface IGameSessionRepository
 
     Task MarkAbandonedAsync(Guid sessionId, CancellationToken cancellationToken = default);
 
+    // A game that ended but doesn't count (a Solo game, ADR-0012): Finished, with no results and no stats.
+    Task MarkFinishedWithoutResultsAsync(
+        Guid sessionId, DateTimeOffset finishedAt, CancellationToken cancellationToken = default);
+
     // spec.md §4.3 DECIDED: the seats' game_players rows, the deck played, host_player_id, status InProgress and
     // started_at, in one transaction, so a failure writes none of them.
     Task StartAsync(
