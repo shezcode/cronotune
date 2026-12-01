@@ -17,9 +17,17 @@ interface SetupOptions {
   status?: RoomStatus;
   /** `GET /api/rooms/:code` fails: the room is gone or the server is unreachable. */
   roomGone?: boolean;
+  /** The other seat is the Bot. */
+  solo?: boolean;
 }
 
-async function setup({ amHost = true, refreshed = false, status = 'Finished', roomGone = false }: SetupOptions = {}) {
+async function setup({
+  amHost = true,
+  refreshed = false,
+  status = 'Finished',
+  roomGone = false,
+  solo = false,
+}: SetupOptions = {}) {
   const subjects = new Map<HubEventName, Subject<unknown>>(
     Object.values(HubEvent).map((n) => [n, new Subject<unknown>()]),
   );
@@ -32,6 +40,7 @@ async function setup({ amHost = true, refreshed = false, status = 'Finished', ro
     room: vi.fn(() => null),
     disconnect: vi.fn().mockResolvedValue(undefined),
     returnToLobby: vi.fn().mockResolvedValue(undefined),
+    leaveRoom: vi.fn().mockResolvedValue(undefined),
   };
   const rooms = {
     lobby: roomGone ? vi.fn().mockRejectedValue(new Error('404')) : vi.fn().mockResolvedValue({ status }),
@@ -84,7 +93,7 @@ async function setup({ amHost = true, refreshed = false, status = 'Finished', ro
   emit('GameStarted', {
     players: [
       ME,
-      { playerId: 'ann', displayName: 'Ann', turnOrder: 1, isConnected: true, isReady: true },
+      { playerId: 'ann', displayName: 'Ann', turnOrder: 1, isConnected: true, isReady: true, isBot: solo },
     ],
     turnOrder: ['me', 'ann'],
     hostPlayerId: amHost ? 'me' : 'ann',
@@ -208,7 +217,18 @@ describe('Results', () => {
     await fixture.whenStable();
 
     expect(hub.disconnect).toHaveBeenCalled();
+    expect(hub.leaveRoom).not.toHaveBeenCalled();
     expect(store.players()).toEqual([]);
+    expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  it('"Back to home" from a Solo game leaves the room first, so the server removes it at once', async () => {
+    const { fixture, el, hub, navigate } = await setup({ solo: true });
+    el.querySelector<HTMLButtonElement>('[data-testid="home"]')!.click();
+    await fixture.whenStable();
+
+    expect(hub.leaveRoom).toHaveBeenCalledOnce();
+    expect(hub.leaveRoom.mock.invocationCallOrder[0]).toBeLessThan(hub.disconnect.mock.invocationCallOrder[0]);
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
 

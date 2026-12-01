@@ -385,6 +385,11 @@ public sealed class GameSession
             _players.Add(seat);
             _unattachedSince[seat.Id] = LastActivityAt;
         }
+        // The Bot never connects, so it isn't among those staying; a Solo room seats a fresh one to play again.
+        if (IsSolo)
+        {
+            SeatBot();
+        }
 
         Id = sessionId;
         Phase = GamePhase.Lobby;

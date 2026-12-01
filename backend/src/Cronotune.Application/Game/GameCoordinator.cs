@@ -266,10 +266,20 @@ public sealed class GameCoordinator(
         var left = false;
         var events = await AsSeatAsync(caller, async (session, seat) =>
         {
-            if (session.IsPaused && session.IsInProgress)
+            // A Solo game follows its one person: their leaving abandons it, and the room goes once it has completed.
+            if ((session.IsPaused || session.IsSolo) && session.IsInProgress)
             {
                 left = true;
                 return RemoveFromGame(session, [seat]);
+            }
+
+            // Its game is over and its audit row final, so nobody is left for the room to wait on.
+            if (session.IsSolo && session.Phase is (GamePhase.Ended or GamePhase.Abandoned)
+                && session.PendingCompletion is null)
+            {
+                left = true;
+                sessions.Remove(session.RoomCode);
+                return [new PlayerLeft(seat.Id)];
             }
 
             if (session.Phase != GamePhase.Lobby)
