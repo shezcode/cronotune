@@ -11,8 +11,8 @@ REMOTE_DIR="${MONITORING_DIR:-/srv/cronotune-monitoring}"
 
 echo "==> Deploying monitoring to ${HOST}:${REMOTE_DIR}"
 
-ssh "${HOST}" "mkdir -p '${REMOTE_DIR}' && rm -rf '${REMOTE_DIR}/grafana' '${REMOTE_DIR}/loki' '${REMOTE_DIR}/alloy'"
-scp -r monitoring/docker-compose.yml monitoring/grafana monitoring/loki monitoring/alloy "${HOST}:${REMOTE_DIR}/"
+ssh "${HOST}" "mkdir -p '${REMOTE_DIR}' && rm -rf '${REMOTE_DIR}/grafana' '${REMOTE_DIR}/loki' '${REMOTE_DIR}/alloy' '${REMOTE_DIR}/prometheus'"
+scp -r monitoring/docker-compose.yml monitoring/grafana monitoring/loki monitoring/alloy monitoring/prometheus "${HOST}:${REMOTE_DIR}/"
 
 ssh "${HOST}" bash -s <<REMOTE
 set -euo pipefail

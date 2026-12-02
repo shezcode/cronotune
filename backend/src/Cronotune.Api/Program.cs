@@ -115,6 +115,7 @@ var app = builder.Build();
 
 // Configure the HTTP request pipeline. Forwarded headers come first, so everything after sees the client's address.
 app.UseForwardedHeaders();
+app.UseLiveActivityMetrics();
 
 if (app.Environment.IsDevelopment())
 {

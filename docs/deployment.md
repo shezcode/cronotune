@@ -140,19 +140,28 @@ _Not yet checked against the live NPM instance: written from how nginx, NPM and 
 
 ## Monitoring
 
-A separate stack in `monitoring/` (#168, #169): Grafana with the "Games and outcomes" dashboard, read from the Audit
-trail in Postgres, and the API's logs, which Alloy ships to Loki. It runs as its own compose project in
+A separate stack in `monitoring/` (#168, #169, #170): Grafana with the "Games and outcomes" dashboard, read from the
+Audit trail in Postgres, the API's logs, which Alloy ships to Loki, and the "Live activity" dashboard, from the gauges
+Prometheus scrapes off the API. It runs as its own compose project in
 `/srv/cronotune-monitoring`, so `deploy.sh` never restarts it and `deploy-monitoring.sh` never touches the app.
 Datasource and dashboard are provisioned from `monitoring/grafana/`, so they come back on their own if the Grafana
 volume is wiped. Edit them in the repo, not in the UI: the dashboard is read-only in Grafana.
 
 ```
 you (tailnet) ──> <VPS tailnet IP>:3000 ──> grafana ──> db:5432 as grafana_reader (cronotune_internal network)
-                                                   └──> loki:3100 <── alloy <── Docker socket (api container's output)
+                                                   ├──> loki:3100 <── alloy <── Docker socket (api container's output)
+                                                   └──> prometheus:9090 ──> api:9091/metrics (cronotune_internal network)
 ```
 
 Loki and Alloy are on the monitoring stack's own network and are not published. Alloy mounts the Docker socket
-read-only, which still amounts to root on the VPS: never publish Alloy's port.
+read-only, which still amounts to root on the VPS: never publish Alloy's port. Prometheus is not published either; it
+joins `cronotune_internal` only to scrape the API.
+
+The API serves `/metrics` only on its port 9091 (opened in its Dockerfile), never on 8080, the port the client's nginx
+proxies `/api` and `/hubs` to; a request for `/metrics` on 8080 is refused (`MetricsTests`). No compose file publishes
+9091 and nothing proxies it, so only containers on `cronotune_internal` reach it. The API checks the port the
+connection arrived on, not the Host header. Do not add a `ports:` entry or an NPM
+proxy host for it.
 
 Grafana is published only on the VPS's tailnet address, the same way Portainer is, and is not on NPM's network. Do
 not add an NPM proxy host for it.
@@ -186,6 +195,9 @@ not add an NPM proxy host for it.
        psql -h localhost -U grafana_reader -d cronotune -c "select count(*) from users"'
    ```
 
+   Dashboards → Cronotune → Live activity should show "API scrape" as Up (deploy the app first if it predates #170:
+   older images have no port 9091).
+
 ### Updating and operating
 
 - **Dashboard or datasource changes.** Run `./deploy/deploy-monitoring.sh` again. It recreates Grafana so the
@@ -194,8 +206,8 @@ not add an NPM proxy host for it.
   `docker compose exec grafana grafana cli admin reset-admin-password <new>` in `/srv/cronotune-monitoring`, then
   update `.env`.
 - **Dependency on the app network.** Grafana joins `cronotune_internal`, which `docker compose ... up -d` on the app
-  keeps in place. `down` on the app stack removes that network: afterwards, run `docker compose up -d --force-recreate`
-  in `/srv/cronotune-monitoring` to reattach Grafana.
+  keeps in place, and so does Prometheus. `down` on the app stack removes that network: afterwards, run
+  `docker compose up -d --force-recreate` in `/srv/cronotune-monitoring` to reattach Grafana and Prometheus.
 - **What the dashboard shows.** It counts a game once it starts. A room that closed in the Lobby is counted only under
   "Rooms never started". A Solo game is recognised by its Bot seat (`Cronobot`) and has no Final standings. Per-Round
   detail is never stored (ADR-0001), so the dashboard has none.
@@ -214,6 +226,15 @@ not add an NPM proxy host for it.
   in `appsettings.json`, and SQL parameter values are never logged. Nor must the Track of a Round before it resolves:
   HttpClient's request lines (the Deezer URL holds the track's id) stay at Warning too. Check new log calls against
   this before adding them.
+- **Live activity.** Prometheus scrapes `api:9091/metrics` every 15 s and keeps 90 days
+  (`--storage.tsdb.retention.time` in `monitoring/docker-compose.yml`). The gauges are `cronotune_rooms{phase}`
+  (`lobby`, `in_game`, `paused`) and `cronotune_connected_seats`. They are read from the live sessions in memory at each
+  scrape, so an API restart, which drops every live room, takes them to zero. An Ended room waiting to close is in no
+  phase, though its connected Seats still count; a Bot seat never counts. Labels stay low-cardinality enums: never add
+  a player, room code or Track as a label. If "API scrape" shows Down, the gauges are stale, not zero: check that the
+  API is up and that Prometheus is still on `cronotune_internal` (see the app-network point above, which applies to
+  Prometheus as well as Grafana).
 - **Trying it locally.** Run the app stack with `docker-compose.local.yml` (network `cronotune-local_internal`) and set
-  `APP_NETWORK` to that network, `APP_PROJECT=cronotune-local` and `GRAFANA_BIND=127.0.0.1` in `monitoring/.env`.
+  `APP_NETWORK` to that network (Grafana and Prometheus both join it), `APP_PROJECT=cronotune-local` and
+  `GRAFANA_BIND=127.0.0.1` in `monitoring/.env`.
   Then run `grafana-reader.sql` against that `db` and `docker compose up -d` in `monitoring/`.
