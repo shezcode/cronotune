@@ -5,7 +5,7 @@
     "cronotune",
     "audit"
   ],
-  "description": "Completed and abandoned games from the Audit trail (Postgres). Per-Round detail is never stored (ADR-0001).",
+  "description": "Completed and abandoned games from the Audit trail (Postgres). Per-Round detail is never stored (ADR-0001). API logs come from Loki (14 days).",
   "editable": false,
   "schemaVersion": 41,
   "version": 1,
@@ -383,10 +383,76 @@
           "rawSql": "SELECT s.started_at AS \"Started\", s.room_code AS \"Room\", r.final_rank AS \"Rank\", p.display_name AS \"Player\", CASE WHEN p.user_id IS NOT NULL THEN 'Registered' ELSE 'Guest' END AS \"Account\", r.cards_at_end AS \"Cards\", r.won AS \"Won\" FROM game_results r JOIN game_players p ON p.id = r.player_id JOIN game_sessions s ON s.id = r.session_id WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) ORDER BY s.started_at DESC, r.final_rank LIMIT 300"
         }
       ]
+    },
+    {
+      "id": 10,
+      "title": "API logs",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "cronotune-loki"
+      },
+      "description": "The API's log lines, newest first. Filter with Log level and Room code above: a room code shows the lines logged for rooms starting with it (lines logged without a room, such as unhandled errors, are then hidden); empty shows every line.",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 14
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "cronotune-loki"
+          },
+          "editorMode": "code",
+          "queryType": "range",
+          "expr": "{service_name=\"cronotune-api\", level=~\"$level\"} | room_code=~\"(?i)${room:regex}.*\""
+        }
+      ]
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "level",
+        "label": "Log level",
+        "type": "custom",
+        "query": "Critical,Error,Warning,Information,unknown",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      },
+      {
+        "name": "room",
+        "label": "Room code",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "Room code, or its first letters; empty shows every line."
+      }
+    ]
   },
   "annotations": {
     "list": []
