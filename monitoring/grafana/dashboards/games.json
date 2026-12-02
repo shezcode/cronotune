@@ -1,0 +1,394 @@
+{
+  "uid": "cronotune-games",
+  "title": "Games and outcomes",
+  "tags": [
+    "cronotune",
+    "audit"
+  ],
+  "description": "Completed and abandoned games from the Audit trail (Postgres). Per-Round detail is never stored (ADR-0001).",
+  "editable": false,
+  "schemaVersion": 41,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Games",
+      "type": "stat",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT count(s.started_at) AS \"Started\", count(*) FILTER (WHERE s.status = 'Finished') AS \"Finished\", count(*) FILTER (WHERE s.status = 'Abandoned' AND s.started_at IS NOT NULL) AS \"Abandoned in game\", count(*) FILTER (WHERE s.status = 'InProgress') AS \"In progress\", count(*) FILTER (WHERE s.started_at IS NULL) AS \"Rooms never started\", percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM s.finished_at - s.started_at)) FILTER (WHERE s.status = 'Finished') AS \"Median duration\" FROM game_sessions s WHERE coalesce(s.started_at, s.created_at) BETWEEN $__timeFrom() AND $__timeTo()"
+        }
+      ],
+      "description": "Games by when they started; a room that never left the Lobby (closed, or still open) counts by when it was created and is not a game.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Median duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "title": "Games started per day, by status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroupAlias(s.started_at, '1d', 0), s.status AS metric, count(*) AS value FROM game_sessions s WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal"
+            },
+            "lineWidth": 1
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "By kind and status",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM game_results r WHERE r.session_id = s.id) AND (SELECT count(*) FROM game_players p WHERE p.session_id = s.id) = 2 AND EXISTS (SELECT 1 FROM game_players p WHERE p.session_id = s.id AND p.guest_id IS NOT NULL AND p.display_name = 'Cronobot') THEN 'Solo' ELSE 'Group' END AS \"Kind\", s.status AS \"Status\", count(*) AS \"Games\" FROM game_sessions s WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) GROUP BY 1, 2 ORDER BY 1, 3 DESC"
+        }
+      ],
+      "description": "Solo games are played against the Bot and save no results (ADR-0012)."
+    },
+    {
+      "id": 4,
+      "title": "Decks played",
+      "type": "bargauge",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT d.name AS \"Deck\", count(*) AS \"Games\" FROM game_sessions s JOIN decks d ON d.id = s.deck_id WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "/^Games$/",
+          "values": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Target cards",
+      "type": "bargauge",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT s.target_cards::text AS \"Target cards\", count(*) AS \"Games\" FROM game_sessions s WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) GROUP BY s.target_cards ORDER BY s.target_cards"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "/^Games$/",
+          "values": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Duration of finished games (minutes)",
+      "type": "histogram",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT round((extract(epoch FROM s.finished_at - s.started_at) / 60)::numeric, 1) AS \"Minutes\" FROM game_sessions s WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) AND s.status = 'Finished'"
+        }
+      ],
+      "options": {
+        "bucketSize": 2,
+        "combine": false,
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Winners",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT (array_agg(p.display_name ORDER BY s.started_at DESC))[1] AS \"Player\", CASE WHEN bool_or(p.user_id IS NOT NULL) THEN 'Registered' ELSE 'Guest' END AS \"Account\", count(*) FILTER (WHERE r.won) AS \"Wins\", count(*) AS \"Games\", round(avg(r.final_rank), 2) AS \"Avg rank\" FROM game_results r JOIN game_players p ON p.id = r.player_id JOIN game_sessions s ON s.id = r.session_id WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) GROUP BY coalesce(p.user_id, p.guest_id) ORDER BY 3 DESC, 4 DESC LIMIT 50"
+        }
+      ],
+      "description": "Players with Final standings in the range. A Guest is a new player every session."
+    },
+    {
+      "id": 8,
+      "title": "Recent games",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 21,
+        "w": 16,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT s.started_at AS \"Started\", s.room_code AS \"Room\", CASE WHEN NOT EXISTS (SELECT 1 FROM game_results r WHERE r.session_id = s.id) AND (SELECT count(*) FROM game_players p WHERE p.session_id = s.id) = 2 AND EXISTS (SELECT 1 FROM game_players p WHERE p.session_id = s.id AND p.guest_id IS NOT NULL AND p.display_name = 'Cronobot') THEN 'Solo' ELSE 'Group' END AS \"Kind\", s.status AS \"Status\", d.name AS \"Deck\", s.target_cards AS \"Target\", extract(epoch FROM s.finished_at - s.started_at) AS \"Duration\", (SELECT count(*) FROM game_players p WHERE p.session_id = s.id) AS \"Seats\", (SELECT string_agg(p.display_name, ', ') FROM game_results r JOIN game_players p ON p.id = r.player_id  WHERE r.session_id = s.id AND r.won) AS \"Winner\" FROM game_sessions s JOIN decks d ON d.id = s.deck_id WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) ORDER BY s.started_at DESC LIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "title": "Final standings",
+      "type": "table",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "cronotune-audit"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cronotune-audit"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "SELECT s.started_at AS \"Started\", s.room_code AS \"Room\", r.final_rank AS \"Rank\", p.display_name AS \"Player\", CASE WHEN p.user_id IS NOT NULL THEN 'Registered' ELSE 'Guest' END AS \"Account\", r.cards_at_end AS \"Cards\", r.won AS \"Won\" FROM game_results r JOIN game_players p ON p.id = r.player_id JOIN game_sessions s ON s.id = r.session_id WHERE s.started_at IS NOT NULL AND $__timeFilter(s.started_at) ORDER BY s.started_at DESC, r.final_rank LIMIT 300"
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}
