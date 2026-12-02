@@ -55,6 +55,13 @@ Open http://localhost:8080. Tear down with `... down -v`.
 Needs the .NET 10 SDK, Node 22 and Docker (or use the dev container in `.devcontainer/`).
 
 ```bash
+./dev.sh             # Postgres, API, seeded decks and client; Ctrl+C stops all but Postgres
+./dev.sh --no-seed   # same, without reseeding the decks
+```
+
+The script runs these steps:
+
+```bash
 # Postgres
 docker run -d --name cronotune-db -e POSTGRES_USER=cronotune -e POSTGRES_PASSWORD=devonly \
   -e POSTGRES_DB=cronotune -p 127.0.0.1:5434:5432 postgres:16-alpine
