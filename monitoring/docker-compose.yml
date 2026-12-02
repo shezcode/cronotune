@@ -1,10 +1,12 @@
 # Monitoring stack (#168). Separate from docker-compose.prod.yml: its own project, so deploying or restarting the app
 # never touches it. Lives in /srv/cronotune-monitoring on the VPS; deploy with ./deploy/deploy-monitoring.sh.
 #
-#   docker compose up -d      # grafana
+#   docker compose up -d      # grafana, loki, alloy
 #
 # Grafana joins the app's internal network to reach `db`, and is published only on the host's tailnet address (like
-# Portainer on the VPS), never on Nginx Proxy Manager's network. See docs/deployment.md "Monitoring".
+# Portainer on the VPS), never on Nginx Proxy Manager's network. Loki and Alloy are not published: Alloy reads the
+# API container's logs through the Docker socket and pushes them to Loki, which Grafana queries (#169).
+# See docs/deployment.md "Monitoring".
 
 name: cronotune-monitoring
 
@@ -30,6 +32,30 @@ services:
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
     networks:
       - app
+      - default
+
+  loki:
+    image: grafana/loki:3.5.0
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+
+  alloy:
+    image: grafana/alloy:v1.9.0
+    restart: unless-stopped
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      # The app's compose project: only its `api` service's logs are shipped.
+      APP_PROJECT: "${APP_PROJECT:-cronotune}"
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # Read-only mount, but the Docker API behind it is still root on the host: Alloy is never published.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
 
 networks:
   app:
@@ -39,3 +65,5 @@ networks:
 
 volumes:
   grafana-data:
+  loki-data:
+  alloy-data:

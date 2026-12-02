@@ -140,15 +140,19 @@ _Not yet checked against the live NPM instance: written from how nginx, NPM and 
 
 ## Monitoring
 
-A separate stack in `monitoring/` (#168): Grafana with the "Games and outcomes" dashboard, read from the Audit trail
-in Postgres. It runs as its own compose project in `/srv/cronotune-monitoring`, so `deploy.sh` never restarts it and
-`deploy-monitoring.sh` never touches the app. Datasource and dashboard are provisioned from
-`monitoring/grafana/`, so they come back on their own if the Grafana volume is wiped. Edit them in the repo, not in
-the UI: the dashboard is read-only in Grafana.
+A separate stack in `monitoring/` (#168, #169): Grafana with the "Games and outcomes" dashboard, read from the Audit
+trail in Postgres, and the API's logs, which Alloy ships to Loki. It runs as its own compose project in
+`/srv/cronotune-monitoring`, so `deploy.sh` never restarts it and `deploy-monitoring.sh` never touches the app.
+Datasource and dashboard are provisioned from `monitoring/grafana/`, so they come back on their own if the Grafana
+volume is wiped. Edit them in the repo, not in the UI: the dashboard is read-only in Grafana.
 
 ```
 you (tailnet) ──> <VPS tailnet IP>:3000 ──> grafana ──> db:5432 as grafana_reader (cronotune_internal network)
+                                                   └──> loki:3100 <── alloy <── Docker socket (api container's output)
 ```
+
+Loki and Alloy are on the monitoring stack's own network and are not published. Alloy mounts the Docker socket
+read-only, which still amounts to root on the VPS: never publish Alloy's port.
 
 Grafana is published only on the VPS's tailnet address, the same way Portainer is, and is not on NPM's network. Do
 not add an NPM proxy host for it.
@@ -172,8 +176,9 @@ not add an NPM proxy host for it.
    that was taken without roles.
 3. **Start.** From your machine: `./deploy/deploy-monitoring.sh`.
 4. **Check.** Open `http://<VPS tailnet IP>:3000` and sign in as `admin` with `GRAFANA_ADMIN_PASSWORD`. Go to
-   Dashboards → Cronotune → Games and outcomes. To confirm the role is limited, this should print
-   `permission denied for table users`:
+   Dashboards → Cronotune → Games and outcomes; the "API logs" panel at the bottom should show the API's startup
+   lines (deploy the app with `deploy.sh` first if it predates #169: older images do not write JSON). To confirm the
+   role is limited, this should print `permission denied for table users`:
 
    ```bash
    ssh willy 'set -a; . /srv/cronotune-monitoring/.env; cd /srv/cronotune &&
@@ -194,6 +199,21 @@ not add an NPM proxy host for it.
 - **What the dashboard shows.** It counts a game once it starts. A room that closed in the Lobby is counted only under
   "Rooms never started". A Solo game is recognised by its Bot seat (`Cronobot`) and has no Final standings. Per-Round
   detail is never stored (ADR-0001), so the dashboard has none.
+- **API logs.** Outside Development the API writes one JSON object per line (`LogLevel`, `Category`, `Message`,
+  `Exception`, and the message's fields under `State`, such as `State.RoomCode`). Alloy keeps only the `api` service
+  of the `APP_PROJECT` compose project, labels each line with `level` (`unknown` if it is not JSON) and attaches the
+  room code as `room_code` metadata. On the dashboard, pick levels in "Log level" and type a room code, or its first
+  letters, in "Room code". Only lines logged with a room code match a room: an unhandled error or a failed audio
+  fetch has none, so search those by time with the field empty. In Explore, the same query is
+  `{service_name="cronotune-api", level="Error"} | room_code="ABCDEF"`; add `| json` to filter on any other field.
+- **Retention.** Loki keeps 14 days (`retention_period` in `monitoring/loki/config.yaml`); its compactor deletes
+  older chunks. Alloy reads the container's log from Docker, so lines written while Alloy was down are shipped when it
+  comes back, as long as Docker still has them.
+- **What the logs may contain.** Display names and room codes may appear. Access and refresh tokens and Audio tokens
+  must not: request logging (which would write the SignalR handshake's `access_token` query string) stays at Warning
+  in `appsettings.json`, and SQL parameter values are never logged. Nor must the Track of a Round before it resolves:
+  HttpClient's request lines (the Deezer URL holds the track's id) stay at Warning too. Check new log calls against
+  this before adding them.
 - **Trying it locally.** Run the app stack with `docker-compose.local.yml` (network `cronotune-local_internal`) and set
-  `APP_NETWORK` to that network and `GRAFANA_BIND=127.0.0.1` in `monitoring/.env`. Then run `grafana-reader.sql`
-  against that `db` and `docker compose up -d` in `monitoring/`.
+  `APP_NETWORK` to that network, `APP_PROJECT=cronotune-local` and `GRAFANA_BIND=127.0.0.1` in `monitoring/.env`.
+  Then run `grafana-reader.sql` against that `db` and `docker compose up -d` in `monitoring/`.

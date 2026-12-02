@@ -1,0 +1,59 @@
+// Ships the API container's output to Loki (#169). The API writes one JSON object per line outside Development
+// (backend/src/Cronotune.Api/appsettings.json): level becomes a label, the room code structured metadata (one value per
+// room, too many for a label). Nothing else is collected: no client, db or seeder output.
+
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "api" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project", "__meta_docker_container_label_com_docker_compose_service"]
+    regex         = sys.env("APP_PROJECT") + ";api"
+    action        = "keep"
+  }
+
+  rule {
+    target_label = "service_name"
+    replacement  = "cronotune-api"
+  }
+}
+
+loki.source.docker "api" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.relabel.api.output
+  forward_to    = [loki.process.api.receiver]
+}
+
+loki.process "api" {
+  stage.json {
+    expressions = {
+      level     = "LogLevel",
+      room_code = "State.RoomCode",
+    }
+  }
+
+  // Lines that are not JSON (a crash before logging is configured) keep the level "unknown".
+  stage.template {
+    source   = "level"
+    template = "{{ if .level }}{{ .level }}{{ else }}unknown{{ end }}"
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  stage.structured_metadata {
+    values = { room_code = "" }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
