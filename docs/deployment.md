@@ -137,3 +137,63 @@ timeout kills, and any stall in pings lets the connection die. The raised timeou
 If you see that, the cause is almost always step 1 (toggle off on the site's proxy host). Re-check the toggle, save, and reload the page so the client negotiates the transport again.
 
 _Not yet checked against the live NPM instance: written from how nginx, NPM and SignalR behave. Do the browser check on first deploy and correct this file if anything differs._
+
+## Monitoring
+
+A separate stack in `monitoring/` (#168): Grafana with the "Games and outcomes" dashboard, read from the Audit trail
+in Postgres. It runs as its own compose project in `/srv/cronotune-monitoring`, so `deploy.sh` never restarts it and
+`deploy-monitoring.sh` never touches the app. Datasource and dashboard are provisioned from
+`monitoring/grafana/`, so they come back on their own if the Grafana volume is wiped. Edit them in the repo, not in
+the UI: the dashboard is read-only in Grafana.
+
+```
+you (tailnet) ──> <VPS tailnet IP>:3000 ──> grafana ──> db:5432 as grafana_reader (cronotune_internal network)
+```
+
+Grafana is published only on the VPS's tailnet address, the same way Portainer is, and is not on NPM's network. Do
+not add an NPM proxy host for it.
+
+### First deploy
+
+1. **Settings.** On the VPS: `mkdir -p /srv/cronotune-monitoring`, copy `monitoring/.env.example` there as `.env` and fill
+   it in. `GRAFANA_BIND` is the output of `tailscale ip -4`. Never use `0.0.0.0`: that publishes Grafana to the internet.
+2. **Read-only role.** Grafana connects as `grafana_reader`, which can read `game_sessions`, `game_players`,
+   `game_results` and the `id`, `name` and `region` of `decks`, and nothing else (no `users`, no tokens). Its sessions
+   are read-only. From your machine, with the app stack running, create it using the password from the monitoring `.env`:
+
+   ```bash
+   ssh willy 'set -a; . /srv/cronotune-monitoring/.env; cd /srv/cronotune &&
+     docker compose -f docker-compose.prod.yml exec -T db \
+       psql -v ON_ERROR_STOP=1 -U cronotune -d cronotune -v password="$GRAFANA_DB_PASSWORD"' \
+     < monitoring/grafana-reader.sql
+   ```
+
+   It is safe to re-run. Run it again after changing `GRAFANA_DB_PASSWORD`, and after restoring the database from a dump
+   that was taken without roles.
+3. **Start.** From your machine: `./deploy/deploy-monitoring.sh`.
+4. **Check.** Open `http://<VPS tailnet IP>:3000` and sign in as `admin` with `GRAFANA_ADMIN_PASSWORD`. Go to
+   Dashboards → Cronotune → Games and outcomes. To confirm the role is limited, this should print
+   `permission denied for table users`:
+
+   ```bash
+   ssh willy 'set -a; . /srv/cronotune-monitoring/.env; cd /srv/cronotune &&
+     docker compose -f docker-compose.prod.yml exec -T -e PGPASSWORD="$GRAFANA_DB_PASSWORD" db \
+       psql -h localhost -U grafana_reader -d cronotune -c "select count(*) from users"'
+   ```
+
+### Updating and operating
+
+- **Dashboard or datasource changes.** Run `./deploy/deploy-monitoring.sh` again. It recreates Grafana so the
+  provisioning files are read again.
+- **Admin password.** `GRAFANA_ADMIN_PASSWORD` is only read when the Grafana volume is empty. To change it later, run
+  `docker compose exec grafana grafana cli admin reset-admin-password <new>` in `/srv/cronotune-monitoring`, then
+  update `.env`.
+- **Dependency on the app network.** Grafana joins `cronotune_internal`, which `docker compose ... up -d` on the app
+  keeps in place. `down` on the app stack removes that network: afterwards, run `docker compose up -d --force-recreate`
+  in `/srv/cronotune-monitoring` to reattach Grafana.
+- **What the dashboard shows.** It counts a game once it starts. A room that closed in the Lobby is counted only under
+  "Rooms never started". A Solo game is recognised by its Bot seat (`Cronobot`) and has no Final standings. Per-Round
+  detail is never stored (ADR-0001), so the dashboard has none.
+- **Trying it locally.** Run the app stack with `docker-compose.local.yml` (network `cronotune-local_internal`) and set
+  `APP_NETWORK` to that network and `GRAFANA_BIND=127.0.0.1` in `monitoring/.env`. Then run `grafana-reader.sql`
+  against that `db` and `docker compose up -d` in `monitoring/`.

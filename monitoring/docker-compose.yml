@@ -1,0 +1,41 @@
+# Monitoring stack (#168). Separate from docker-compose.prod.yml: its own project, so deploying or restarting the app
+# never touches it. Lives in /srv/cronotune-monitoring on the VPS; deploy with ./deploy/deploy-monitoring.sh.
+#
+#   docker compose up -d      # grafana
+#
+# Grafana joins the app's internal network to reach `db`, and is published only on the host's tailnet address (like
+# Portainer on the VPS), never on Nginx Proxy Manager's network. See docs/deployment.md "Monitoring".
+
+name: cronotune-monitoring
+
+services:
+  grafana:
+    image: grafana/grafana:12.3.0
+    restart: unless-stopped
+    environment:
+      # Applied only when the Grafana volume is empty; after that the password lives in Grafana's own database.
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}"
+      # Read by grafana/provisioning/datasources/audit.yml.
+      GRAFANA_DB_PASSWORD: "${GRAFANA_DB_PASSWORD:?set GRAFANA_DB_PASSWORD in .env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    ports:
+      - "${GRAFANA_BIND:?set GRAFANA_BIND in .env}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    networks:
+      - app
+
+networks:
+  app:
+    external: true
+    # The app stack's internal network: `<project>_internal`, so cronotune_internal on the VPS.
+    name: ${APP_NETWORK:-cronotune_internal}
+
+volumes:
+  grafana-data:
