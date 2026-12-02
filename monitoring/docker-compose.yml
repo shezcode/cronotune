@@ -1,11 +1,12 @@
 # Monitoring stack (#168). Separate from docker-compose.prod.yml: its own project, so deploying or restarting the app
 # never touches it. Lives in /srv/cronotune-monitoring on the VPS; deploy with ./deploy/deploy-monitoring.sh.
 #
-#   docker compose up -d      # grafana, loki, alloy
+#   docker compose up -d      # grafana, loki, alloy, prometheus
 #
 # Grafana joins the app's internal network to reach `db`, and is published only on the host's tailnet address (like
 # Portainer on the VPS), never on Nginx Proxy Manager's network. Loki and Alloy are not published: Alloy reads the
-# API container's logs through the Docker socket and pushes them to Loki, which Grafana queries (#169).
+# API container's logs through the Docker socket and pushes them to Loki, which Grafana queries (#169). Prometheus, not
+# published either, joins the app's internal network to scrape the API's metrics port (#170).
 # See docs/deployment.md "Monitoring".
 
 name: cronotune-monitoring
@@ -57,6 +58,20 @@ services:
     depends_on:
       - loki
 
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - app      # to reach api:9091
+      - default  # so Grafana reaches it
+
 networks:
   app:
     external: true
@@ -67,3 +82,4 @@ volumes:
   grafana-data:
   loki-data:
   alloy-data:
+  prometheus-data:

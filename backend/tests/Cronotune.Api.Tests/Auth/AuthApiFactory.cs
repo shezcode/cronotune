@@ -38,6 +38,9 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>
     // if a proxy (or a client) at that IP had connected.
     public const string RemoteIpHeader = "X-Test-Remote-Ip";
 
+    // Likewise, TestServer connections arrive on no port. A request carrying this header arrives on that local port.
+    public const string LocalPortHeader = "X-Test-Local-Port";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, RemoteIpFromHeader>());
@@ -100,6 +103,11 @@ file sealed class RemoteIpFromHeader : IStartupFilter
             if (context.Request.Headers[AuthApiFactory.RemoteIpHeader] is { Count: > 0 } address)
             {
                 context.Connection.RemoteIpAddress = IPAddress.Parse(address!);
+            }
+
+            if (context.Request.Headers[AuthApiFactory.LocalPortHeader] is { Count: > 0 } port)
+            {
+                context.Connection.LocalPort = int.Parse(port!);
             }
 
             return nextMiddleware(context);

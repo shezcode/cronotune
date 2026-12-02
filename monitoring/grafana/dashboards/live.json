@@ -1,0 +1,265 @@
+{
+  "uid": "cronotune-live",
+  "title": "Live activity",
+  "tags": [
+    "cronotune",
+    "live"
+  ],
+  "description": "Who is on right now: live rooms by phase and connected Seats, scraped from the API's /metrics every 15 s. Prometheus keeps 90 days. An API restart drops every live room, so the gauges fall to zero with it.",
+  "editable": false,
+  "schemaVersion": 41,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Right now",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "description": "Rooms by phase and Seats with a live connection, at the last scrape. Ended rooms waiting to close are in no phase, but their connected Seats count. Bot seats never count.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(cronotune_rooms, \"phase\", \"Lobby\", \"phase\", \"lobby\"), \"phase\", \"In game\", \"phase\", \"in_game\"), \"phase\", \"Paused\", \"phase\", \"paused\")",
+          "legendFormat": "{{phase}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "cronotune_connected_seats",
+          "legendFormat": "Connected Seats",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "area",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Rooms by phase",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "label_replace(label_replace(label_replace(cronotune_rooms, \"phase\", \"Lobby\", \"phase\", \"lobby\"), \"phase\", \"In game\", \"phase\", \"in_game\"), \"phase\", \"Paused\", \"phase\", \"paused\")",
+          "legendFormat": "{{phase}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "fillOpacity": 20,
+            "lineInterpolation": "stepAfter"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Connected Seats",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "cronotune_connected_seats",
+          "legendFormat": "Connected Seats",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "fillOpacity": 20,
+            "lineInterpolation": "stepAfter"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "API scrape",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 3
+      },
+      "description": "Whether Prometheus reached the API's /metrics at the last scrape. Down means the gauges above are stale, not zero.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "up{job=\"cronotune-api\"}",
+          "legendFormat": "API",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

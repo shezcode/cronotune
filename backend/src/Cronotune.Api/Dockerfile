@@ -41,9 +41,10 @@ USER $APP_UID
 
 COPY --from=build /app/publish .
 
-ENV ASPNETCORE_URLS=http://0.0.0.0:8080 \
+# 9091 serves only /metrics (LiveActivityMetrics) to Prometheus on the internal network; nothing proxies or publishes it.
+ENV ASPNETCORE_URLS="http://0.0.0.0:8080;http://0.0.0.0:9091" \
     DOTNET_CLI_TELEMETRY_OPTOUT=1
 
-EXPOSE 8080
+EXPOSE 8080 9091
 
 ENTRYPOINT ["dotnet", "Cronotune.Api.dll"]
