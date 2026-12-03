@@ -230,7 +230,11 @@ not add an NPM proxy host for it.
   (`--storage.tsdb.retention.time` in `monitoring/docker-compose.yml`). The gauges are `cronotune_rooms{phase}`
   (`lobby`, `in_game`, `paused`) and `cronotune_connected_seats`. They are read from the live sessions in memory at each
   scrape, so an API restart, which drops every live room, takes them to zero. An Ended room waiting to close is in no
-  phase, though its connected Seats still count; a Bot seat never counts. Labels stay low-cardinality enums: never add
+  phase, though its connected Seats still count; a Bot seat never counts. Counters (#171), counted from the GameEvent
+  stream as it is published: `cronotune_games_started_total`, `cronotune_games_ended_total{outcome}` (`finished`,
+  `abandoned`), `cronotune_rounds_resolved_total{outcome}` (`correct`, `incorrect`), `cronotune_skips_total`,
+  `cronotune_deadline_placements_total` and `cronotune_game_errors_total{code}` (`GameErrorCodes`). They restart at
+  zero with the API; the panels use `increase()`, which allows for that. Per-game detail stays in Postgres. Labels stay low-cardinality enums: never add
   a player, room code or Track as a label. If "API scrape" shows Down, the gauges are stale, not zero: check that the
   API is up and that Prometheus is still on `cronotune_internal` (see the app-network point above, which applies to
   Prometheus as well as Grafana).

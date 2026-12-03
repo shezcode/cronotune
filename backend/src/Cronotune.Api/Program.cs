@@ -33,7 +33,10 @@ builder.Services.AddSingleton(devMode);
 builder.Services.AddSingleton<DeadlineScannerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DeadlineScannerService>());
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
-builder.Services.AddSingleton<IGameEventPublisher, GameEventBroadcaster>();
+builder.Services.AddSingleton(_ => Prometheus.Metrics.NewCustomRegistry()); // per host, so test hosts don't share metrics
+builder.Services.AddSingleton<GameEventBroadcaster>();
+builder.Services.AddSingleton<IGameEventPublisher>(sp => new GameEventMetrics(
+    sp.GetRequiredService<GameEventBroadcaster>(), sp.GetRequiredService<Prometheus.CollectorRegistry>()));
 // Two 200-character fields fit even when every character is JSON-escaped (6 bytes each).
 // Reject oversized messages at the transport before deserialising a guess DTO.
 builder.Services.AddSignalR().AddHubOptions<GameHub>(options => options.MaximumReceiveMessageSize = 4096);

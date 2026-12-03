@@ -5,7 +5,7 @@
     "cronotune",
     "live"
   ],
-  "description": "Who is on right now: live rooms by phase and connected Seats, scraped from the API's /metrics every 15 s. Prometheus keeps 90 days. An API restart drops every live room, so the gauges fall to zero with it.",
+  "description": "Who is on right now: live rooms by phase and connected Seats, plus Game, Round and GameError counts, scraped from the API's /metrics every 15 s. Prometheus keeps 90 days. An API restart drops every live room, so the gauges fall to zero with it.",
   "editable": false,
   "schemaVersion": 41,
   "version": 1,
@@ -256,6 +256,223 @@
                 "value": 1
               }
             ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Games",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 9
+      },
+      "interval": "15m",
+      "description": "Games started, finished and abandoned. Counts per bar (15 minutes, or wider on long ranges), from counters that restart at zero with the API.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_games_started_total[$__interval]))",
+          "legendFormat": "Started",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_games_ended_total{outcome=\"finished\"}[$__interval]))",
+          "legendFormat": "Finished",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_games_ended_total{outcome=\"abandoned\"}[$__interval]))",
+          "legendFormat": "Abandoned",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "barAlignment": 0
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Rounds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 9
+      },
+      "interval": "15m",
+      "description": "Rounds resolved by placement, with skips and the placements a turn deadline made. Counts per bar (15 minutes, or wider on long ranges), from counters that restart at zero with the API.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_rounds_resolved_total{outcome=\"correct\"}[$__interval]))",
+          "legendFormat": "Correct",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_rounds_resolved_total{outcome=\"incorrect\"}[$__interval]))",
+          "legendFormat": "Incorrect",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_skips_total[$__interval]))",
+          "legendFormat": "Skips",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_deadline_placements_total[$__interval]))",
+          "legendFormat": "Deadline auto-placements",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "barAlignment": 0
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Game errors by code",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 9
+      },
+      "interval": "15m",
+      "description": "GameErrors sent to clients, by code (GameErrorCodes). Counts per bar (15 minutes, or wider on long ranges), from counters that restart at zero with the API.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum by (code) (increase(cronotune_game_errors_total[$__interval]))",
+          "legendFormat": "{{code}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "barAlignment": 0
           }
         },
         "overrides": []

@@ -80,8 +80,9 @@ public sealed record TurnStarted(Guid RoundId, Guid ActivePlayerId, int RoundNum
 // Only the opaque credential crosses the wire; preview URL and track identity stay on the server.
 public sealed record AudioReady(Guid AudioToken) : GameEvent(Audience.Room);
 
-// The turn's deadline moved without a new turn starting: a skip restarts it at the full turn duration.
-public sealed record DeadlineChanged(DateTimeOffset DeadlineUtc) : GameEvent(Audience.Room);
+// The turn's deadline moved without a new turn starting: a skip restarts it at the full turn duration. Skipped is
+// server-only (the broadcaster doesn't send it), for the skip counter.
+public sealed record DeadlineChanged(DateTimeOffset DeadlineUtc, bool Skipped = false) : GameEvent(Audience.Room);
 
 // CONTEXT.md "Pause": the Host stopped the clock. PausedAtUtc lets every client show how long it has been paused.
 public sealed record GamePaused(DateTimeOffset PausedAtUtc) : GameEvent(Audience.Room);
@@ -91,8 +92,10 @@ public sealed record GameResumed() : GameEvent(Audience.Room);
 
 public sealed record PlacementLocked(Guid PlayerId, int? LowerBoundYear, int? UpperBoundYear) : GameEvent(Audience.Room);
 
+// ByDeadline is server-only: the turn's deadline placed for the active player.
 public sealed record RoundResolved(
-    Guid RoundId, CardFace Track, PlacementOutcome Outcome, Guid? AwardedToPlayerId, bool TokenAwarded)
+    Guid RoundId, CardFace Track, PlacementOutcome Outcome, Guid? AwardedToPlayerId, bool TokenAwarded,
+    bool ByDeadline = false)
     : GameEvent(Audience.Room);
 
 public sealed record TimelineChanged(Guid PlayerId, IReadOnlyList<CardFace> Cards) : GameEvent(Audience.Room);
@@ -123,7 +126,9 @@ public sealed record GameState(
 // A seat's place at the end of a game, most cards first.
 public sealed record PlayerStanding(Guid PlayerId, int Cards, int FinalRank);
 
-public sealed record GameEnded(Guid? WinnerId, IReadOnlyList<PlayerStanding> FinalStandings) : GameEvent(Audience.Room);
+// Abandoned is server-only; clients tell an abandoned game by its empty standings.
+public sealed record GameEnded(Guid? WinnerId, IReadOnlyList<PlayerStanding> FinalStandings, bool Abandoned = false)
+    : GameEvent(Audience.Room);
 
 // The game is over and the room is a lobby again, with a fresh seat for each player still on the results. Clients
 // learn their new seat by joining again over REST (idempotent on identity), then JoinRoom.
