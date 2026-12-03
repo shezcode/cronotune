@@ -15,6 +15,7 @@ public sealed partial class GameCoordinatorTests
     private readonly FakeDecks _decks = new();
     private readonly FakeStoredSessions _storedSessions = new();
     private readonly RecordingPublisher _publisher = new();
+    private readonly Prometheus.CollectorRegistry _metrics = Prometheus.Metrics.NewCustomRegistry();
     private readonly FakeAudio _audio = new();
     private readonly PinnedRandom _random = new();
     private readonly RecordingResults _results = new();
@@ -24,7 +25,7 @@ public sealed partial class GameCoordinatorTests
     {
         _registry = new GameSessionRegistry(_time);
         _coordinator = new GameCoordinator(
-            _registry, _decks, _storedSessions, _results, _publisher, _audio, _time, NullLogger<GameCoordinator>.Instance,
+            _registry, _decks, _storedSessions, _results, new Cronotune.Api.GameEventMetrics(_publisher, _metrics), _audio, _time, NullLogger<GameCoordinator>.Instance,
             random: _random);
         _decks.Playable.AddRange(Enumerable.Range(1970, 30).Select(TrackFrom));
     }

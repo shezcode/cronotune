@@ -516,7 +516,7 @@ public sealed class GameCoordinator(
             session.DrawPile!.ReturnToBottom(session.CurrentTrack!);
             session.CurrentTrack = session.DrawPile.Draw();
             var events = await WithAudioAsync(session, [new TokensChanged(seat.Id, seat.Tokens)], cancellationToken);
-            return [.. events, new DeadlineChanged(StartTurnClock(session))];
+            return [.. events, new DeadlineChanged(StartTurnClock(session), Skipped: true)];
         }, cancellationToken);
 
     public Task<IReadOnlyList<GameEvent>> SubmitPlacementAsync(
@@ -639,7 +639,8 @@ public sealed class GameCoordinator(
     // Manual placements and the scanner share resolution under the room lock. Snapshot the mystery track and the
     // guess before EndTurn clears them; only the reveal and later events carry the card face. A correct guess earns
     // its token only here, capped at this moment, so nothing before RoundResolved tells right from wrong.
-    private IReadOnlyList<GameEvent> ResolvePlacement(GameSession session, GamePlayer seat, YearInterval interval)
+    private IReadOnlyList<GameEvent> ResolvePlacement(
+        GameSession session, GamePlayer seat, YearInterval interval, bool byDeadline = false)
     {
         var track = session.CurrentTrack!;
         var outcome = PlacementValidator.Validate(seat.Timeline, interval, track.ReleaseYear);
@@ -657,7 +658,7 @@ public sealed class GameCoordinator(
         List<GameEvent> events =
         [
             new PlacementLocked(seat.Id, interval.LowerBound, interval.UpperBound),
-            new RoundResolved(roundId, revealed, outcome, cardAwarded ? seat.Id : null, tokenAwarded),
+            new RoundResolved(roundId, revealed, outcome, cardAwarded ? seat.Id : null, tokenAwarded, byDeadline),
         ];
         if (tokenAwarded)
         {
@@ -747,7 +748,7 @@ public sealed class GameCoordinator(
             IReadOnlyList<GameEvent> events = action switch
             {
                 DeadlineAction.BeginTurn => [_rounds.BeginTurn(session)],
-                DeadlineAction.AutoSubmit => AutoPlace(session),
+                DeadlineAction.AutoSubmit => AutoPlace(session, byDeadline: true),
                 // A held clock (Pause, Empty game) holds the Bot too.
                 _ when session.Phase == GamePhase.AwaitingPlacement && session.PhaseDeadline is not null
                     && session.BotMoveAt <= time.GetUtcNow() && session.FindSeat(session.ActivePlayerId!.Value)!.IsBot
@@ -807,10 +808,10 @@ public sealed class GameCoordinator(
         session.PhaseDeadline = null;
         session.CurrentTrack = null;
         session.ActivePlayerId = null;
-        return new GameEnded(null, []);
+        return new GameEnded(null, [], Abandoned: true);
     }
 
-    private IReadOnlyList<GameEvent> AutoPlace(GameSession session)
+    private IReadOnlyList<GameEvent> AutoPlace(GameSession session, bool byDeadline = false)
     {
         // The Bot guesses a gap uniformly (ADR-0012). A person's unconfirmed pick if they made one (legal when made,
         // and the timeline cannot change during the turn), otherwise after the latest card.
@@ -818,10 +819,10 @@ public sealed class GameCoordinator(
         if (active.IsBot)
         {
             var gaps = active.Timeline.PlacementIntervals();
-            return ResolvePlacement(session, active, gaps[_random.Next(gaps.Count)]);
+            return ResolvePlacement(session, active, gaps[_random.Next(gaps.Count)]); // a Bot's move, even a late one
         }
         return ResolvePlacement(session, active, session.PendingPlacement
-            ?? new YearInterval(active.Timeline.Cards.LastOrDefault()?.ReleaseYear, null));
+            ?? new YearInterval(active.Timeline.Cards.LastOrDefault()?.ReleaseYear, null), byDeadline);
     }
 
     // CONTEXT.md "Bot": it moves 10–15 s after its preview is ready, so every start of its Turn clock draws a fresh

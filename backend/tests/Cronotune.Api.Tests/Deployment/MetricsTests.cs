@@ -74,6 +74,7 @@ public sealed class MetricsTests : IDisposable
 
         Assert.Contains("cronotune_rooms{phase=\"in_game\"} 0\n", body);
         Assert.Contains("cronotune_connected_seats 0\n", body);
+        Assert.Contains("cronotune_games_started_total 0\n", body); // #171's counters share the registry
     }
 
     // Whatever the Host header claims: only the port the connection arrived on counts.
