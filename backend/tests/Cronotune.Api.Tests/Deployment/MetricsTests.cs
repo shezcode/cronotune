@@ -68,13 +68,17 @@ public sealed class MetricsTests : IDisposable
     }
 
     [Fact]
-    public async Task Gauges_ReadZero_WithNoRooms()
+    public async Task Metrics_ReadZero_WithNoActivity()
     {
         var body = await MetricsPortClient().GetStringAsync("/metrics");
 
         Assert.Contains("cronotune_rooms{phase=\"in_game\"} 0\n", body);
         Assert.Contains("cronotune_connected_seats 0\n", body);
         Assert.Contains("cronotune_games_started_total 0\n", body); // #171's counters share the registry
+        Assert.Contains("cronotune_guests_created_total 0\n", body); // #172's counters share the registry
+        Assert.Contains("cronotune_logins_total 0\n", body);
+        Assert.Contains("cronotune_registrations_total 0\n", body);
+        Assert.Contains("cronotune_rooms_created_total 0\n", body);
     }
 
     // Whatever the Host header claims: only the port the connection arrived on counts.

@@ -3,22 +3,24 @@ using Prometheus;
 
 namespace Cronotune.Api;
 
-// Live activity for Prometheus (#170), read from the live sessions on each scrape; GameEventMetrics adds counters (#171). Labels stay low-cardinality enums:
-// never a player, room or Track. Served only to connections that arrived on Port, which the Dockerfile opens beside
-// the public 8080 and nothing proxies. The local port, not the Host header, decides: a client can forge the header.
+// Live activity for Prometheus (#170), read from the live sessions on each scrape; GameEventMetrics (#171) and
+// VisitorMetrics (#172) add counters. Labels stay low-cardinality enums: never a player, room or Track. Served only to
+// connections that arrived on Port, which the Dockerfile opens beside the public 8080 and nothing proxies. The local
+// port, not the Host header, decides: a client can forge the header.
 public static class LiveActivityMetrics
 {
     public const int Port = 9091;
 
     public static void UseLiveActivityMetrics(this WebApplication app)
     {
-        var registry = app.Services.GetRequiredService<CollectorRegistry>(); // shared with GameEventMetrics' counters
+        var registry = app.Services.GetRequiredService<CollectorRegistry>(); // shared with GameEventMetrics and VisitorMetrics
         var factory = Metrics.WithCustomRegistry(registry);
         var rooms = factory.CreateGauge("cronotune_rooms", "Live rooms by phase.", "phase");
         var connectedSeats = factory.CreateGauge("cronotune_connected_seats", "Seats with a live hub connection.");
         var sessions = app.Services.GetRequiredService<GameSessionRegistry>();
-        // Builds GameEventMetrics now, so its counters read zero from the first scrape rather than the first game.
+        // Builds GameEventMetrics and VisitorMetrics now, so their counters read zero from the first scrape.
         app.Services.GetRequiredService<IGameEventPublisher>();
+        app.Services.GetRequiredService<VisitorMetrics>();
 
         registry.AddBeforeCollectCallback(async cancellationToken =>
         {

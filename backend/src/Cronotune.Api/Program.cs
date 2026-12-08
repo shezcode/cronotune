@@ -34,6 +34,7 @@ builder.Services.AddSingleton<DeadlineScannerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DeadlineScannerService>());
 builder.Services.AddHostedService<RefreshTokenCleanupService>();
 builder.Services.AddSingleton(_ => Prometheus.Metrics.NewCustomRegistry()); // per host, so test hosts don't share metrics
+builder.Services.AddSingleton<VisitorMetrics>();
 builder.Services.AddSingleton<GameEventBroadcaster>();
 builder.Services.AddSingleton<IGameEventPublisher>(sp => new GameEventMetrics(
     sp.GetRequiredService<GameEventBroadcaster>(), sp.GetRequiredService<Prometheus.CollectorRegistry>()));

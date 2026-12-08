@@ -14,7 +14,8 @@ namespace Cronotune.Api.Controllers;
 public sealed class RoomsController(
     IDeckRepository decks,
     IGameSessionRepository storedSessions,
-    GameSessionRegistry liveSessions) : ControllerBase
+    GameSessionRegistry liveSessions,
+    VisitorMetrics metrics) : ControllerBase
 {
     public const int MinimumTargetCards = 2;
     public const int MaximumTargetCards = 20;
@@ -214,6 +215,8 @@ public sealed class RoomsController(
             liveSessions.Remove(session.RoomCode);
             throw;
         }
+
+        metrics.RecordRoomCreated();
 
         return Created($"/api/rooms/{session.RoomCode}",
             new CreateRoomResponse(session.RoomCode.Value, session.Id));

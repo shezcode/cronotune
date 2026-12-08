@@ -5,7 +5,7 @@
     "cronotune",
     "live"
   ],
-  "description": "Who is on right now: live rooms by phase and connected Seats, plus Game, Round and GameError counts, scraped from the API's /metrics every 15 s. Prometheus keeps 90 days. An API restart drops every live room, so the gauges fall to zero with it.",
+  "description": "Who is on right now: live rooms by phase and connected Seats, plus visitor, Game, Round and GameError counts, scraped from the API's /metrics every 15 s. Prometheus keeps 90 days. An API restart drops every live room, so the gauges fall to zero with it.",
   "editable": false,
   "schemaVersion": 41,
   "version": 1,
@@ -449,6 +449,136 @@
           },
           "expr": "sum by (code) (increase(cronotune_game_errors_total[$__interval]))",
           "legendFormat": "{{code}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "barAlignment": 0
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Visitors",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 12,
+        "h": 9
+      },
+      "interval": "15m",
+      "description": "Guests created and rooms created, whether or not a game starts. Counts per bar (15 minutes, or wider on long ranges), from counters that restart at zero with the API.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_guests_created_total[$__interval]))",
+          "legendFormat": "Guests created",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_rooms_created_total[$__interval]))",
+          "legendFormat": "Rooms created",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "barAlignment": 0
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Accounts",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cronotune-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 35,
+        "w": 12,
+        "h": 9
+      },
+      "interval": "15m",
+      "description": "Successful logins and new registered user accounts (failed logins and token refreshes do not count). Counts per bar (15 minutes, or wider on long ranges), from counters that restart at zero with the API.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_logins_total[$__interval]))",
+          "legendFormat": "Logins",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "cronotune-prometheus"
+          },
+          "expr": "sum(increase(cronotune_registrations_total[$__interval]))",
+          "legendFormat": "Registrations",
           "instant": false,
           "range": true
         }
