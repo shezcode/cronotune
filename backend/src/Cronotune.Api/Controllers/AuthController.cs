@@ -17,7 +17,8 @@ public sealed class AuthController(
     IJwtTokenService tokens,
     IRefreshTokenStore refreshTokens,
     UserManager<ApplicationUser> users,
-    SignInManager<ApplicationUser> signIn) : ControllerBase
+    SignInManager<ApplicationUser> signIn,
+    VisitorMetrics metrics) : ControllerBase
 {
     // Checking a password against this costs what checking a real account's does (the hash records its own cost).
     private static readonly ApplicationUser UnknownUser = new() { DisplayName = string.Empty };
@@ -47,7 +48,9 @@ public sealed class AuthController(
     {
         var playerId = Guid.NewGuid();
         var displayName = GuestNames.Generate();
-        return new GuestResponse(tokens.IssueGuestToken(playerId, displayName), playerId, displayName);
+        var token = tokens.IssueGuestToken(playerId, displayName);
+        metrics.RecordGuestCreated();
+        return new GuestResponse(token, playerId, displayName);
     }
 
     [HttpPost("register")]
@@ -64,6 +67,7 @@ public sealed class AuthController(
         var result = await users.CreateAsync(user, request.Password);
         if (result.Succeeded)
         {
+            metrics.RecordRegistration();
             return StatusCode(StatusCodes.Status201Created);
         }
 
@@ -100,9 +104,12 @@ public sealed class AuthController(
             return Unauthorized();
         }
 
+        var accessToken = tokens.IssueUserToken(user.Id, user.DisplayName);
+        var refreshToken = await refreshTokens.IssueAsync(user.Id, cancellationToken);
+        metrics.RecordLogin();
         return Ok(new LoginResponse(
-            tokens.IssueUserToken(user.Id, user.DisplayName),
-            await refreshTokens.IssueAsync(user.Id, cancellationToken),
+            accessToken,
+            refreshToken,
             new UserResponse(user.Id, user.Email!, user.DisplayName)));
     }
 
