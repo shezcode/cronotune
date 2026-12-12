@@ -137,6 +137,73 @@ public sealed class YearsCommandTests : IDisposable
         Assert.Single(_http.Requests, request => request.Uri == ChasSearch);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Years_WithoutRefresh_EmptyAnswersNeverEraseAnotherDecksDates(bool recordedFirst)
+    {
+        var otherDeck = Path.Combine(_directory, "other.matched.csv");
+        var track = Row("dreams", "Dreams", "Fleetwood Mac");
+        var recorded = track with { MusicBrainzReleaseDate = "1977", WikidataReleaseDate = "1977" };
+        await MatchedTracksCsv.WriteAsync(MatchedPath, [track], CancellationToken.None);
+        await MatchedTracksCsv.WriteAsync(otherDeck, [recorded], CancellationToken.None);
+        _http
+            .Respond(HttpMethod.Get, DreamsSearch, """{ "recordings": [] }""")
+            .Respond(HttpMethod.Get, WikidataClient.FullTextSearchUri("Dreams Fleetwood Mac haswbstatement:P175"), """{ "query": { "search": [] } }""")
+            .Respond(HttpMethod.Get, WikidataClient.LabelSearchUri("Dreams"), """{ "search": [] }""");
+
+        var exitCode = recordedFirst
+            ? await RunAsync("years", otherDeck, MatchedPath)
+            : await RunAsync("years", MatchedPath, otherDeck);
+
+        Assert.True(exitCode == 0, _error.ToString());
+        Assert.Equal(recorded, Assert.Single(await MatchedTracksCsv.ReadAsync(otherDeck, CancellationToken.None)));
+        Assert.Equal(recordedFirst ? recorded : track, Assert.Single(await MatchedTracksCsv.ReadAsync(MatchedPath, CancellationToken.None)));
+    }
+
+    [Fact]
+    public async Task Years_WithoutRefresh_FillsOnlyMissingSourcesOnEachDeck()
+    {
+        var otherDeck = Path.Combine(_directory, "other.matched.csv");
+        var track = Row("dreams", "Dreams", "Fleetwood Mac");
+        var first = track with { WikidataReleaseDate = "1977" };
+        var second = track with { MusicBrainzReleaseDate = "1977-02-04" };
+        await MatchedTracksCsv.WriteAsync(MatchedPath, [first], CancellationToken.None);
+        await MatchedTracksCsv.WriteAsync(otherDeck, [second], CancellationToken.None);
+        _http.Respond(HttpMethod.Get, DreamsSearch, """
+            { "recordings": [ { "title": "Dreams", "score": 100, "first-release-date": "1977", "artist-credit": [ { "name": "Fleetwood Mac" } ] } ] }
+            """);
+
+        var exitCode = await RunAsync("years", MatchedPath, otherDeck);
+
+        Assert.True(exitCode == 0, _error.ToString());
+        Assert.Equal(first with { MusicBrainzReleaseDate = "1977" }, Assert.Single(await MatchedTracksCsv.ReadAsync(MatchedPath, CancellationToken.None)));
+        Assert.Equal(second with { WikidataReleaseDate = "1977" }, Assert.Single(await MatchedTracksCsv.ReadAsync(otherDeck, CancellationToken.None)));
+        Assert.Equal(DreamsSearch, Assert.Single(_http.Requests).Uri);
+    }
+
+    [Fact]
+    public async Task Years_RefusedRefresh_KeepsEachDecksOwnDate()
+    {
+        var otherDeck = Path.Combine(_directory, "other.matched.csv");
+        var first = Row("dreams", "Dreams", "Fleetwood Mac") with { MusicBrainzReleaseDate = "1977", WikidataReleaseDate = "1977" };
+        var second = first with { MusicBrainzReleaseDate = "1977-02-04" };
+        await MatchedTracksCsv.WriteAsync(MatchedPath, [first], CancellationToken.None);
+        await MatchedTracksCsv.WriteAsync(otherDeck, [second], CancellationToken.None);
+        _http
+            .Respond(HttpMethod.Get, DreamsSearch, "", HttpStatusCode.ServiceUnavailable)
+            .Respond(HttpMethod.Get, WikidataClient.FullTextSearchUri("Dreams Fleetwood Mac haswbstatement:P175"), """{ "query": { "search": [] } }""")
+            .Respond(HttpMethod.Get, WikidataClient.LabelSearchUri("Dreams"), """{ "search": [] }""");
+
+        var exitCode = await RunAsync("years", MatchedPath, otherDeck, "--refresh");
+
+        Assert.True(exitCode == 0, _error.ToString());
+        Assert.Equal(first with { WikidataReleaseDate = null }, Assert.Single(await MatchedTracksCsv.ReadAsync(MatchedPath, CancellationToken.None)));
+        Assert.Equal(second with { WikidataReleaseDate = null }, Assert.Single(await MatchedTracksCsv.ReadAsync(otherDeck, CancellationToken.None)));
+        Assert.Equal(10, _http.Requests.Count(request => request.Uri == DreamsSearch));
+        Assert.Single(_http.Requests, request => request.Uri == WikidataClient.LabelSearchUri("Dreams"));
+    }
+
     [Fact]
     public async Task Years_ReadsAMatchedFileFromBeforeTheColumnsExisted()
     {
