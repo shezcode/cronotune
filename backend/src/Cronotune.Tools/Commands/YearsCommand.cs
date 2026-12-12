@@ -27,8 +27,8 @@ public static class YearsCommand
         {
             var output = parseResult.InvocationConfiguration.Output;
             var lookUpAll = parseResult.GetValue(refresh);
-            // A track on two decks is looked up once: both files get the same answer.
-            var lookedUp = new Dictionary<string, MatchedTrack>();
+            // Share source answers across decks, not the first row's merged dates.
+            var lookedUp = new Dictionary<string, (Answer MusicBrainz, Answer Wikidata)>();
             try
             {
                 foreach (var file in parseResult.GetRequiredValue(matchedFiles))
@@ -38,11 +38,7 @@ public static class YearsCommand
                     for (var i = 0; i < rows.Count; i++)
                     {
                         var row = rows[i];
-                        if (lookedUp.TryGetValue(row.SpotifyId, out var known))
-                        {
-                            rows[i] = row with { MusicBrainzReleaseDate = known.MusicBrainzReleaseDate, WikidataReleaseDate = known.WikidataReleaseDate };
-                        }
-                        else
+                        if (!lookedUp.TryGetValue(row.SpotifyId, out var known))
                         {
                             var musicBrainzDate = lookUpAll || row.MusicBrainzReleaseDate is null
                                 ? AskAsync(() => musicBrainz.FindFirstReleaseDateAsync(row.Artist, row.Title, row.DurationMs, cancellationToken))
@@ -50,15 +46,16 @@ public static class YearsCommand
                             var wikidataDate = lookUpAll || row.WikidataReleaseDate is null
                                 ? AskAsync(() => wikidata.FindPublicationDateAsync(row.Artist, row.Title, cancellationToken))
                                 : Task.FromResult<Answer>(new(row.WikidataReleaseDate, Refused: false));
-                            var (fromMusicBrainz, fromWikidata) = (await musicBrainzDate, await wikidataDate);
-                            refused += (fromMusicBrainz.Refused ? 1 : 0) + (fromWikidata.Refused ? 1 : 0);
-                            // A refused refresh keeps the date it had.
-                            rows[i] = lookedUp[row.SpotifyId] = row with
-                            {
-                                MusicBrainzReleaseDate = fromMusicBrainz.Refused ? row.MusicBrainzReleaseDate : fromMusicBrainz.Date,
-                                WikidataReleaseDate = fromWikidata.Refused ? row.WikidataReleaseDate : fromWikidata.Date,
-                            };
+                            known = (await musicBrainzDate, await wikidataDate);
+                            lookedUp.Add(row.SpotifyId, known);
+                            refused += (known.MusicBrainz.Refused ? 1 : 0) + (known.Wikidata.Refused ? 1 : 0);
                         }
+
+                        rows[i] = row with
+                        {
+                            MusicBrainzReleaseDate = known.MusicBrainz.ApplyTo(row.MusicBrainzReleaseDate, lookUpAll),
+                            WikidataReleaseDate = known.Wikidata.ApplyTo(row.WikidataReleaseDate, lookUpAll),
+                        };
 
                         if ((i + 1) % SaveEvery == 0)
                         {
@@ -97,5 +94,10 @@ public static class YearsCommand
         }
     }
 
-    private sealed record Answer(string? Date, bool Refused);
+    private sealed record Answer(string? Date, bool Refused)
+    {
+        // Even on refresh a refusal keeps this deck's previous date.
+        public string? ApplyTo(string? current, bool refresh) =>
+            Refused || (!refresh && current is not null) ? current : Date;
+    }
 }
