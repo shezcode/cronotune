@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Globalization;
 using System.Net;
 using CsvHelper;
+using Cronotune.Tools.Csv;
 using Cronotune.Tools.Deezer;
 using Cronotune.Tools.MusicBrainz;
 using Cronotune.Tools.Spotify;
@@ -68,6 +69,88 @@ public sealed class MatchCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Match_OnRerun_KeepsTheReviewedRecordingAndSourceDatesInTheNewPlaylistOrder()
+    {
+        var reviewed = new MatchedTrack("obscure1", "Old title", "Nobody", "1999", 200_000,
+            777, "Obscure Songs Vol. 2", "Nobodies", 250_000, "1998-12", 0.41, true)
+        {
+            MusicBrainzReleaseDate = "1997-11-03",
+            WikidataReleaseDate = "1997",
+        };
+        await MatchedTracksCsv.WriteAsync(MatchedPath, [reviewed, reviewed with { SpotifyId = "removed" }], CancellationToken.None);
+        var scraped = await WriteScrapedAsync(
+            new ScrapedTrack("ghost1", "Never Released", "Ghost", "2001", 180_000),
+            new ScrapedTrack("obscure1", "Obscure Song", "Nobody", "1999-08", 200_100));
+        _http.Respond(HttpMethod.Get, MissingSearch, """{ "total": 0, "data": [] }""")
+            .Respond(HttpMethod.Get, ObscureSearch, """{ "total": 0, "data": [] }""");
+
+        var exitCode = await RunAsync("match", scraped, "--out", MatchedPath);
+
+        Assert.True(exitCode == 0, _error.ToString());
+        var rows = await MatchedTracksCsv.ReadAsync(MatchedPath, CancellationToken.None);
+        Assert.Equal(["ghost1", "obscure1"], rows.Select(row => row.SpotifyId));
+        Assert.Null(rows[0].MusicBrainzReleaseDate);
+        Assert.Null(rows[0].WikidataReleaseDate);
+        Assert.Equal(reviewed with { Title = "Obscure Song", ReleaseDate = "1999-08", DurationMs = 200_100 }, rows[1]);
+        Assert.Equal(MissingSearch, Assert.Single(_http.Requests).Uri);
+        Assert.Contains("1 accepted, 0 to review, 1 not found", _output.ToString());
+    }
+
+    [Fact]
+    public async Task Match_OnRerun_RetriesUnacceptedMatchesWithoutLosingTheYearsAlreadyLookedUp()
+    {
+        var previous = new MatchedTrack("queen", "Bohemian Rhapsody", "Queen", "1975", 354_000,
+            null, null, null, null, null, 0, false) { MusicBrainzReleaseDate = "1975-10" };
+        await MatchedTracksCsv.WriteAsync(MatchedPath, [previous], CancellationToken.None);
+        var scraped = await WriteScrapedAsync(new ScrapedTrack("queen", "Bohemian Rhapsody", "Queen", "1975", 354_000));
+        _http.Respond(HttpMethod.Get, QueenSearch, $$"""{ "total": 1, "data": [ {{Candidate(123, "Bohemian Rhapsody", "Queen", 354, 1)}} ] }""")
+            .Respond(HttpMethod.Get, "https://api.deezer.com/track/123", """{ "release_date": "1975-10-31" }""");
+
+        var exitCode = await RunAsync("match", scraped, "--out", MatchedPath);
+
+        Assert.True(exitCode == 0, _error.ToString());
+        var row = Assert.Single(await MatchedTracksCsv.ReadAsync(MatchedPath, CancellationToken.None));
+        Assert.True(row.Accepted);
+        Assert.Equal(123, row.DeezerId);
+        Assert.Equal("1975-10-31", row.DeezerReleaseDate);
+        Assert.Equal("1975-10", row.MusicBrainzReleaseDate);
+        Assert.Null(row.WikidataReleaseDate);
+    }
+
+    [Fact]
+    public async Task Match_OnRerun_KeepsEachOccurrenceOfARepeatedTrack()
+    {
+        var first = new MatchedTrack("obscure1", "Obscure Song", "Nobody", "1999", 200_000,
+            777, "Obscure Song", "Nobody", 200_000, "1999", 0.9, true);
+        var second = first with { DeezerId = 888, WikidataReleaseDate = "1998" };
+        await MatchedTracksCsv.WriteAsync(MatchedPath, [first, second], CancellationToken.None);
+        var track = new ScrapedTrack("obscure1", "Obscure Song", "Nobody", "1999", 200_000);
+        var scraped = await WriteScrapedAsync(track, track);
+        _http.Respond(HttpMethod.Get, ObscureSearch, """{ "total": 0, "data": [] }""");
+
+        var exitCode = await RunAsync("match", scraped, "--out", MatchedPath);
+
+        Assert.True(exitCode == 0, _error.ToString());
+        Assert.Equal([first, second], await MatchedTracksCsv.ReadAsync(MatchedPath, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Match_OnRerun_LeavesAnUnreadableMatchFileAlone()
+    {
+        var scraped = await WriteScrapedAsync(new ScrapedTrack("ghost1", "Never Released", "Ghost", "2001", 180_000));
+        const string invalid = "spotify_id,title\nghost1,Never Released\n";
+        await File.WriteAllTextAsync(MatchedPath, invalid);
+        _http.Respond(HttpMethod.Get, MissingSearch, """{ "total": 0, "data": [] }""");
+
+        var exitCode = await RunAsync("match", scraped, "--out", MatchedPath);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("not a matched tracks CSV", _error.ToString());
+        Assert.Equal(invalid, await File.ReadAllTextAsync(MatchedPath));
+        Assert.Empty(_http.Requests);
+    }
+
+    [Fact]
     public async Task Match_WhenDeezerThrottles_BacksOffAndRetriesInsteadOfFailing()
     {
         var scraped = await WriteScrapedAsync(new ScrapedTrack("ghost1", "Never Released", "Ghost", "2001", 180_000));
@@ -105,7 +188,7 @@ public sealed class MatchCommandTests : IDisposable
     private async Task<string> WriteScrapedAsync(params ScrapedTrack[] tracks)
     {
         var path = Path.Combine(_directory, "pl1.csv");
-        await Cronotune.Tools.Csv.ScrapedTracksCsv.WriteAsync(path, tracks, CancellationToken.None);
+        await ScrapedTracksCsv.WriteAsync(path, tracks, CancellationToken.None);
         return path;
     }
 
