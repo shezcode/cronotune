@@ -15,15 +15,15 @@ dotnet tool install --global dotnet-ef 2>/dev/null || dotnet tool update --globa
 echo 'export PATH="$PATH:/home/vscode/.dotnet/tools"' >> ~/.bashrc
 
 echo "==> Restoring .NET packages"
-if ls ./*.sln >/dev/null 2>&1; then
-    dotnet restore
+if [ -f backend/Cronotune.slnx ]; then
+    dotnet restore backend/Cronotune.slnx
 else
     echo "    (no solution file yet — skipping)"
 fi
 
 echo "==> Installing Angular dependencies"
-if [ -f ./client/package.json ]; then
-    (cd client && npm ci)
+if [ -f frontend/client/package.json ]; then
+    (cd frontend/client && npm ci)
 else
     echo "    (no client/package.json yet — skipping)"
 fi
@@ -43,9 +43,9 @@ cat <<'BANNER'
 
   Next:
     claude                      authenticate Claude Code (first run only)
-    dotnet ef database update   apply migrations
-    dotnet run --project src/Cronotune.Api
-    cd client && ng serve --host 0.0.0.0
+    dotnet ef database update --project backend/src/Cronotune.Infrastructure --startup-project backend/src/Cronotune.Api
+    dotnet run --project backend/src/Cronotune.Api
+    cd frontend/client && npm start
 
   Angular must bind 0.0.0.0, not localhost, or port forwarding will not
   reach it from your host browser.
